@@ -33,7 +33,7 @@ export default function GameScreen(): React.JSX.Element {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<GameRouteProp>();
   const { gameId } = route.params;
-  const { gameState, selectedPiece, initializeGame, resetGame, selectPiece, movePiece, undoMove } = useGame();
+  const { gameState, selectedPiece, initializeGame, resetGame, selectPiece, movePiece } = useGame();
 
   // Game over state
   const [showGameOver, setShowGameOver] = useState(false);
@@ -175,18 +175,12 @@ export default function GameScreen(): React.JSX.Element {
 
         {/* Game control buttons */}
         <View style={styles.buttonRow}>
+          {/* Undo button - disabled until implemented in GameManager */}
           <TouchableOpacity
-            onPress={() => {
-              undoMove();
-              triggerHapticFeedback('light');
-            }}
-            style={[
-              styles.controlButton,
-              (!gameState || gameState.moveHistory.length === 0) && styles.buttonDisabled
-            ]}
-            disabled={!gameState || gameState.moveHistory.length === 0}
+            style={styles.controlButtonDisabled}
+            disabled={true}
           >
-            <Text style={styles.buttonText}>悔棋</Text>
+            <Text style={styles.buttonTextDisabled}>悔棋 (即将推出)</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -291,10 +285,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lightGray,
     opacity: 0.5,
   },
+  controlButtonDisabled: {
+    flex: 1,
+    backgroundColor: colors.lightGray,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 80,
+    opacity: 0.6,
+  },
   buttonText: {
     fontSize: 16,
     color: colors.white,
     fontWeight: '600',
+  },
+  buttonTextDisabled: {
+    fontSize: 14,
+    color: colors.gray,
+    fontWeight: '500',
   },
 });
 

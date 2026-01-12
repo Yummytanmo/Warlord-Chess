@@ -7,7 +7,7 @@
 
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { GameManager } from '@warlord-chess/game-core';
-import type { GameState, Piece, Position, Hero, PlayerColor } from '@warlord-chess/game-core';
+import type { GameState, Piece, Position, Hero } from '@warlord-chess/game-core';
 
 interface GameContextValue {
   gameState: GameState | null;
@@ -28,7 +28,7 @@ export function GameProvider({ children }: { children: ReactNode }): React.JSX.E
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [validMoves, setValidMoves] = useState<Position[]>([]);
 
-  const initializeGame = useCallback((hero1?: Hero, hero2?: Hero) => {
+  const initializeGame = useCallback((_hero1?: Hero, _hero2?: Hero) => {
     const newGameState = gameManager.createNewGame();
     // TODO: Apply hero selections to game state
     setGameState(newGameState);
@@ -68,16 +68,11 @@ export function GameProvider({ children }: { children: ReactNode }): React.JSX.E
   }, [gameState, selectedPiece, gameManager]);
 
   const undoMove = useCallback(() => {
-    if (!gameState || gameState.moveHistory.length === 0) return;
-
-    // Undo the last move
-    const result = gameManager.undoMove(gameState);
-    if (result.success && result.newGameState) {
-      setGameState(result.newGameState);
-      setSelectedPiece(null);
-      setValidMoves([]);
-    }
-  }, [gameState, gameManager]);
+    // TODO: Implement undo functionality in GameManager
+    // For now, this is a placeholder
+    console.log('Undo functionality not yet implemented in GameManager');
+    return;
+  }, []);
 
   const resetGame = useCallback(() => {
     initializeGame();
