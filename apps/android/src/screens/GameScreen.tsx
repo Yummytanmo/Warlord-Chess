@@ -5,19 +5,21 @@
  * Integrates with @warlord-chess/game-core for game logic
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
+  Dimensions,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../App';
 import { useGame } from '../hooks/useGame';
+import ChessBoard from '../components/ChessBoard';
 import { colors } from '../styles/colors';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Game'>;
@@ -27,7 +29,13 @@ export default function GameScreen(): React.JSX.Element {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<GameRouteProp>();
   const { gameId } = route.params;
-  const { gameState, initializeGame, resetGame } = useGame();
+  const { gameState, initializeGame, resetGame, selectPiece, movePiece } = useGame();
+
+  // Calculate board size
+  const { width } = Dimensions.get('window');
+  const boardHeight = width * (10 / 9); // Maintain 9:10 aspect ratio
+
+  const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
 
   React.useEffect(() => {
     // Initialize game when screen loads
@@ -45,7 +53,43 @@ export default function GameScreen(): React.JSX.Element {
 
   const handleReset = () => {
     resetGame();
+    setSelectedCell(null);
   };
+
+  const handleBoardTouch = (x: number, y: number) => {
+    if (!gameState) return;
+
+    // Find piece at position
+    const piece = gameState.board.getPiece({ x, y });
+
+    if (selectedCell) {
+      // Try to move selected piece to this cell
+      const fromPiece = gameState.board.getPiece(selectedCell);
+      if (fromPiece) {
+        const moved = movePiece(selectedCell, { x, y });
+        if (moved) {
+          setSelectedCell(null);
+          selectPiece(null);
+          return;
+        }
+      }
+    }
+
+    // Select this piece
+    if (piece) {
+      setSelectedCell({ x, y });
+      selectPiece(piece);
+    } else {
+      setSelectedCell(null);
+      selectPiece(null);
+    }
+  };
+
+  const currentPlayerText = gameState
+    ? gameState.currentPlayer === 'red'
+      ? '红方回合'
+      : '黑方回合'
+    : '加载中...';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -62,20 +106,15 @@ export default function GameScreen(): React.JSX.Element {
       </View>
 
       <View style={styles.content}>
-        {/* TODO: Implement Skia board rendering in Phase 3 */}
-        <View style={styles.placeholderBoard}>
-          <Text style={styles.placeholderText}>
-            棋盘渲染即将推出
-          </Text>
-          <Text style={styles.placeholderSubtext}>
-            Chess board rendering coming soon
-          </Text>
-        </View>
+        <ChessBoard
+          width={width}
+          height={boardHeight}
+        />
       </View>
 
       <View style={styles.footer}>
         <Text style={styles.statusText}>
-          {gameState ? `回合: ${gameState.currentPlayer === 'red' ? '红方' : '黑方'}` : '加载中...'}
+          {currentPlayerText}
         </Text>
       </View>
     </SafeAreaView>
@@ -121,26 +160,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  placeholderBoard: {
-    width: '100%',
-    aspectRatio: 9 / 10,
-    backgroundColor: colors.boardLight,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.boardDark,
-  },
-  placeholderText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: colors.secondary,
-    marginBottom: 8,
-  },
-  placeholderSubtext: {
-    fontSize: 16,
-    color: colors.gray,
-  },
   footer: {
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -153,3 +172,4 @@ const styles = StyleSheet.create({
     color: colors.secondary,
   },
 });
+

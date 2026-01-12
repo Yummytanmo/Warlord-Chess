@@ -7,6 +7,7 @@ export const colors = {
   primary: '#c41e3a',      // Red (China/Han)
   secondary: '#1a1a1a',    // Black (Chu)
   accent: '#d4af37',       // Gold
+  border: '#cccccc',
 
   // Chess piece colors
   redPiece: '#c41e3a',
