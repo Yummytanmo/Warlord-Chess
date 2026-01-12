@@ -3,25 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev": "node server.js",
-    "dev:next": "next dev",
-    "build": "next build",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
     "start": "NODE_ENV=production node server.js",
-    "start:next": "next start",
-    "lint": "next lint",
-    "test": "vitest --run",
-    "test:watch": "vitest",
-    "test:ui": "vitest --ui",
-    "test:unit": "vitest --run tests/server",
-    "test:integration": "vitest --run src/test/integration",
-    "test:properties": "vitest --run src/test/properties",
-    "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui",
-    "test:e2e:debug": "playwright test --debug",
-    "test:all": "npm run test:unit && npm run test:integration && npm run test:properties && npm run test:e2e",
-    "test:coverage": "vitest --run --coverage",
-    "type-check": "tsc --noEmit"
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:watch": "turbo run test:watch",
+    "test:ui": "turbo run test:ui",
+    "test:unit": "turbo run test:unit --filter=@warlord-chess/*",
+    "test:integration": "turbo run test:integration --filter=@warlord-chess/*",
+    "test:e2e": "turbo run test:e2e",
+    "test:all": "turbo run test:all",
+    "test:coverage": "turbo run test:coverage",
+    "type-check": "turbo run type-check",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.0.5",
@@ -63,6 +61,7 @@
     "playwright": "^1.40.1",
     "postcss": "^8.4.32",
     "tailwindcss": "^3.4.0",
+    "turbo": "^2.7.4",
     "vitest": "^4.0.16"
   }
 }

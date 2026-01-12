@@ -1,9 +1,18 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
-/node_modules
+# dependencies (monorepo)
+node_modules
+**/node_modules
 /.pnp
 .pnp.js
+.turbo
+
+# workspace build outputs
+apps/web/.next
+apps/web/out
+apps/*/dist
+apps/*/build
+packages/*/dist
 
 # testing
 /coverage
