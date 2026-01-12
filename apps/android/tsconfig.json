@@ -1,20 +1,19 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
     "jsx": "react-native",
     "lib": ["ES2020"],
-    "moduleResolution": "node",
-    "allowSyntheticDefaultImports": true,
     "paths": {
       "@warlord-chess/game-core": ["../../packages/game-core/src"],
       "@warlord-chess/multiplayer": ["../../packages/multiplayer/src"],
-      "@warlord-chess/state-management": ["../../packages/state-management/src"],
-      "@warlord-chess/ui-constants": ["../../packages/ui-constants/src"],
-      "@warlord-chess/storage": ["../../packages/storage/src"],
-      "@warlord-chess/ai": ["../../packages/ai/src"]
+      "@warlord-chess/ui-constants": ["../../packages/ui-constants/src"]
     }
   },
   "include": ["src/**/*"],
+  "references": [
+    { "path": "../../packages/game-core" },
+    { "path": "../../packages/multiplayer" },
+    { "path": "../../packages/ui-constants" }
+  ],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx", "**/__tests__/**"]
 }

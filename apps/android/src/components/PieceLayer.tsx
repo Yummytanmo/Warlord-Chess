@@ -5,7 +5,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { Group, Rect, Text, Font } from '@shopify/react-native-skia';
+import { Group, Rect, Text } from '@shopify/react-native-skia';
 import type { GameState } from '@warlord-chess/game-core';
 import { PieceType, PlayerColor } from '@warlord-chess/game-core';
 import { colors } from '../styles/colors';
@@ -52,12 +52,7 @@ export function PieceLayer({ gameState, cellSize }: PieceLayerProps): React.JSX.
         text = '卒';
       } else if (piece.type === PieceType.PAWN && piece.color === PlayerColor.RED) {
         // Red pawns that cross river display as 兵
-        const hasCrossedRiver = gameState.board.hasRiverCrossed(piece.position, piece.color);
-        if (hasCrossedRiver) {
-          text = '兵';
-        } else {
-          text = '兵';
-        }
+        text = '兵';
       }
 
       const color = piece.color === PlayerColor.RED ? colors.redPiece : colors.blackPiece;
@@ -95,12 +90,10 @@ export function PieceLayer({ gameState, cellSize }: PieceLayerProps): React.JSX.
           {/* Piece text */}
           <Text
             x={cellSize / 2}
-            y={cellSize / 2}
+            y={cellSize / 2 + cellSize * 0.15}
             text={piece.text}
-            font={Font_mgr.SystemFont}
-            size={cellSize * 0.4}
+            fontSize={cellSize * 0.4}
             color={piece.textColor}
-            anchor="middle"
           />
         </Group>
       ))}
