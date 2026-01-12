@@ -3,6 +3,7 @@
  *
  * Contains the chess board, piece rendering, and game controls
  * Integrates with @warlord-chess/game-core for game logic
+ * Handles touch interactions for piece selection and movement
  */
 
 import React, { useState } from 'react';
@@ -13,6 +14,8 @@ import {
   StyleSheet,
   SafeAreaView,
   Dimensions,
+  Platform,
+  Vibration,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -29,13 +32,11 @@ export default function GameScreen(): React.JSX.Element {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<GameRouteProp>();
   const { gameId } = route.params;
-  const { gameState, initializeGame, resetGame, selectPiece, movePiece } = useGame();
+  const { gameState, selectedPiece, initializeGame, resetGame, selectPiece, movePiece } = useGame();
 
   // Calculate board size
   const { width } = Dimensions.get('window');
   const boardHeight = width * (10 / 9); // Maintain 9:10 aspect ratio
-
-  const [selectedCell, setSelectedCell] = useState<{ x: number; y: number } | null>(null);
 
   React.useEffect(() => {
     // Initialize game when screen loads
@@ -47,13 +48,27 @@ export default function GameScreen(): React.JSX.Element {
     };
   }, [initializeGame, resetGame]);
 
+  // Haptic feedback helper
+  const triggerHapticFeedback = (type: 'light' | 'medium' | 'heavy') => {
+    if (Platform.OS === 'android' || Platform.OS === 'ios') {
+      // Vibration API for haptic feedback
+      if (type === 'light') {
+        Vibration.vibrate(10);
+      } else if (type === 'medium') {
+        Vibration.vibrate(25);
+      } else if (type === 'heavy') {
+        Vibration.vibrate(50);
+      }
+    }
+  };
+
   const handleBack = () => {
     navigation.goBack();
   };
 
   const handleReset = () => {
     resetGame();
-    setSelectedCell(null);
+    triggerHapticFeedback('medium');
   };
 
   const handleBoardTouch = (x: number, y: number) => {
@@ -62,26 +77,40 @@ export default function GameScreen(): React.JSX.Element {
     // Find piece at position
     const piece = gameState.board.getPiece({ x, y });
 
-    if (selectedCell) {
-      // Try to move selected piece to this cell
-      const fromPiece = gameState.board.getPiece(selectedCell);
-      if (fromPiece) {
-        const moved = movePiece(selectedCell, { x, y });
-        if (moved) {
-          setSelectedCell(null);
-          selectPiece(null);
-          return;
-        }
-      }
-    }
+    // Check if a piece is already selected
+    if (selectedPiece) {
+      const selectedPos = selectedPiece.position;
 
-    // Select this piece
-    if (piece) {
-      setSelectedCell({ x, y });
-      selectPiece(piece);
+      // If tapping the same piece, deselect it
+      if (selectedPos.x === x && selectedPos.y === y) {
+        selectPiece(null);
+        triggerHapticFeedback('light');
+        return;
+      }
+
+      // If tapping on own piece, switch selection
+      if (piece && piece.color === gameState.currentPlayer) {
+        selectPiece(piece);
+        triggerHapticFeedback('light');
+        return;
+      }
+
+      // Try to move the selected piece
+      const moved = movePiece(selectedPos, { x, y });
+      if (moved) {
+        triggerHapticFeedback('heavy');
+        // Move successful, piece is deselected automatically
+      } else {
+        // Invalid move - deselect if tapping empty cell or enemy piece
+        selectPiece(null);
+        triggerHapticFeedback('light');
+      }
     } else {
-      setSelectedCell(null);
-      selectPiece(null);
+      // No piece selected - try to select one
+      if (piece && piece.color === gameState.currentPlayer) {
+        selectPiece(piece);
+        triggerHapticFeedback('medium');
+      }
     }
   };
 
@@ -109,6 +138,7 @@ export default function GameScreen(): React.JSX.Element {
         <ChessBoard
           width={width}
           height={boardHeight}
+          onCellTouch={handleBoardTouch}
         />
       </View>
 

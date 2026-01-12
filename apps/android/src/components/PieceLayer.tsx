@@ -5,7 +5,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { Group, Rect, Text } from '@shopify/react-native-skia';
+import { Group, Rect, Text, Skia } from '@shopify/react-native-skia';
 import type { GameState } from '@warlord-chess/game-core';
 import { PieceType, PlayerColor } from '@warlord-chess/game-core';
 import { colors } from '../styles/colors';
@@ -34,6 +34,12 @@ const PIECE_NAMES: Record<PieceType, string> = {
 };
 
 export function PieceLayer({ gameState, cellSize }: PieceLayerProps): React.JSX.Element {
+  // Create font for piece text
+  const font = useMemo(() => {
+    // Use default system font with specified size
+    return Skia.Font(undefined, cellSize * 0.4);
+  }, [cellSize]);
+
   const pieces = useMemo(() => {
     const result: PieceDisplay[] = [];
 
@@ -92,7 +98,7 @@ export function PieceLayer({ gameState, cellSize }: PieceLayerProps): React.JSX.
             x={cellSize / 2}
             y={cellSize / 2 + cellSize * 0.15}
             text={piece.text}
-            fontSize={cellSize * 0.4}
+            font={font}
             color={piece.textColor}
           />
         </Group>
