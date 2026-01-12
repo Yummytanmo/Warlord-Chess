@@ -2,12 +2,31 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-native",
-    "lib": ["ES2020"],
+    "lib": [
+      "ES2020"
+    ],
     "paths": {
-      "@warlord-chess/game-core": ["../../packages/game-core/src"],
-      "@warlord-chess/ui-constants": ["../../packages/ui-constants/src"]
+      "@warlord-chess/game-core": [
+        "../../packages/game-core/src"
+      ],
+      "@warlord-chess/ui-constants": [
+        "../../packages/ui-constants/src"
+      ]
     }
   },
-  "include": ["src/**/*", "../../packages/game-core/src/**/*", "../../packages/ui-constants/src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx", "**/__tests__/**", "../../packages/multiplayer/**/*"]
+  "include": [
+    "src/**/*",
+    "../../packages/game-core/src/**/*",
+    "../../packages/ui-constants/src/**/*",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/__tests__/**",
+    "../../packages/multiplayer/**/*"
+  ]
 }
