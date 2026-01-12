@@ -68,10 +68,16 @@ export function GameProvider({ children }: { children: ReactNode }): React.JSX.E
   }, [gameState, selectedPiece, gameManager]);
 
   const undoMove = useCallback(() => {
-    if (!gameState) return;
-    // TODO: Implement undo logic
-    console.log('Undo not yet implemented');
-  }, [gameState]);
+    if (!gameState || gameState.moveHistory.length === 0) return;
+
+    // Undo the last move
+    const result = gameManager.undoMove(gameState);
+    if (result.success && result.newGameState) {
+      setGameState(result.newGameState);
+      setSelectedPiece(null);
+      setValidMoves([]);
+    }
+  }, [gameState, gameManager]);
 
   const resetGame = useCallback(() => {
     initializeGame();

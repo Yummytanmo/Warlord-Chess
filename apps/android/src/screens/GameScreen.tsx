@@ -6,7 +6,7 @@
  * Handles touch interactions for piece selection and movement
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../App';
 import { useGame } from '../hooks/useGame';
 import ChessBoard from '../components/ChessBoard';
+import { GameOverDialog } from '../components/GameOverDialog';
 import { colors } from '../styles/colors';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Game'>;
@@ -32,21 +33,14 @@ export default function GameScreen(): React.JSX.Element {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<GameRouteProp>();
   const { gameId } = route.params;
-  const { gameState, selectedPiece, initializeGame, resetGame, selectPiece, movePiece } = useGame();
+  const { gameState, selectedPiece, initializeGame, resetGame, selectPiece, movePiece, undoMove } = useGame();
+
+  // Game over state
+  const [showGameOver, setShowGameOver] = useState(false);
 
   // Calculate board size
   const { width } = Dimensions.get('window');
   const boardHeight = width * (10 / 9); // Maintain 9:10 aspect ratio
-
-  React.useEffect(() => {
-    // Initialize game when screen loads
-    initializeGame();
-
-    return () => {
-      // Cleanup when leaving screen
-      resetGame();
-    };
-  }, [initializeGame, resetGame]);
 
   // Haptic feedback helper
   const triggerHapticFeedback = (type: 'light' | 'medium' | 'heavy') => {
@@ -62,13 +56,45 @@ export default function GameScreen(): React.JSX.Element {
     }
   };
 
+  React.useEffect(() => {
+    // Initialize game when screen loads
+    initializeGame();
+
+    return () => {
+      // Cleanup when leaving screen
+      resetGame();
+    };
+  }, [initializeGame, resetGame]);
+
+  // Monitor game state for game over
+  useEffect(() => {
+    if (gameState?.winner) {
+      setShowGameOver(true);
+      triggerHapticFeedback('heavy');
+    } else {
+      setShowGameOver(false);
+    }
+  }, [gameState?.winner]);
+
   const handleBack = () => {
     navigation.goBack();
   };
 
   const handleReset = () => {
     resetGame();
+    setShowGameOver(false);
     triggerHapticFeedback('medium');
+  };
+
+  const handleRestart = () => {
+    resetGame();
+    setShowGameOver(false);
+    triggerHapticFeedback('medium');
+  };
+
+  const handleHome = () => {
+    setShowGameOver(false);
+    navigation.navigate('Home');
   };
 
   const handleBoardTouch = (x: number, y: number) => {
@@ -146,7 +172,51 @@ export default function GameScreen(): React.JSX.Element {
         <Text style={styles.statusText}>
           {currentPlayerText}
         </Text>
+
+        {/* Game control buttons */}
+        <View style={styles.buttonRow}>
+          <TouchableOpacity
+            onPress={() => {
+              undoMove();
+              triggerHapticFeedback('light');
+            }}
+            style={[
+              styles.controlButton,
+              (!gameState || gameState.moveHistory.length === 0) && styles.buttonDisabled
+            ]}
+            disabled={!gameState || gameState.moveHistory.length === 0}
+          >
+            <Text style={styles.buttonText}>悔棋</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleReset}
+            style={styles.controlButton}
+          >
+            <Text style={styles.buttonText}>重置</Text>
+          </TouchableOpacity>
+
+          {/* Skill button placeholder for future implementation */}
+          <TouchableOpacity
+            onPress={() => {
+              triggerHapticFeedback('medium');
+              // TODO: Implement skill activation UI
+              console.log('Skill activation placeholder');
+            }}
+            style={styles.controlButton}
+          >
+            <Text style={styles.buttonText}>技能</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      {/* Game Over Dialog */}
+      <GameOverDialog
+        visible={showGameOver}
+        winner={gameState?.winner ?? null}
+        onRestart={handleRestart}
+        onHome={handleHome}
+      />
     </SafeAreaView>
   );
 }
@@ -200,6 +270,31 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 16,
     color: colors.secondary,
+    marginBottom: 12,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    gap: 12,
+  },
+  controlButton: {
+    flex: 1,
+    backgroundColor: colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 80,
+  },
+  buttonDisabled: {
+    backgroundColor: colors.lightGray,
+    opacity: 0.5,
+  },
+  buttonText: {
+    fontSize: 16,
+    color: colors.white,
+    fontWeight: '600',
   },
 });
 
