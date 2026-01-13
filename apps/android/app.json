@@ -34,6 +34,12 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4ec5271c-a40e-4c78-bac1-efc2407ee5be"
+      }
+    },
+    "owner": "yummytanmo"
   }
 }
