@@ -1,15 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { attachGameServer } from './server/socketServer';
+import { handleRoom } from './server/roomApi';
+import { ROOM_PATH } from './src/types/multiplayer';
 
 export default defineConfig({
   plugins: [
     react(),
     {
       name: 'warlord-multiplayer',
-      configureServer({ httpServer }) {
-        if (httpServer) attachGameServer(httpServer);
+      configureServer({ middlewares }) {
+        middlewares.use(ROOM_PATH, handleRoom);
       },
     },
   ],

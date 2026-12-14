@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, joined, nextUpdate, useTestServer } from '../helpers/socket-helpers';
+import { act, joined, useTestServer } from '../helpers/room-helpers';
 import { GamePhase, PlayerColor } from '@/types/game';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
 
@@ -20,27 +20,21 @@ describe('Authoritative multiplayer game', () => {
 
   it('keeps both simultaneous hero selections, including mirror matches', async () => {
     const { red, black } = await pair();
-    const actions = [red, black].map(async client => {
-      const updates = new Promise<void>(resolve => {
-        client.on('room:update', ({ gameState }) => {
-          if (gameState.gamePhase === GamePhase.PLAYING) {
-            expect(gameState.players.map(p => p.hero.id)).toEqual(['liubang', 'liubang']);
-            resolve();
-          }
-        });
-      });
-      expect(await client.emitWithAck('game:action', { type: 'select', heroId: 'liubang' })).toEqual({ success: true });
-      await updates;
-    });
-    await Promise.all(actions);
+    const results = await Promise.all([red, black].map(client => client.act({ type: 'select', heroId: 'liubang' })));
+    expect(results.every(r => r.success)).toBe(true);
+    for (const client of [red, black]) {
+      const { gameState } = joined(await client.sync());
+      expect(gameState.gamePhase).toBe(GamePhase.PLAYING);
+      expect(gameState.players.map(p => p.hero.id)).toEqual(['liubang', 'liubang']);
+    }
   });
 
   it('rejects invalid hero, out-of-turn, illegal and malformed moves without mutating the board', async () => {
     const { red, black } = await start();
-    expect((await red.emitWithAck('game:action', { type: 'select', heroId: 'fake' })).success).toBe(false);
-    expect((await black.emitWithAck('game:action', advance)).success).toBe(false);
+    expect((await red.act({ type: 'select', heroId: 'fake' })).success).toBe(false);
+    expect((await black.act(advance)).success).toBe(false);
     for (const to of [{ x: 0, y: 7 }, { x: 9, y: 1 }, { x: 1, y: 0.5 }]) {
-      expect((await red.emitWithAck('game:action', { ...advance, to })).success).toBe(false);
+      expect((await red.act({ ...advance, to })).success).toBe(false);
     }
     const room = await act(red, black, advance);
     const state = restoreGame(room.gameState);
@@ -52,23 +46,22 @@ describe('Authoritative multiplayer game', () => {
 
   it('applies only one concurrent move from the same side', async () => {
     const { red, black } = await start();
-    const update = nextUpdate(black);
-    const results = await Promise.all([red.emitWithAck('game:action', advance), red.emitWithAck('game:action', advance)]);
+    const results = await Promise.all([red.act(advance), red.act(advance)]);
     expect(results.filter(r => r.success)).toHaveLength(1);
-    expect((await update).gameState.moveHistory).toHaveLength(1);
+    expect(joined(await black.sync()).gameState.moveHistory).toHaveLength(1);
   });
 
   it('synchronizes limited skills and keeps them isolated between rooms', async () => {
     const { red, black } = await start('fankuai');
     const action = { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-11', 'black-pawn-11'] as string[] } } as const;
-    expect((await red.emitWithAck('game:action', { type: 'skill', skillId: action.skillId, target: { position: { x: 9, y: 0 } } })).success).toBe(false);
+    expect((await red.act({ type: 'skill', skillId: action.skillId, target: { position: { x: 9, y: 0 } } })).success).toBe(false);
     const room = await act(red, black, action);
     expect(room.gameState.board.grid[6][0]).toBeNull();
     expect(room.availableSkillIds).not.toContain(action.skillId);
     expect(room.gameState.players[0].hero.skills.find(s => s.id === action.skillId)?.isUsed).toBe(true);
     const second = await start('fankuai');
-    expect((await red.emitWithAck('game:action', action)).success).toBe(false);
-    expect((await red.emitWithAck('game:action', { type: 'skill', skillId: 'xiangyu_bawang' })).success).toBe(false);
+    expect((await red.act(action)).success).toBe(false);
+    expect((await red.act({ type: 'skill', skillId: 'xiangyu_bawang' })).success).toBe(false);
     await act(second.red, second.black, action);
   });
 
@@ -78,14 +71,14 @@ describe('Authoritative multiplayer game', () => {
     const pending = await act(red, black, { type: 'request', kind });
     expect(pending.pending).toEqual({ kind, from: 'red' });
     const answer = { type: 'respond', kind, accept: true } as const;
-    expect((await red.emitWithAck('game:action', answer)).success).toBe(false);
+    expect((await red.act(answer)).success).toBe(false);
     const rejected = await act(black, red, { ...answer, accept: false });
     expect(rejected.gameState).toEqual(before.gameState);
     expect(rejected.pending).toBeUndefined();
     await act(red, black, { type: 'request', kind });
     const { gameState, pending: after } = await act(black, red, answer);
     expect(after).toBeUndefined();
-    expect((await black.emitWithAck('game:action', answer)).success).toBe(false);
+    expect((await black.act(answer)).success).toBe(false);
     if (kind === 'draw') {
       expect(gameState.gamePhase).toBe(GamePhase.GAME_OVER);
       expect(gameState.winner).toBeUndefined();
@@ -103,11 +96,9 @@ describe('Authoritative multiplayer game', () => {
     const room = await act(black, red, { type: 'surrender' });
     expect(room.gameState.winner).toBe(PlayerColor.RED);
     expect(room.status).toBe('ended');
-    expect((await red.emitWithAck('game:action', advance)).success).toBe(false);
-    const guest = await connect();
-    const update = nextUpdate(red);
-    expect(joined(await guest.emitWithAck('room:join', { sessionId: 'black', roomId: id })).room).toEqual(room);
-    await update;
+    expect((await red.act(advance)).success).toBe(false);
+    const guest = connect('black');
+    expect(joined(await guest.join(id))).toEqual(room);
     await act(guest, red, { type: 'request', kind: 'restart' });
     const next = await act(red, guest, { type: 'respond', kind: 'restart', accept: true });
     expect(next.status).toBe('active');

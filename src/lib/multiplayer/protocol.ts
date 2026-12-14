@@ -19,3 +19,18 @@ export const actionSchema = z.discriminatedUnion('type', [
 ]);
 
 export type GameAction = z.infer<typeof actionSchema>;
+
+const identity = {
+  sessionId: z.string().min(1).max(128),
+  displayName: id.optional(),
+};
+const roomId = id;
+const revision = z.int().nonnegative();
+export const commandSchema = z.discriminatedUnion('op', [
+  z.strictObject({ ...identity, op: z.literal('create'), requestId: id }),
+  z.strictObject({ ...identity, op: z.literal('join'), roomId }),
+  z.strictObject({ ...identity, op: z.literal('sync'), roomId, revision }),
+  z.strictObject({ ...identity, op: z.literal('act'), roomId, revision, action: actionSchema }),
+]);
+
+export type RoomCommand = z.infer<typeof commandSchema>;

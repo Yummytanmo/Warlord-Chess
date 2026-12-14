@@ -6,7 +6,7 @@ import type { GameAction, GameSnapshot, RequestKind } from '@/types/multiplayer'
 import { GameManager } from '@/lib/gameManager';
 import { createHeroCopy, type HeroClass } from '@/lib/heroes';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
-import { sendAction } from '@/lib/multiplayer/socketClient';
+import { sendAction } from '@/lib/multiplayer/roomClient';
 
 interface GameStore {
   gameState: GameState | null;

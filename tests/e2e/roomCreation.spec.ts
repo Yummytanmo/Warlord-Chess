@@ -2,55 +2,44 @@ import { expect, test, type Page } from '@playwright/test';
 
 const launch = (page: Page) => page.getByRole('button', { name: '联机对弈', exact: true }).click();
 const waiting = (page: Page) => page.getByText('等待对手加入', { exact: true });
-const path = /\/api\/socket\/io/;
+const path = '**/api/room';
 
-test('握手超过旧的八秒上限时，仍只建一个房间', async ({ page }) => {
-  let created = 0;
-  await page.routeWebSocket(path, route => {
-    const server = route.connectToServer();
-    route.onMessage(data => {
-      if (String(data).includes('"room:create"')) created++;
-      server.send(data);
-    });
-    server.onMessage(data => {
-      if (!created && String(data).startsWith('40')) setTimeout(() => route.send(data), 9000);
-      else route.send(data);
-    });
-  });
-  await page.goto('/');
+test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入和选将', async ({ page, browser }) => {
+  const guest = await browser.newPage();
+  for (const client of [page, guest]) {
+    await client.routeWebSocket(/.*/, route => route.close());
+    await client.goto('/');
+  }
   await launch(page);
-  await expect(waiting(page)).toBeVisible({ timeout: 16000 });
-  expect(created).toBe(1);
+  await expect(waiting(page)).toBeVisible();
+  await expect(page.locator('.invite-details svg')).toBeVisible();
+  const code = await page.getByLabel('房间码').innerText();
+  expect(code).toMatch(/^\d{6}$/);
+  await guest.getByText('输入房间码加入').click();
+  await guest.getByLabel('房间码').fill(code);
+  await guest.getByRole('button', { name: '加入', exact: true }).click();
+  await expect(guest).toHaveURL(page.url());
+  for (const client of [page, guest]) await expect(client.getByText('选择武将', { exact: true })).toBeVisible();
+  await guest.close();
 });
 
-test('连接失败会重试，连续失败时提示连接问题，恢复后能再次建房', async ({ page }) => {
+test('连接失败会重试，连续失败时提示服务问题，恢复后能再次建房', async ({ page }) => {
   let attempts = 0;
-  await page.routeWebSocket(path, route => {
-    route.connectToServer();
-    if (++attempts <= 3) {
-      // Close after the transport opens, but before Socket.IO accepts the connection.
-      route.onMessage(() => { void route.close(); });
-    }
-  });
+  await page.route(path, route => ++attempts <= 2 ? route.abort() : route.continue());
   await page.goto('/');
   await launch(page);
   await expect(page.getByText('重连中…')).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText('WebSocket', { timeout: 10000 });
-  expect(attempts).toBe(3);
+  await expect(page.getByRole('alert')).toContainText('联机服务暂不可用');
+  expect(attempts).toBe(2);
   await launch(page);
   await expect(waiting(page)).toBeVisible();
 });
 
 test('取消连接不会留下排队的建房请求', async ({ page }) => {
   let attempts = 0;
-  let created = 0;
-  await page.routeWebSocket(path, route => {
-    if (++attempts === 1) return;
-    const server = route.connectToServer();
-    route.onMessage(data => {
-      if (String(data).includes('"room:create"')) created++;
-      server.send(data);
-    });
+  await page.route(path, route => {
+    if (route.request().postDataJSON().op === 'create' && ++attempts === 1) return;
+    return route.continue();
   });
   await page.goto('/');
   await launch(page);
@@ -58,28 +47,26 @@ test('取消连接不会留下排队的建房请求', async ({ page }) => {
   await page.getByRole('button', { name: '取消连接' }).click();
   await launch(page);
   await expect(waiting(page)).toBeVisible();
-  expect(created).toBe(1);
+  expect(attempts).toBe(2);
 });
 
-test('服务端未确认建房时单独提示，不重发建房请求', async ({ page }) => {
-  let created = 0;
-  await page.routeWebSocket(path, route => {
-    const server = route.connectToServer();
-    route.onMessage(data => {
-      if (String(data).includes('"room:create"')) created++;
-      server.send(data);
-    });
-    server.onMessage(data => {
-      if (!String(data).startsWith('43')) route.send(data);
-    });
+test('服务端已建房但首个响应丢失，重试仍返回同一房间', async ({ page }) => {
+  const rooms: string[] = [];
+  await page.route(path, async route => {
+    if (route.request().postDataJSON().op !== 'create') return route.continue();
+    const response = await route.fetch();
+    rooms.push((await response.json()).room.id);
+    if (rooms.length === 1) return route.abort();
+    return route.fulfill({ response });
   });
   await page.goto('/');
   await launch(page);
-  await expect(page.getByRole('alert')).toContainText('未及时确认建房', { timeout: 15000 });
-  expect(created).toBe(1);
+  await expect(waiting(page)).toBeVisible();
+  expect(rooms).toEqual([rooms[0], rooms[0]]);
+  expect(page.url()).toContain(rooms[0]);
 });
 
-test('离线给出明确提示，联网后自动清理无效的旧身份', async ({ page, context }) => {
+test('离线给出提示，恢复网络后自动同步对手加入', async ({ page, context, browser }) => {
   await page.goto('/');
   await page.evaluate(() => {
     sessionStorage.setItem('chess_session_id', 'x'.repeat(160));
@@ -91,4 +78,56 @@ test('离线给出明确提示，联网后自动清理无效的旧身份', async
   await context.setOffline(false);
   await launch(page);
   await expect(waiting(page)).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByRole('alert')).toContainText('重连');
+  const guest = await browser.newPage();
+  await guest.goto(page.url());
+  await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText('选择武将', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await guest.close();
+});
+
+test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将', async ({ page, browser }) => {
+  let notify: (() => void) | undefined;
+  let drop: (() => void) | undefined;
+  let syncs = 0;
+  await page.route(path, async route => {
+    const command = route.request().postDataJSON();
+    if (command.op === 'sync') syncs++;
+    if (command.op !== 'join') return route.continue();
+    const response = await route.fetch();
+    const realtime = { url: 'https://test.supabase.co', key: 'public', topic: 'test-room' };
+    await route.fulfill({ response, json: { ...await response.json(), realtime } });
+  });
+  await page.routeWebSocket('wss://test.supabase.co/**', ws => {
+    if (drop) return void ws.close();
+    ws.onMessage(message => {
+      const [join, ref, topic, event] = JSON.parse(String(message));
+      if (event !== 'phx_join') return;
+      ws.send(JSON.stringify([join, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
+      notify = () => ws.send(JSON.stringify([null, null, topic, 'broadcast', {
+        event: 'changed', type: 'broadcast', payload: { revision: 9999, status: 'ended' },
+      }]));
+      drop = () => void ws.close();
+    });
+  });
+  await page.goto('/');
+  await launch(page);
+  await expect(waiting(page)).toBeVisible();
+  await expect.poll(() => !!notify && syncs > 0).toBe(true);
+  const guest = await browser.newPage();
+  await guest.goto(page.url());
+  await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
+  await expect(waiting(page)).toBeVisible();
+  const before = syncs;
+  notify!();
+  await expect(page.getByText('选择武将', { exact: true })).toBeVisible({ timeout: 1800 });
+  expect(syncs).toBeGreaterThan(before);
+  drop!();
+  await guest.getByRole('button', { name: '项羽', exact: true }).click();
+  await guest.getByRole('button', { name: '确认选择' }).click();
+  await expect(page.getByText(/对手已就绪/)).toBeVisible({ timeout: 4000 });
+  await guest.close();
 });
