@@ -120,15 +120,7 @@ mkdir -p ssl
 openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -keyout ssl/privkey.pem \
   -out ssl/fullchain.pem \
-  -subj "/CN=47.121.129.139"
-```
-
-### 更新环境变量
-
-编辑 `.env.production`：
-
-```env
-NEXT_PUBLIC_APP_URL=https://47.121.129.139
+  -subj "/CN=example.com"
 ```
 
 ### 更新 nginx.conf
@@ -154,10 +146,10 @@ docker compose restart nginx
 
 ```bash
 # 检查 443 端口
-curl -I https://47.121.129.139
+curl -I https://example.com
 
 # 或使用浏览器访问
-# https://47.121.129.139
+# https://example.com
 ```
 
 ## 故障排除

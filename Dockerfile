@@ -1,42 +1,16 @@
-# Multi-stage build for Warlord Chess
-FROM node:18-alpine AS base
-# Check https://github.com/nodejs/docker-node/tree/main#nodealpine to understand why libc6-compat might be needed.
-RUN apk add --no-cache libc6-compat
+FROM node:22-alpine AS build
 WORKDIR /app
-
-# Install dependencies
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 RUN npm ci
-
-# Build the application
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-# Production image
-FROM node:18-alpine AS runner
+FROM node:22-alpine
 WORKDIR /app
-
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-# Copy necessary files from builder
-COPY --from=base /app/.next/standalone ./
-COPY --from=base /app/.next/static ./.next/static
-COPY --from=base /app/server.js ./
-COPY --from=base /app/node_modules ./node_modules/
-
-# Set permissions
-RUN chown -R nextjs:nodejs /app
-
-USER nextjs
-
+ENV NODE_ENV=production PORT=3000
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER node
 EXPOSE 3000
-
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-# Start the application
-CMD ["node", "server.js"]
+CMD ["node", "dist/server/index.js"]

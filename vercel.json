@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "vite build --mode vercel",
+  "outputDirectory": "dist/client",
+  "functions": {
+    "api/socket/io.ts": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/room/:id", "destination": "/index.html" }
+  ]
+}

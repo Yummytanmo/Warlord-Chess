@@ -1,5 +1,5 @@
-import { Piece, PieceType, PlayerColor } from '@/types/game';
-import { ChessBoard } from './board';
+import { Piece, PieceType, PlayerColor } from '../types/game.js';
+import { ChessBoard } from './board.js';
 
 /**
  * 象棋初始棋子摆放工具
@@ -131,16 +131,11 @@ export class PieceSetup {
    * 获取棋子的初始位置
    * 用于萧何技能"月下"等需要回溯位置的场景
    */
-  static getInitialPosition(pieceId: string): { x: number, y: number } | null {
-    // 重新生成标准开局配置
-    const standardPieces = this.createStandardSetup();
-    const piece = standardPieces.find(p => p.id === pieceId);
-    
-    if (piece) {
-      return { x: piece.position.x, y: piece.position.y };
-    }
-    
-    return null;
+  private static readonly homes = new Map(this.createStandardSetup().map(p => [p.id, p.position]));
+
+  static getInitialPosition(pieceId: string) {
+    const home = this.homes.get(pieceId);
+    return home ? { ...home } : null;
   }
 
   /**

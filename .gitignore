@@ -1,46 +1,19 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/node_modules
-/.pnp
-.pnp.js
-
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# local env files
-.env
-.env*.local
-
-# vercel
+/node_modules/
 .vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# vitest
+/Warlord-Chess/
+/dist/
+/coverage/
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
-
-# IDE and editor settings
+*.tsbuildinfo
+*.log
+*test_output*.txt
+.env
+.env.*
+*.pem
+.DS_Store
 .kiro/
 .vscode/
+.idea/

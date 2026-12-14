@@ -1,151 +1,41 @@
-import React from 'react';
+import { memo } from 'react';
 import { Layer, Rect, Line, Text } from 'react-konva';
-import {
-  BOARD_WIDTH,
-  BOARD_HEIGHT,
-  BOARD_COLS,
-  BOARD_ROWS,
-  COLORS,
-  GRID_CONFIG,
-  LAYER_NAMES,
-  gridToPixel,
-} from './constants';
+import { BOARD_WIDTH, BOARD_HEIGHT, COLORS, GRID_CONFIG, LAYER_NAMES, gridToPixel, PIECE_CONFIG } from './constants';
 
-/**
- * BackgroundLayer - Renders the static board background, grid, and river
- * This layer rarely needs to re-render, optimizing performance
- */
-export const BackgroundLayer: React.FC = () => {
-  const renderGridLines = () => {
-    const lines: JSX.Element[] = [];
-
-    // Horizontal lines (all 10 rows)
-    for (let y = 0; y < BOARD_ROWS; y++) {
-      const startPos = gridToPixel(0, y);
-      const endPos = gridToPixel(BOARD_COLS - 1, y);
-      
-      lines.push(
-        <Line
-          key={`h-${y}`}
-          points={[startPos.x, startPos.y, endPos.x, endPos.y]}
-          stroke={COLORS.gridLine}
-          strokeWidth={GRID_CONFIG.lineWidth}
-          listening={false} // Optimization: no hit detection needed
-        />
-      );
+export const BackgroundLayer = memo(function BackgroundLayer() {
+  const lines: number[][] = [];
+  function line(x: number, y: number, x2: number, y2: number) {
+    const a = gridToPixel(x, y);
+    const b = gridToPixel(x2, y2);
+    lines.push([a.x, a.y, b.x, b.y]);
+  }
+  for (let y = 0; y <= 9; y++) line(0, y, 8, y);
+  for (let x = 0; x <= 8; x++) {
+    line(x, 0, x, 4);
+    line(x, 5, x, 9);
+    if (x === 0 || x === 8) line(x, 4, x, 5);
+  }
+  for (const { from, to } of GRID_CONFIG.palaceLines) line(from.x, from.y, to.x, to.y);
+  for (const row of [2, 3, 6, 7]) {
+    for (const col of row === 2 || row === 7 ? [1, 7] : [0, 2, 4, 6, 8]) {
+      const { x, y } = gridToPixel(col, row);
+      for (const dx of [-1, 1]) {
+        if (col + dx < 0 || col + dx > 8) continue;
+        for (const dy of [-1, 1]) {
+          lines.push([x + 14 * dx, y + 5 * dy, x + 5 * dx, y + 5 * dy, x + 5 * dx, y + 14 * dy]);
+        }
+      }
     }
-
-    // Vertical lines (columns split by river)
-    for (let x = 0; x < BOARD_COLS; x++) {
-      // Top section (rows 0-4)
-      const topStart = gridToPixel(x, 0);
-      const topEnd = gridToPixel(x, 4);
-      
-      lines.push(
-        <Line
-          key={`v-top-${x}`}
-          points={[topStart.x, topStart.y, topEnd.x, topEnd.y]}
-          stroke={COLORS.gridLine}
-          strokeWidth={GRID_CONFIG.lineWidth}
-          listening={false}
-        />
-      );
-
-      // Bottom section (rows 5-9)
-      const bottomStart = gridToPixel(x, 5);
-      const bottomEnd = gridToPixel(x, 9);
-      
-      lines.push(
-        <Line
-          key={`v-bottom-${x}`}
-          points={[bottomStart.x, bottomStart.y, bottomEnd.x, bottomEnd.y]}
-          stroke={COLORS.gridLine}
-          strokeWidth={GRID_CONFIG.lineWidth}
-          listening={false}
-        />
-      );
-    }
-
-    // Palace diagonal lines (九宫格)
-    GRID_CONFIG.palaceLines.forEach((line, index) => {
-      const fromPos = gridToPixel(line.from.x, line.from.y);
-      const toPos = gridToPixel(line.to.x, line.to.y);
-      
-      lines.push(
-        <Line
-          key={`palace-${index}`}
-          points={[fromPos.x, fromPos.y, toPos.x, toPos.y]}
-          stroke={COLORS.gridLine}
-          strokeWidth={GRID_CONFIG.lineWidth}
-          listening={false}
-        />
-      );
-    });
-
-    return lines;
-  };
-
-  const renderRiver = () => {
-    const riverStart = gridToPixel(0, GRID_CONFIG.riverY);
-    const riverWidth = gridToPixel(BOARD_COLS - 1, 0).x - riverStart.x;
-
-    return (
-      <>
-        {/* River background */}
-        <Rect
-          x={riverStart.x}
-          y={riverStart.y - GRID_CONFIG.riverHeight / 2}
-          width={riverWidth}
-          height={GRID_CONFIG.riverHeight}
-          fill={COLORS.river}
-          opacity={0.3}
-          listening={false}
-        />
-
-        {/* River text - 楚河 (Chu River) */}
-        <Text
-          x={riverStart.x + riverWidth * 0.2}
-          y={riverStart.y - 12}
-          text="楚河"
-          fontSize={20}
-          fontFamily="KaiTi, STKaiti, SimSun, serif"
-          fontStyle="bold"
-          fill={COLORS.riverText}
-          listening={false}
-        />
-
-        {/* River text - 汉界 (Han Border) */}
-        <Text
-          x={riverStart.x + riverWidth * 0.65}
-          y={riverStart.y - 12}
-          text="汉界"
-          fontSize={20}
-          fontFamily="KaiTi, STKaiti, SimSun, serif"
-          fontStyle="bold"
-          fill={COLORS.riverText}
-          listening={false}
-        />
-      </>
-    );
-  };
-
+  }
   return (
-    <Layer name={LAYER_NAMES.background}>
-      {/* Board background */}
-      <Rect
-        x={0}
-        y={0}
-        width={BOARD_WIDTH}
-        height={BOARD_HEIGHT}
-        fill={COLORS.background}
-        listening={false}
-      />
-
-      {/* Grid lines */}
-      {renderGridLines()}
-
-      {/* River */}
-      {renderRiver()}
+    <Layer name={LAYER_NAMES.background} listening={false}>
+      <Rect width={BOARD_WIDTH} height={BOARD_HEIGHT}
+        fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: BOARD_WIDTH, y: BOARD_HEIGHT }}
+        fillLinearGradientColorStops={[0, '#d79f61', .45, COLORS.background, 1, '#dfa868']} />
+      <Rect x={34} y={34} width={572} height={642} stroke={COLORS.gridLine} strokeWidth={3} />
+      {lines.map((points, i) => <Line key={i} points={points} stroke={COLORS.gridLine} strokeWidth={GRID_CONFIG.lineWidth} />)}
+      {['楚 河', '汉 界'].map((text, i) => <Text key={text} x={40 + i * 280} y={321} width={280} height={70}
+        text={text} align="center" verticalAlign="middle" fontSize={40} fontFamily={PIECE_CONFIG.fontFamily} fill={COLORS.riverText} />)}
     </Layer>
   );
-};
+});

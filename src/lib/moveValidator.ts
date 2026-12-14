@@ -8,21 +8,15 @@ import {
   PieceType,
   PlayerColor,
   Player
-} from '@/types/game';
-import { RuleContext } from '@/types/rules';
-import { SkillEngine } from './skillEngine';
+} from '../types/game.js';
+import { RuleContext } from '../types/rules.js';
+
 
 /**
  * 象棋移动规则验证器
  * 实现各种棋子的移动逻辑验证，集成武将技能系统
  */
 export class ChessMoveValidator implements MoveValidator {
-  private skillEngine?: SkillEngine;
-
-  constructor(skillEngine?: SkillEngine) {
-    this.skillEngine = skillEngine;
-  }
-
   /**
    * 验证移动是否合法
    */
@@ -54,16 +48,6 @@ export class ChessMoveValidator implements MoveValidator {
     // 获取当前玩家
     const currentPlayer = gameState.players.find(p => p.color === piece.color);
 
-    // 首先检查武将技能是否允许特殊移动
-    if (currentPlayer && this.skillEngine) {
-      const skillResult = this.checkSkillModifiedMove(move, gameState, currentPlayer);
-      // 如果技能验证返回了结果（无论成功或失败），使用技能的结果
-      // 技能返回 isValid: true 表示允许，返回 isValid: false 且有 reason 表示技能拒绝
-      if (skillResult.isValid || skillResult.reason) {
-        return skillResult;
-      }
-    }
-
     // 根据棋子类型验证移动规则
     switch (piece.type) {
       case PieceType.KING:
@@ -83,20 +67,6 @@ export class ChessMoveValidator implements MoveValidator {
       default:
         return { isValid: false, reason: '未知的棋子类型' };
     }
-  }
-
-  /**
-   * 检查武将技能是否允许特殊移动
-   */
-  private checkSkillModifiedMove(_move: Move, _gameState: GameState, _player: Player, _ruleContext?: RuleContext): MoveValidationResult {
-    if (!this.skillEngine) {
-      return { isValid: false };
-    }
-
-    // 这里保留 checkSkillModifiedMove 是为了兼容那些无法通过简单规则描述的复杂技能
-    // 目前大部分技能都已经通过 RuleContext 迁移到了具体的 validateXxxMove 中
-
-    return { isValid: false };
   }
 
   /**
@@ -215,15 +185,9 @@ export class ChessMoveValidator implements MoveValidator {
 
     // 检查是否连续跳马 (霸王技能限制)
     if (ruleContext?.moveRules.horse.limitConsecutiveJumps) {
-      const moveHistory = gameState.moveHistory;
-      if (moveHistory.length > 0) {
-        const lastMove = moveHistory[moveHistory.length - 1];
-        // 检查上一步是否是同一玩家的马移动
-        if (lastMove.piece.type === PieceType.HORSE &&
-          lastMove.piece.color === piece.color &&
-          this.isHorseJump(lastMove.from, lastMove.to)) {
-          return { isValid: false, reason: '霸王技能：不能连续两步都跳马' };
-        }
+      const last = [...gameState.moveHistory].reverse().find(m => m.piece.color === piece.color);
+      if (last?.piece.type === PieceType.HORSE) {
+        return { isValid: false, reason: '霸王技能：不能连续两步都跳马' };
       }
     }
 
@@ -358,20 +322,21 @@ export class ChessMoveValidator implements MoveValidator {
       // Check if target is across the river
       const isCrossingRiver = piece.color === PlayerColor.RED ? to.y <= 4 : to.y >= 5;
 
-      if ((isSingleForwardStep || isDoubleForwardStep) && isCrossingRiver) {
+      if ((isSingleForwardStep || isDoubleForwardStep) && isCrossingRiver && !board.isPathBlocked(from, to)) {
         return { isValid: true, reason: '背水技能：兵直接过河' };
       }
     }
 
     if (hasRiverCrossed && ruleContext?.moveRules.pawn.canMoveTwoStepsAfterRiver) {
       // 允许横走两步
-      if (Math.abs(dx) === 2 && dy === 0) {
+      if (Math.abs(dx) === 2 && dy === 0 && !board.isPathBlocked(from, to)) {
         return { isValid: true, reason: '背水技能：过河兵横走两步' };
       }
 
       // 允许一前一横 (对角线)
       const forwardDir = piece.color === PlayerColor.RED ? -1 : 1;
-      if (Math.abs(dx) === 1 && dy === forwardDir) {
+      if (Math.abs(dx) === 1 && dy === forwardDir &&
+          (!board.getPiece({ x: to.x, y: from.y }) || !board.getPiece({ x: from.x, y: to.y }))) {
         return { isValid: true, reason: '背水技能：过河兵前进一步加横走一步' };
       }
     }

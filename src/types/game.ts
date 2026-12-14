@@ -1,4 +1,4 @@
-import { RuleContext } from '@/types/rules';
+import { RuleContext } from './rules.js';
 
 // 基础游戏实体类型定义
 
@@ -28,6 +28,7 @@ export interface Piece {
   color: PlayerColor;
   position: Position;
   isAlive: boolean;
+  summoned?: boolean;
 }
 
 export interface Player {
@@ -37,6 +38,11 @@ export interface Player {
   pieces: Piece[];
   displayName?: string;
   isConnected?: boolean;
+  deployed?: number;
+  moonPair?: string[];
+  awaitingReturn?: boolean;
+  firstCheck?: 'ready' | 'passed';
+  trophy?: PieceType;
 }
 
 // 武将系统类型定义
@@ -54,26 +60,9 @@ export enum SkillType {
   AWAKENING = 'awakening' // 觉醒技
 }
 
-export enum SkillTrigger {
-  BEFORE_MOVE = 'before_move',
-  AFTER_MOVE = 'after_move',
-  ON_CAPTURE = 'on_capture',
-  ON_CHECK = 'on_check',
-  ON_TURN_START = 'on_turn_start',
-  ON_TURN_END = 'on_turn_end',
-  ON_GAME_START = 'on_game_start',
-  MANUAL = 'manual'
-}
-
-export interface SkillState {
-  skillId: string;
-  isUsed: boolean;
-  isAwakened: boolean;
-  usageCount: number;
-  maxUsages?: number;
-  cooldownTurns: number;
-  lastUsedTurn: number;
-  customData?: Record<string, any>;
+export interface SkillTarget {
+  pieceIds?: string[];
+  position?: Position;
 }
 
 export interface Skill {
@@ -83,7 +72,7 @@ export interface Skill {
   description: string;
   isUsed: boolean;
   canUse(): boolean;
-  execute(context: GameContext): SkillResult;
+  execute?(context: GameContext): SkillResult;
   applyRules?(context: RuleContext): void;
 }
 
@@ -115,7 +104,7 @@ export interface TurnState {
   requiredPieceId?: string; // ID of piece that MUST be moved
   bannedPieceTypes?: PieceType[]; // Types that CANNOT be moved
   remainingMoves: number;
-  context?: any; // Extra data (e.g. tracking "Yue Xia" targets)
+  noCapture?: boolean;
 }
 
 export interface Move {
@@ -135,7 +124,9 @@ export interface GameState {
   moveHistory: Move[];
   winner?: PlayerColor;
 
-  // For Multi-stage turns
+  canUndo?: boolean;
+  notice?: string;
+  inCheck?: boolean;
   turnState?: TurnState;
 
   // For Hanxin's markers
@@ -184,36 +175,4 @@ export interface GameError {
   type: GameErrorType;
   message: string;
   context?: any;
-}
-
-// 网络通信类型
-export interface SocketEvents {
-  // 客户端发送
-  'join-room': (roomId: string) => void;
-  'move': (move: { from: Position; to: Position }) => void;
-  'use-skill': (skillId: string) => void;
-  'select-hero': (heroId: string) => void;
-
-  // 服务器发送
-  'game-state': (gameState: GameState) => void;
-  'player-joined': (player: Player) => void;
-  'move-result': (result: MoveResult) => void;
-  'skill-used': (result: SkillResult) => void;
-  'error': (error: GameError) => void;
-}
-
-export interface MoveResult {
-  success: boolean;
-  move?: Move;
-  error?: string;
-}
-
-// UI相关类型
-export interface GameLayers {
-  backgroundLayer: any; // Konva.Layer
-  gridLayer: any;       // Konva.Layer
-  pieceLayer: any;      // Konva.Layer
-  highlightLayer: any;  // Konva.Layer
-  effectLayer: any;     // Konva.Layer
-  uiLayer: any;         // Konva.Layer
 }
