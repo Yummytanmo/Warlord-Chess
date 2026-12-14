@@ -1,10 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase, PlayerColor } from '@/types/game';
+import { PieceSetup } from '@/lib/pieceSetup';
+import { GamePhase, PlayerColor, type Piece } from '@/types/game';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
 import { GameStatus } from './GameStatus';
+import { ConfirmAction } from './RequestDialog';
 import { SkillPanel } from './SkillPanel';
+import { SoundSettings } from './SoundSettings';
 import { Guide } from './HeroSelection';
 import { pieceText } from './board/constants';
 
@@ -17,16 +21,27 @@ const turnHints: Record<string, string> = {
   xiaohe_baiye: '败也 · 请再走一步将帅',
 };
 
+function fallenLabel(piece: Piece) {
+  const name = pieceText(piece.type, piece.color);
+  const home = PieceSetup.getInitialPosition(piece.id);
+  if (!home) return name;
+  const file = piece.color === PlayerColor.RED ? 9 - home.x : home.x + 1;
+  return name + ' · ' + file + '路';
+}
+
 function ActionHint() {
-  const { gameState, playerColor, picker, useSkill, cancelSkill, play } = useGameStore();
+  const { gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play } = useGameStore(useShallow(
+    ({ gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play }) =>
+      ({ gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play })
+  ));
   useEffect(() => {
-    if (!picker) return;
+    if (!picker && !selectedPiece) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') cancelSkill();
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) cancelSkill();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [picker, cancelSkill]);
+  }, [picker, selectedPiece, cancelSkill]);
   if (!gameState) return null;
   const { currentPlayer, turnState, notice, inCheck, gamePhase, winner } = gameState;
   const canAct = !playerColor || currentPlayer === playerColor;
@@ -35,21 +50,30 @@ function ActionHint() {
   const turn = playerColor ? (canAct ? '您的回合 · ' : '对手回合 · ') + side : side + '行棋';
   const result = winner ? (winner === PlayerColor.RED ? '红方胜' : '黑方胜') : '和棋';
   const finished = gamePhase === GamePhase.GAME_OVER;
-  const hint = turnHints[turnState?.sourceSkillId ?? ''] || notice;
+  let hint = turnHints[turnState?.sourceSkillId ?? ''] || notice ||
+    (!canAct ? '等待对手落子' : inCheck ? '请先解将' : '点选己方棋子');
+  if (selectedPiece && !picker && !turnState?.requiredPieceId) {
+    const captures = validMoves.filter(pos => gameState.board.getPiece(pos)).length;
+    const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
+      : captures === validMoves.length ? '点绿圈吃子' : '绿点走，绿圈吃';
+    hint = pieceText(selectedPiece.type, selectedPiece.color) + ' · ' + destinations;
+  }
   return (
     <div className="action-hint" role="status">
-      {finished ? <b>{result}</b> : picker ? <>
-        <b>{picker.hint}</b>
+      {finished ? <b className="result-stamp">{result}</b> : picker ? <>
+        <b className="target-hint">{picker.hint}</b>
         {picker.options.filter(p => !p.isAlive).map(p => (
           <button key={p.id} onClick={() => useSkill(picker.id, [...picker.chosen, p.id])}>
-            {pieceText(p.type, p.color)} · {p.id.split('-').pop()}
+            {fallenLabel(p)}
           </button>
         ))}
+        {picker.chosen.length > 0 &&
+          <button onClick={() => useSkill(picker.id, picker.chosen.slice(0, -1))}>上一步</button>}
         <button onClick={cancelSkill}>取消选择</button>
       </> : <>
-        <b className={red ? 'red' : ''}>{turn}</b>
-        {inCheck && <strong className="red">将军</strong>}
-        {hint && <span>{hint}</span>}
+        <b key={currentPlayer} className={'turn ' + currentPlayer}>{turn}</b>
+        {inCheck && <strong className="check-stamp">将军</strong>}
+        <span className={'skill-notice' + (selectedPiece ? ' selecting' : '')} key={hint}>{hint}</span>
         {canAct && turnState?.phase === 'extra_move' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
       </>}
     </div>
@@ -57,20 +81,22 @@ function ActionHint() {
 }
 
 export function Match() {
-  const { gameState, playerColor } = useGameStore();
-  if (!gameState) return null;
-  const isMyTurn = gameState.currentPlayer === playerColor;
-  const finished = gameState.gamePhase === GamePhase.GAME_OVER;
+  const playerColor = useGameStore(state => state.playerColor);
+  const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
+  const phase = useGameStore(state => state.gameState?.gamePhase);
+  if (!phase) return null;
+  const finished = phase === GamePhase.GAME_OVER;
   return (
     <div className="battle">
       {!playerColor && <header className="game-head">
-        <a href="/" onClick={e => { if (!finished && !confirm('离开后本局进度将丢失，确定返回首页吗？')) e.preventDefault(); }}>
+        <ConfirmAction title="返回首页" detail="离开后，本局进度将丢失。" required={!finished}
+          onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
-        </a>
+        </ConfirmAction>
         <h1 className="brush">楚汉棋战</h1>
-        <Guide />
+        <div className="sound-nav"><Guide /><SoundSettings /></div>
       </header>}
-      <section className="match">
+      <section className={'match' + (finished ? ' finished' : '')}>
         <GameStatus />
         <div className="play-area">
           <ActionHint />

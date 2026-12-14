@@ -59,6 +59,7 @@ function threats(state: GameState, player: Player) {
 }
 
 export class GameManager {
+  private roundId = 0;
   // Undo belongs to the room. Never include the chain of prior states in a network snapshot.
   private readonly previous = new WeakMap<GameState, GameState>();
 
@@ -71,6 +72,7 @@ export class GameManager {
       pieces: PieceSetup.getPiecesByColor(pieces, color),
     });
     return {
+      roundId: ++this.roundId, actionCount: 0,
       board, players: [seat('player1', PlayerColor.RED), seat('player2', PlayerColor.BLACK)],
       currentPlayer: PlayerColor.RED, gamePhase: GamePhase.HERO_SELECTION, moveHistory: [],
     };
@@ -149,6 +151,7 @@ export class GameManager {
 
   private record(state: GameState, next: GameState): Result {
     next.inCheck = this.isPlayerInCheck(next, next.currentPlayer);
+    next.actionCount = (state.actionCount ?? 0) + 1;
     next.canUndo = true;
     this.previous.set(next, state);
     return { success: true, newGameState: next };

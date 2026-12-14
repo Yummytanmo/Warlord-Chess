@@ -117,6 +117,9 @@ export interface Move {
 }
 
 export interface GameState {
+  // A restart creates a new round. Undo restores the prior action count, including skills and skips.
+  roundId?: number;
+  actionCount?: number;
   board: Board;
   players: [Player, Player];
   currentPlayer: PlayerColor;

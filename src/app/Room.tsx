@@ -2,11 +2,14 @@ import toast from 'react-hot-toast';
 import { MultiplayerHeroSelection } from '@/components/game/MultiplayerHeroSelection';
 import { Match } from '@/components/game/Match';
 import { RequestDialog } from '@/components/game/RequestDialog';
+import { SoundSettings } from '@/components/game/SoundSettings';
 import { sendAction } from '@/lib/multiplayer/socketClient';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase } from '@/types/game';
 import { requestNames } from '@/types/multiplayer';
 import { useRoom } from './useRoom';
+
+const playerName = (name: string) => name.replace(/^Player ([12])$/, '玩家 $1');
 
 function Invite() {
   const link = location.origin + location.pathname;
@@ -47,12 +50,15 @@ export default function Room({ roomId }: { roomId: string }) {
         <div className="flex flex-wrap gap-4 text-sm">
           {room?.players.map(p => (
             <span key={p.color} className={p.color === 'red' ? 'text-red-800' : 'text-slate-900'}>
-              {p.color === 'red' ? '红方' : '黑方'} · {p.displayName}
+              {p.color === 'red' ? '红方' : '黑方'} · {playerName(p.displayName)}
               {p.color === playerColor && '（您）'}{!p.isConnected && '（离线）'}
             </span>
           ))}
         </div>
-        <a href="/" className="text-sm underline underline-offset-4">返回首页</a>
+        <nav className="sound-nav">
+          <SoundSettings />
+          <a href="/" className="text-sm underline underline-offset-4">返回首页</a>
+        </nav>
       </header>
       {error ? <p className="invite paper" role="alert">{error}</p> : !room || !playerColor ? <p className="invite paper">正在加入房间…</p> : (
         <>
@@ -61,7 +67,7 @@ export default function Room({ roomId }: { roomId: string }) {
             : <Match />}
           {pending && (pending.from === playerColor
             ? <p role="status" className="waiting">等待对手回应{requestNames[pending.kind]}请求…</p>
-            : <RequestDialog kind={pending.kind} opponent={opponent?.displayName || '对手'}
+            : <RequestDialog kind={pending.kind} opponent={playerName(opponent?.displayName || '对手')}
                 onRespond={accept => void sendAction({ type: 'respond', kind: pending.kind, accept })} />)}
         </>
       )}

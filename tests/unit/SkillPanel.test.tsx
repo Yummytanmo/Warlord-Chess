@@ -86,7 +86,7 @@ describe('SkillPanel Integration Tests', () => {
   it('should render skill panel with current player skills', () => {
     render(<SkillPanel />);
     
-    expect(screen.getByText('刘邦 - 技能面板')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '红方 · 刘邦' })).toBeInTheDocument();
     expect(screen.getAllByText('更衣')[0]).toBeInTheDocument();
     expect(screen.getAllByText('亲征')[0]).toBeInTheDocument();
   });

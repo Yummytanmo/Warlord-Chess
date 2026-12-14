@@ -1,0 +1,99 @@
+.chess-board { position: relative; touch-action: manipulation; isolation: isolate; }
+.piece-layer {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  container-type: inline-size;
+}
+.stone-cell {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cell);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.stone {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 85%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font: 400 5.625cqw/1 Brush, KaiTi, serif;
+  background: linear-gradient(145deg, #fffbed 10%, #ffe6b3 55%, #d5964d 96%);
+  box-shadow: inset 0 0 0 .28cqw #764724, inset 0 .55cqw .45cqw #fff9dfaa,
+    0 .48cqw #8b4e20, 0 .8cqw .85cqw #3c210c77;
+  text-shadow: 0 .14cqw #fff9df;
+}
+.stone::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  box-shadow: inset 0 0 0 max(1px, .28cqw) currentColor;
+  border-radius: inherit;
+}
+.stone.selected {
+  background: linear-gradient(145deg, #fff9d8, #ffda7a 60%, #df9133);
+  transform: translateY(-5%) scale(1.035);
+}
+.stone.target {
+  outline: max(2.5px, .72cqw) solid #10745a;
+  box-shadow: inset 0 0 0 .38cqw #ecfff2, 0 0 0 .94cqw #eaffc8, 0 .55cqw 1.1cqw #145044;
+}
+.stone.checked::after, .impact::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.stone.checked::after {
+  inset: -6%;
+  border: .5cqw solid #ae2411;
+  box-shadow: 0 0 1.4cqw #dc361080;
+}
+.impact { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .stone-cell { transition: translate var(--travel) cubic-bezier(.24,.68,.28,1); }
+  .stone { transition: transform 110ms ease-out; animation: stone-appear 175ms ease-out; }
+  .stone.checked::after { animation: check-ring 550ms ease-out 2; }
+  .impact { display: grid; }
+  .impact::after {
+    inset: 5%;
+    border: .4cqw solid #fff1ac;
+    box-shadow: 0 0 .7cqw #a25b1b;
+    animation: landing-ring 270ms 125ms ease-out both;
+  }
+  .capture::after {
+    border: .7cqw double #ffecae;
+    box-shadow: 0 0 1.4cqw #b82f0c;
+    animation-duration: 370ms;
+  }
+  .capture .stone { animation: capture 115ms 65ms ease-in both; }
+  .skill-impact::after {
+    border: .5cqw solid #afffe5;
+    box-shadow: 0 0 1.1cqw #116a51, inset 0 0 1cqw #218471;
+    animation-duration: 380ms;
+    animation-delay: 65ms;
+  }
+}
+@keyframes stone-appear {
+  from { transform: scale(.75); opacity: 0; }
+  75% { transform: scale(1.045); }
+}
+@keyframes capture {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(.55) rotate(-14deg); opacity: 0; }
+}
+@keyframes landing-ring {
+  from { transform: scale(.85); opacity: 0; }
+  18% { opacity: 1; }
+  to { transform: scale(1.62); opacity: 0; }
+}
+@keyframes check-ring {
+  from { transform: scale(1.45); opacity: 0; }
+  65% { transform: scale(.98); opacity: 1; }
+}

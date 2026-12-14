@@ -1,7 +1,5 @@
-import { Button } from '@/components/ui/button';
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
+import type { ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { requestNames, type RequestKind } from '@/types/multiplayer';
 
 const requests = {
@@ -17,20 +15,42 @@ interface Props {
   onRespond(accept: boolean): void;
 }
 
+function Prompt({ title, detail, children }: { title: string; detail: string; children: ReactNode }) {
+  return (
+    <Dialog.Portal>
+      <Dialog.Overlay className="sheet-shade" />
+      <Dialog.Content className="paper sheet confirm-sheet">
+        <Dialog.Title className="brush">{title}</Dialog.Title>
+        <Dialog.Description>{detail}</Dialog.Description>
+        <footer>{children}</footer>
+      </Dialog.Content>
+    </Dialog.Portal>
+  );
+}
+
+export function ConfirmAction({ children, title, detail, onConfirm, required = true }: {
+  children: ReactNode; title: string; detail: string; onConfirm(): void; required?: boolean;
+}) {
+  if (!required) return <button type="button" onClick={onConfirm}>{children}</button>;
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger>{children}</Dialog.Trigger>
+      <Prompt title={title + '？'} detail={detail}>
+        <Dialog.Close className="plain">取消</Dialog.Close>
+        <Dialog.Close className="primary" onClick={onConfirm}>确认{title}</Dialog.Close>
+      </Prompt>
+    </Dialog.Root>
+  );
+}
+
 export function RequestDialog({ kind, opponent, onRespond }: Props) {
   const [action, effect, confirm] = requests[kind];
   return (
-    <Dialog open onOpenChange={open => !open && onRespond(false)}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>{requestNames[kind]}请求</DialogTitle>
-          <DialogDescription>{opponent} 请求{action}。如果同意，{effect}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={() => onRespond(false)}>拒绝</Button>
-          <Button onClick={() => onRespond(true)}>{confirm}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Dialog.Root open onOpenChange={open => !open && onRespond(false)}>
+      <Prompt title={requestNames[kind] + '请求'} detail={opponent + ' 请求' + action + '。同意后，' + effect}>
+        <button className="plain" onClick={() => onRespond(false)}>拒绝</button>
+        <button className="primary" onClick={() => onRespond(true)}>{confirm}</button>
+      </Prompt>
+    </Dialog.Root>
   );
 }
