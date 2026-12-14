@@ -102,6 +102,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   transition: transform .2s, filter .2s;
 }
 .banner.ink { background: linear-gradient(110deg, #1b2423, #354541 50%, #152625); }
+.join-code { padding: 5px 12px; font-size: 15px; font-weight: 600; color: #513522; text-decoration: underline; text-underline-offset: 5px; }
+.code-form { display: flex; width: 236px; padding: 4px; border: 1px solid #a0825b; border-radius: 6px; background: #fff6e6; }
+.code-form input { width: 0; flex: 1; background: transparent; text-align: center; letter-spacing: .15em; }
+.code-form button { padding: 5px 15px; border-radius: 4px; color: var(--paper); background: var(--ink); }
+.code-form button:disabled { opacity: .5; }
 .room-error {
   width: min(86vw, 320px);
   padding: 8px 12px;
@@ -311,6 +316,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .sound-sheet .plain { display: flex; gap: 6px; align-items: center; padding-inline: 0; }
 .sound-sheet .plain:disabled { opacity: .45; }
 .invite { max-width: 520px; margin: 15vh auto 0; padding: 32px 24px; }
+.invite-details { display: flex; align-items: center; gap: clamp(12px, 4vw, 24px); margin-block: 18px; color: var(--muted-ink); font-size: 14px; }
+.invite-details strong { display: block; font: bold clamp(24px, 7vw, 36px)/1.65 monospace; letter-spacing: .12em; color: var(--ink); }
+.invite-details svg { flex: none; max-width: 32vw; height: auto; }
 .lobby { margin: 5vh auto 0; }
 .waiting { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); padding: 10px 16px; border-radius: 6px; background: var(--ink); color: var(--paper); white-space: nowrap; }
 .match {

@@ -59,7 +59,7 @@ function threats(state: GameState, player: Player) {
 }
 
 export class GameManager {
-  private roundId = 0;
+  constructor(private roundId = 0) {}
   // Undo belongs to the room. Never include the chain of prior states in a network snapshot.
   private readonly previous = new WeakMap<GameState, GameState>();
 

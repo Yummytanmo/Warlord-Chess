@@ -1,83 +1,80 @@
 import { describe, expect, it } from 'vitest';
 import { GamePhase, PlayerColor } from '@/types/game';
-import { act, joined, nextUpdate, useTestServer } from '../helpers/socket-helpers';
+import { act, joined, useTestServer } from '../helpers/room-helpers';
 
-describe('Socket.IO rooms', () => {
+describe('HTTP rooms across two server instances', () => {
   const { connect, pair } = useTestServer();
 
-  it('creates a waiting room without exposing session credentials', async () => {
-    const red = await connect();
-    const result = joined(await red.emitWithAck('room:create', { sessionId: 'private', displayName: '主公' }));
-    expect(result.yourColor).toBe(PlayerColor.RED);
-    expect(result.room.id).toMatch(/^[a-f0-9-]{36}$/);
-    expect(result.room.status).toBe('waiting');
-    expect(result.room.players).toEqual([{ color: 'red', displayName: '主公', isConnected: true }]);
-    expect(result.room.gameState.gamePhase).toBe(GamePhase.HERO_SELECTION);
-    expect(JSON.stringify(result.room)).not.toContain('private');
-    expect(await red.emitWithAck('game:action', { type: 'select', heroId: 'xiangyu' })).toMatchObject({ success: false });
+  it('creates a waiting room without exposing credentials and deduplicates a retry', async () => {
+    const red = connect('private');
+    const key = crypto.randomUUID();
+    const result = await red.create('主公', key);
+    const room = joined(result);
+    expect(result).toMatchObject({ yourColor: PlayerColor.RED });
+    expect(room.id).toMatch(/^[a-f0-9-]{36}$/);
+    expect(room.code).toMatch(/^\d{6}$/);
+    expect(room.status).toBe('waiting');
+    expect(room.players).toEqual([{ color: 'red', displayName: '主公', isConnected: true }]);
+    expect(room.gameState.gamePhase).toBe(GamePhase.HERO_SELECTION);
+    expect(JSON.stringify(room)).not.toMatch(/private|session|turns|topic/);
+    expect(joined(await connect('private', 1).create('主公', key))).toEqual(room);
+    expect((await red.act({ type: 'select', heroId: 'xiangyu' })).success).toBe(false);
   });
 
-  it('rejects unknown rooms, invalid identities and actions from a spectator', async () => {
-    const client = await connect();
-    expect(await client.emitWithAck('room:join', { sessionId: 'x', roomId: 'missing' }))
-      .toEqual({ success: false, error: 'room_not_found' });
-    expect(await client.emitWithAck('room:create', { sessionId: '' })).toMatchObject({ success: false });
-    expect(await client.emitWithAck('game:action', { type: 'surrender' })).toMatchObject({ success: false });
+  it('rejects unknown rooms, invalid identities, and actions or reads from a spectator', async () => {
+    const client = connect('spectator');
+    expect(await client.join('missing')).toEqual({ success: false, error: 'room_not_found' });
+    expect((await connect('').create()).success).toBe(false);
+    client.roomId = (await pair()).id;
+    expect((await client.act({ type: 'surrender' })).success).toBe(false);
+    expect((await client.sync()).success).toBe(false);
   });
 
-  it('assigns one black seat even when multiple players join at once', async () => {
-    const red = await connect();
-    const { room } = joined(await red.emitWithAck('room:create', { sessionId: 'red' }));
-    const peers = await Promise.all([connect(), connect(), connect()]);
-    const update = nextUpdate(red);
-    const results = await Promise.all(peers.map((peer, i) =>
-      peer.emitWithAck('room:join', { roomId: room.id, sessionId: String(i) })));
+  it('assigns only one black seat to concurrent joins', async () => {
+    const red = connect('red');
+    const { id } = joined(await red.create());
+    const results = await Promise.all([0, 1, 2].map(i => connect(String(i), i % 2).join(id)));
     expect(results.filter(r => r.success)).toHaveLength(1);
     expect(results.filter(r => !r.success && r.error === 'room_full')).toHaveLength(2);
-    const { room: active, yourColor } = joined(results.find(r => r.success)!);
-    expect(yourColor).toBe(PlayerColor.BLACK);
+    const active = joined(results.find(r => r.success)!);
     expect(active.status).toBe('active');
     expect(active.players.map(p => p.color)).toEqual(['red', 'black']);
-    expect(await update).toEqual(active);
+    expect(joined(await red.sync())).toEqual(active);
+    expect((await red.sync(red.revision))).not.toHaveProperty('room');
   });
 
-  it('restores the latest board after a disconnect and a refresh', async () => {
+  it('joins by code, permits a lost-response retry and closes the code to new guests', async () => {
+    const { code, id } = joined(await connect('red').create());
+    const black = connect('black', 1);
+    expect(joined(await black.join(code!)).id).toBe(id);
+    expect(joined(await black.join(code!)).players).toHaveLength(2);
+    expect((await connect('guest').join(code!)).success).toBe(false);
+  });
+
+  it('restores a board on refresh, and rejects a stale action from the old tab', async () => {
     const { red, black, id } = await pair();
     await act(black, red, { type: 'select', heroId: 'liubang' });
     await act(red, black, { type: 'select', heroId: 'xiangyu' });
+    const old = black.revision;
     const played = await act(red, black, { type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 5 } });
-    const offline = nextUpdate(red);
-    black.disconnect();
-    expect((await offline).players[1].isConnected).toBe(false);
-    const replacement = await connect();
-    const online = nextUpdate(red);
-    const result = joined(await replacement.emitWithAck('room:join', { sessionId: 'black', roomId: id }));
-    expect(result.yourColor).toBe(PlayerColor.BLACK);
-    expect(result.room.gameState).toEqual(played.gameState);
-    expect(await online).toEqual(result.room);
+    const replacement = connect('black');
+    const result = await replacement.join(id);
+    expect(result).toMatchObject({ yourColor: PlayerColor.BLACK });
+    expect(joined(result)).toEqual(played);
+    expect((await black.act({ type: 'surrender' }, old)).success).toBe(false);
+    expect(joined(await replacement.sync())).toEqual(played);
   });
 
-  it('ignores a stale connection when a session is replaced', async () => {
-    const { red, black, id } = await pair();
-    const replacement = await connect();
-    const update = nextUpdate(black);
-    joined(await replacement.emitWithAck('room:join', { sessionId: 'red', roomId: id }));
-    expect((await update).players).toHaveLength(2);
-    expect(await red.emitWithAck('game:action', { type: 'select', heroId: 'xiangyu' })).toMatchObject({ success: false });
-    red.disconnect();
-    const room = await act(replacement, black, { type: 'select', heroId: 'liubang' });
-    expect(room.players[0].isConnected).toBe(true);
-  });
-
-  it('isolates room broadcasts after switching rooms', async () => {
+  it('retains the action log and original timestamps over successive undos', async () => {
     const { red, black } = await pair();
-    const left = nextUpdate(black);
-    const room = joined(await red.emitWithAck('room:create', { sessionId: 'red' })).room;
-    expect((await left).players[0].isConnected).toBe(false);
-    const update = nextUpdate(red);
-    await black.emitWithAck('game:action', { type: 'select', heroId: 'liubang' });
-    const guest = await connect();
-    await guest.emitWithAck('room:join', { sessionId: 'guest', roomId: room.id });
-    expect((await update).id).toBe(room.id);
+    await act(red, black, { type: 'select', heroId: 'liubang' });
+    const start = await act(black, red, { type: 'select', heroId: 'xiangyu' });
+    const first = await act(red, black, { type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 5 } });
+    await act(black, red, { type: 'move', from: { x: 0, y: 3 }, to: { x: 0, y: 4 } });
+    for (const previous of [first, start]) {
+      await act(red, black, { type: 'request', kind: 'undo' });
+      const current = await act(black, red, { type: 'respond', kind: 'undo', accept: true });
+      expect(current.gameState).toEqual(previous.gameState);
+    }
   });
 });

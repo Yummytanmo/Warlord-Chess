@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { RequestDialog } from '@/components/game/RequestDialog';
 import { requestNames, type RequestKind } from '@/types/multiplayer';
 import { useGameStore } from '@/store/gameStore';
-import { sendAction } from '@/lib/multiplayer/socketClient';
+import { sendAction } from '@/lib/multiplayer/roomClient';
 
-vi.mock('@/lib/multiplayer/socketClient', () => ({ sendAction: vi.fn() }));
+vi.mock('@/lib/multiplayer/roomClient', () => ({ sendAction: vi.fn() }));
 
 describe.each(Object.keys(requestNames) as RequestKind[])('%s request', kind => {
   it('sends the corresponding action online', () => {

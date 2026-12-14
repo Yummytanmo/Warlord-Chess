@@ -1,0 +1,120 @@
+import postgres from 'postgres';
+import { lifetime, type RoomData } from './roomManager.js';
+
+interface RoomRecord {
+  data: RoomData;
+  generation: number;
+}
+
+export interface RoomStore {
+  create(key: string, data: RoomData): Promise<RoomData | undefined>;
+  seatsAt?(id: string, revision: number): Promise<RoomData['players'] | undefined>;
+  load(id: string): Promise<RoomRecord | undefined>;
+  save(record: RoomRecord, notify: boolean): Promise<boolean>;
+}
+
+// Use the same serialization and compare-and-swap semantics in local development.
+export class MemoryStore implements RoomStore {
+  private rooms = new Map<string, RoomRecord & { key: string; expires: number }>();
+
+  async create(key: string, data: RoomData) {
+    for (const [id, room] of this.rooms) {
+      if (room.expires <= Date.now()) this.rooms.delete(id);
+      else if (room.key === key) return room.data;
+      else if (room.data.code === data.code) return;
+    }
+    this.rooms.set(data.id, { key, generation: 1, data: copy(data), expires: Date.now() + lifetime });
+    return data;
+  }
+
+  async load(id: string) {
+    const room = this.rooms.get(id) ?? [...this.rooms.values()].find(r => r.data.code === id);
+    if (room && room.expires > Date.now()) return copy(room);
+    return undefined;
+  }
+
+  async save({ data, generation }: RoomRecord) {
+    const room = this.rooms.get(data.id);
+    if (!room || room.generation !== generation) return false;
+    this.rooms.set(data.id, { ...room, data: copy(data), generation: generation + 1, expires: Date.now() + lifetime });
+    return true;
+  }
+}
+
+function copy<T>(data: T): T {
+  return JSON.parse(JSON.stringify(data));
+}
+
+export class PostgresStore implements RoomStore {
+  private sql;
+  private ready?: Promise<unknown>;
+
+  constructor(url: string) {
+    const connection = new URL(url);
+    // Prisma's pooler options are not PostgreSQL startup parameters.
+    for (const key of ['pgbouncer', 'connection_limit', 'pool_timeout']) connection.searchParams.delete(key);
+    if (connection.hostname.endsWith('.pooler.supabase.com')) connection.searchParams.set('sslmode', 'verify-full');
+    this.sql = postgres(connection.toString(), {
+      max: 2, idle_timeout: 15, connect_timeout: 6, prepare: false, onnotice: () => {},
+    });
+  }
+
+  private async init() {
+    this.ready ??= this.sql.begin(async sql => {
+      await sql`select pg_advisory_xact_lock(hashtext('warlord_chess.rooms'))`;
+      await sql`create schema if not exists warlord_chess`;
+      await sql`create table if not exists warlord_chess.rooms (
+        id text primary key, code text unique not null, create_key text unique not null,
+        generation integer not null default 1, data jsonb not null, expires_at timestamptz not null
+      )`;
+      await sql`create index if not exists room_expiry on warlord_chess.rooms (expires_at)`;
+    }).catch(error => { this.ready = undefined; throw error; });
+    await this.ready;
+  }
+
+  async create(key: string, data: RoomData) {
+    await this.init();
+    const sql = this.sql;
+    await sql`delete from warlord_chess.rooms where expires_at <= now()`;
+    const [row] = await sql`
+      insert into warlord_chess.rooms (id, code, create_key, data, expires_at)
+      values (${data.id}, ${data.code}, ${key}, ${JSON.stringify(data)}::text::jsonb, ${new Date(Date.now() + lifetime)})
+      on conflict do nothing returning data`;
+    if (row) return row.data as RoomData;
+    const [retry] = await sql`select data from warlord_chess.rooms where create_key = ${key}`;
+    return retry?.data as RoomData | undefined;
+  }
+
+  // Most sync requests can skip transferring and decoding a whole board and move log.
+  async seatsAt(id: string, revision: number) {
+    await this.init();
+    const [row] = await this.sql`select data->'players' as players from warlord_chess.rooms
+      where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}`;
+    return row?.players as RoomData['players'] | undefined;
+  }
+
+  async load(id: string) {
+    await this.init();
+    const sql = this.sql;
+    const where = id.length === 6 ? sql`code = ${id}` : sql`id = ${id}`;
+    const [row] = await sql<RoomRecord[]>`select generation, data from warlord_chess.rooms
+      where ${where} and expires_at > now()`;
+    return row;
+  }
+
+  async save({ generation, data }: RoomRecord, notify: boolean) {
+    const sql = this.sql;
+    const result = await sql`
+      update warlord_chess.rooms set data = ${JSON.stringify(data)}::text::jsonb,
+        generation = generation + 1, expires_at = ${new Date(Date.now() + lifetime)}
+      where id = ${data.id} and generation = ${generation} and expires_at > now()`;
+    if (notify && result.count) {
+      // A failed broadcast must never roll back or retry an already committed turn.
+      await sql`select realtime.send('{}'::jsonb, 'changed', ${data.topic}, false)`
+        .catch(() => console.warn('Realtime unavailable, using HTTP sync'));
+    }
+    return result.count === 1;
+  }
+
+  close() { return this.sql.end(); }
+}

@@ -1,29 +1,25 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { io } from 'socket.io-client';
 import { expect, it } from 'vitest';
-import server from '../../api/socket/io';
-import { SOCKET_PATH } from '@/types/multiplayer';
+import handler from '../../api/room';
+import { ROOM_PATH } from '@/types/multiplayer';
 
-it('serves Socket.IO on the exact Vercel function path without HTTP polling', async () => {
+it('serves same-origin POST commands without a socket upgrade and prevents caching', async () => {
+  const server = createServer(handler);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;
-  const connect = () => io('http://127.0.0.1:' + port, {
-    path: SOCKET_PATH, addTrailingSlash: false, transports: ['websocket'],
-    reconnection: false, ackTimeout: 3000,
-  });
-  const host = connect();
-  const guest = connect();
+  const url = 'http://127.0.0.1:' + port + ROOM_PATH;
   try {
-    const { room } = await host.emitWithAck('room:create', { sessionId: 'host' });
-    const joined = await guest.emitWithAck('room:join', { sessionId: 'guest', roomId: room.id });
-    expect(joined.yourColor).toBe('black');
-    expect(joined.room.players).toHaveLength(2);
+    expect((await fetch(url)).status).toBe(405);
+    expect((await fetch(url, { method: 'POST', body: '{}' })).status).toBe(415);
+    const send = (body: string) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    for (const body of ['{', 'x'.repeat(5000), '{}']) expect((await send(body)).status).toBe(400);
+    const response = await send(JSON.stringify({ op: 'create', sessionId: 'host', requestId: crypto.randomUUID() }));
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({ success: true, yourColor: 'red' });
   } finally {
-    host.disconnect();
-    guest.disconnect();
     server.close();
-    await once(server, 'close');
   }
 });

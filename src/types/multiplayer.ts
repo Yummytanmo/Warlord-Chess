@@ -1,7 +1,7 @@
 import type { GameAction } from '../lib/multiplayer/protocol.js';
 import type { Board, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
 
-export const SOCKET_PATH = '/api/socket/io';
+export const ROOM_PATH = '/api/room';
 export const requestNames = {
   draw: '提和',
   undo: '悔棋',
@@ -22,6 +22,9 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 };
 
 export interface RoomView {
+  revision: number;
+  code?: string;
+  reply?: { kind: RequestKind; accepted: boolean; from: PlayerColor; revision: number };
   id: string;
   status: 'waiting' | 'active' | 'ended';
   players: { color: PlayerColor; displayName: string; isConnected: boolean }[];
@@ -31,22 +34,17 @@ export interface RoomView {
 }
 
 export type Result = { success: true } | { success: false; error: string };
+export interface RealtimeConfig {
+  url: string;
+  key: string;
+  topic: string;
+}
+
 export type RoomResult =
-  | { success: true; room: RoomView; yourColor: PlayerColor }
+  | { success: true; yourColor: PlayerColor; room?: RoomView; realtime?: RealtimeConfig }
   | { success: false; error: string };
 
 export interface Identity {
   sessionId: string;
   displayName?: string;
-}
-
-export interface ClientEvents {
-  'room:create': (player: Identity, ack: (response: RoomResult) => void) => void;
-  'room:join': (player: Identity & { roomId: string }, ack: (response: RoomResult) => void) => void;
-  'game:action': (action: GameAction, ack: (response: Result) => void) => void;
-}
-
-export interface ServerEvents {
-  'room:update': (room: RoomView) => void;
-  'game:response': (response: { kind: RequestKind; accepted: boolean }) => void;
 }

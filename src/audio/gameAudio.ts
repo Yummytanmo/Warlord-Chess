@@ -1,7 +1,5 @@
-import { socket } from '@/lib/multiplayer/socketClient';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, type GameState, type PlayerColor } from '@/types/game';
-import type { ServerEvents } from '@/types/multiplayer';
 import type { Cue } from './clips';
 import { installPlayer, playCue, setTrack } from './player';
 
@@ -43,17 +41,6 @@ export function gameSounds(before: GameState, after: GameState, color: PlayerCol
 
 export function installGameAudio() {
   const close = installPlayer();
-  let joining = false;
-  let pending = false;
-  const reconnect = () => { joining = true; pending = false; };
-  const room: ServerEvents['room:update'] = view => {
-    const incoming = !!view.pending && view.pending.from !== useGameStore.getState().playerColor;
-    if (incoming && !pending) playCue('request');
-    pending = incoming;
-  };
-  const response: ServerEvents['game:response'] = reply => {
-    if (!reply.accepted) playCue('deny');
-  };
   function click(event: MouseEvent) {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest('button:enabled, a[href], summary');
@@ -61,9 +48,6 @@ export function installGameAudio() {
     playCue(target.matches('.hero-card') ? 'hero' : 'tap');
   }
   document.addEventListener('click', click, true);
-  socket.on('disconnect', reconnect);
-  socket.on('room:update', room);
-  socket.on('game:response', response);
 
   const unsubscribe = useGameStore.subscribe((next, prev) => {
     const state = next.gameState;
@@ -72,19 +56,15 @@ export function installGameAudio() {
       return;
     }
     setTrack(state && state.gamePhase !== GamePhase.HERO_SELECTION ? 'match' : 'menu');
-    if (state && prev.gameState && (!next.isOnline || !joining)) {
+    if (state && prev.gameState) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       for (const [cue, delay] of gameSounds(prev.gameState, state, next.playerColor, reduced)) playCue(cue, delay);
     }
-    joining = false;
   });
 
   return () => {
     unsubscribe();
     document.removeEventListener('click', click, true);
-    socket.off('disconnect', reconnect);
-    socket.off('room:update', room);
-    socket.off('game:response', response);
     close();
   };
 }

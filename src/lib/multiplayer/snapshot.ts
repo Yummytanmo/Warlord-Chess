@@ -1,9 +1,9 @@
-import type { GameState, Player } from '@/types/game';
-import type { GameSnapshot } from '@/types/multiplayer';
-import { ChessBoard } from '../board';
-import { createHeroCopy, getHeroById } from '../heroes';
+import type { GameState, Player } from '../../types/game.js';
+import type { GameSnapshot } from '../../types/multiplayer.js';
+import { ChessBoard } from '../board.js';
+import { createHeroCopy, getHeroById } from '../heroes.js';
 
-// Socket.IO serializes data only. Restore the methods used by board hints and skill panels.
+// Rehydrate the same board and skill methods after a database or HTTP round trip.
 export function restoreGame(snapshot: GameSnapshot): GameState {
   const board = new ChessBoard();
   board.grid = snapshot.board.grid;
