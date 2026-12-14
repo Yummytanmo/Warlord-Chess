@@ -79,7 +79,9 @@ test('键盘能选子、取消和走棋，弹窗关闭不丢失选中状态', as
   await page.keyboard.press('Enter');
   await expect(board.locator('.stone.selected')).toHaveText('兵');
   await button(page, '声音设置').click();
+  await expect(button(page, '关闭声音设置')).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(button(page, '声音设置')).toBeFocused();
   await expect(board.locator('.stone.selected')).toHaveText('兵');
   await page.keyboard.press('Escape');
   await expect(board.locator('.stone.selected')).toHaveCount(0);

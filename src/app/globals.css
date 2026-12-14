@@ -102,6 +102,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   transition: transform .2s, filter .2s;
 }
 .banner.ink { background: linear-gradient(110deg, #1b2423, #354541 50%, #152625); }
+.room-error {
+  width: min(86vw, 320px);
+  padding: 8px 12px;
+  color: #812518;
+  font-size: 14px;
+  background: #fff5dcf2;
+  border: 1px solid #b17958;
+  border-radius: 5px;
+}
 .banner::before, .banner::after { content: ''; position: absolute; inset: 5px; border: 1px solid #f3ca83aa; }
 .banner::after { inset: 8px; border-color: #f3ca833b; }
 .banner svg { width: .88em; height: .88em; stroke-width: 1.7; }
