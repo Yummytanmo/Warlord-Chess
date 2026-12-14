@@ -9,7 +9,26 @@ const fail = (error: string) => ({ success: false, error } as const);
 export function applyAction(room: Room, color: PlayerColor, action: GameAction): Result {
   const { game, gameState: state } = room;
   const player = state.players.find(p => p.color === color)!;
+  if (action.type === 'chooseSide') {
+    if (room.status !== 'waiting') return fail('对手已加入，请在选将时申请换边');
+    room.players[0].color = action.color;
+    return ok;
+  }
   if (room.status === 'waiting') return fail('请等待对手加入');
+  if (action.type === 'withdrawSwap') {
+    if (room.pending?.kind !== 'swap' || room.pending.from !== color) return fail('没有可撤回的换边请求');
+    room.pending = undefined;
+    return ok;
+  }
+  if (room.pending?.kind === 'swap' && (action.type === 'select' || action.type === 'unready')) {
+    return fail('请先处理换边请求');
+  }
+  if (action.type === 'unready') {
+    if (state.gamePhase !== GamePhase.HERO_SELECTION) return fail('选将已结束，无法取消准备');
+    if (!player.hero.id) return fail('尚未确认选择');
+    room.gameState = game.selectHero(state, player.id, null);
+    return ok;
+  }
   if (action.type === 'select') {
     const hero = getHeroById(action.heroId);
     if (state.gamePhase !== GamePhase.HERO_SELECTION || !hero || player.hero.id) return fail('该武将不可选');
@@ -17,8 +36,10 @@ export function applyAction(room: Room, color: PlayerColor, action: GameAction):
     return ok;
   }
 
-  if (state.gamePhase === GamePhase.HERO_SELECTION) return fail('请先选择武将');
   if (action.type === 'request' || action.type === 'respond') {
+    if (action.kind === 'swap') {
+      if (state.gamePhase !== GamePhase.HERO_SELECTION) return fail('只能在选将时换边');
+    } else if (state.gamePhase === GamePhase.HERO_SELECTION) return fail('请先选择武将');
     if (action.type === 'request') {
       if (room.pending) return fail('已有待处理请求');
       if (!room.players.every(p => p.isConnected)) return fail('对手已离线');
@@ -32,6 +53,7 @@ export function applyAction(room: Room, color: PlayerColor, action: GameAction):
     if (!action.accept) return ok;
     if (action.kind === 'restart' || action.kind === 'reselect') room.data.turns = [];
     switch (action.kind) {
+      case 'swap': room.swapSides(); break;
       case 'draw': room.gameState = { ...state, gamePhase: GamePhase.GAME_OVER }; break;
       case 'undo': room.undo(); break;
       case 'restart': room.gameState = game.restartGame(state.players); break;
@@ -40,6 +62,7 @@ export function applyAction(room: Room, color: PlayerColor, action: GameAction):
     return ok;
   }
 
+  if (state.gamePhase === GamePhase.HERO_SELECTION) return fail('请先选择武将');
   if (state.gamePhase !== GamePhase.PLAYING) return fail('游戏已结束');
   if (action.type === 'surrender') {
     const winner = color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;

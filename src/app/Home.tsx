@@ -1,11 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Globe2 } from 'lucide-react';
+import { ChevronRight, Globe2, Play } from 'lucide-react';
 import { Guide, HeroSelection } from '@/components/game/HeroSelection';
 import { Match } from '@/components/game/Match';
 import { SoundSettings } from '@/components/game/SoundSettings';
-import { createRoom, RoomCreationError, type CreationStage } from '@/lib/multiplayer/roomClient';
+import { createRoom, lastMatch, RoomCreationError, type CreationStage } from '@/lib/multiplayer/roomClient';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase } from '@/types/game';
+import { GamePhase, PlayerColor } from '@/types/game';
+import type { RoomSettings } from '@/types/multiplayer';
+import { RoomSetup } from './RoomSetup';
+
+function ContinueMatch({ openRoom, disabled }: { openRoom(id: string): void; disabled: boolean }) {
+  const [match, setMatch] = useState<Awaited<ReturnType<typeof lastMatch>>>();
+  useEffect(() => {
+    let lookup: AbortController;
+    function refresh() {
+      lookup?.abort();
+      lookup = new AbortController();
+      const { signal } = lookup;
+      void lastMatch(signal).then(next => {
+        if (!signal.aborted) setMatch(next);
+      }).catch(() => { /* Retry when the connection or tab returns. */ });
+    }
+    refresh();
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      lookup.abort();
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
+  if (!match) return null;
+  return (
+    <button type="button" className="continue-match" aria-label="继续未完成的对局" disabled={disabled}
+      onClick={() => openRoom(match.roomId)}>
+      <Play size={18} aria-hidden />
+      <span>继续未完成的对局<small>{match.color === PlayerColor.RED ? '红方' : '黑方'} · {match.hero} · {match.moves} 步</small></span>
+      <ChevronRight size={18} aria-hidden />
+    </button>
+  );
+}
 
 export default function Home({ openRoom }: { openRoom(id: string): void }) {
   const phase = useGameStore(state => state.gameState?.gamePhase);
@@ -15,6 +51,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
   const [stage, setStage] = useState<CreationStage>();
   const [code, setCode] = useState('');
   const [entering, setEntering] = useState(false);
+  const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => initializeGame(), [initializeGame]);
 
@@ -29,14 +66,14 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
     return cancel;
   }, [choosingHeroes]);
 
-  async function enter(inviteCode?: string) {
+  async function enter(setup: string | RoomSettings) {
     if (attempt.current) return;
     const controller = new AbortController();
     attempt.current = controller;
     setError('');
     setStage('连接中…');
     try {
-      const id = await createRoom(controller.signal, setStage, inviteCode);
+      const id = await createRoom(controller.signal, setStage, setup);
       if (controller.signal.aborted) return;
       openRoom(id);
       attempt.current = null;
@@ -57,14 +94,16 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
             <h1 className="brush">楚汉棋战<span aria-hidden>对弈</span></h1>
             <p className="subtitle">Warlord Chess</p>
             <div className="modes">
+              <ContinueMatch openRoom={openRoom} disabled={!!stage} />
               <HeroSelection />
-              <button className="banner ink" onClick={stage ? cancel : () => enter()}
+              <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
                 <Globe2 /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">
-                  {stage ? '点击取消' : error ? '点击重试' : '创建房间，邀请好友'}
+                  {stage ? '点击取消' : error ? '点击重试' : '选执方和用时，邀请好友'}
                 </small></span>
                 <ChevronRight />
               </button>
+              <RoomSetup open={settingUp} close={() => setSettingUp(false)} create={enter} />
               {!entering ? (
                 <button type="button" className="join-code" disabled={!!stage}
                   onClick={() => { setEntering(true); setError(''); }}>输入房间码加入</button>

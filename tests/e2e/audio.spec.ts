@@ -55,6 +55,7 @@ test('手机点按只触发一次落子，两端同步音效，刷新不重播',
   const blackCount = await recordSounds(black);
   await red.goto('/');
   await button(red, '联机对弈').tap();
+  await button(red, '创建房间').tap();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
   await button(red, '刘邦').tap();

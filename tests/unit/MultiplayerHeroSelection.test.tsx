@@ -7,6 +7,7 @@ import { HeroClass } from '@/lib/heroes';
 
 // Mock dependencies
 const mockSelectHero = vi.fn();
+const mockCancelReady = vi.fn();
 const mockGameState = {
     gamePhase: GamePhase.HERO_SELECTION,
     players: [
@@ -18,7 +19,8 @@ const mockGameState = {
 vi.mock('@/store/gameStore', () => ({
     useGameStore: () => ({
         gameState: mockGameState,
-        selectHero: mockSelectHero
+        selectHero: mockSelectHero,
+        cancelReady: mockCancelReady,
     })
 }));
 
@@ -67,6 +69,26 @@ describe('MultiplayerHeroSelection', () => {
         expect(screen.getByText('Hero 2')).toBeInTheDocument();
     });
 
+    it('keeps my preview while the opponent confirms, disconnects and returns', () => {
+        const selection = (connected: boolean) =>
+            <MultiplayerHeroSelection playerColor={PlayerColor.BLACK} opponentConnected={connected} />;
+        const { rerender } = render(selection(true));
+        fireEvent.click(screen.getByTestId('hero-card-h2'));
+        const status = screen.getByRole('status');
+        expect(status).toHaveTextContent('对手选将中');
+
+        mockGameState.players[0].hero = mockHeroes[0];
+        rerender(selection(true));
+        expect(status).toHaveTextContent('对手已就绪');
+        expect(status).toHaveAttribute('data-state', 'ready');
+        rerender(selection(false));
+        expect(status).toHaveTextContent('对手已离线');
+        rerender(selection(true));
+        expect(status).toHaveTextContent('对手已就绪');
+        expect(screen.getByText('已选择 · Hero 2')).toBeInTheDocument();
+        expect(mockSelectHero).not.toHaveBeenCalled();
+    });
+
     it('should handle preview selection flow', async () => {
         render(<MultiplayerHeroSelection playerColor={PlayerColor.RED} />);
 
@@ -111,11 +133,11 @@ describe('MultiplayerHeroSelection', () => {
         expect(mockSelectHero).toHaveBeenCalledWith('p1', mockHeroes[0]);
     });
 
-    it('should disable selection after confirmation', () => {
+    it('keeps the selection locked until cancellation is acknowledged', () => {
         // Setup me with Hero 1
         mockGameState.players[0].hero = mockHeroes[0];
 
-        render(<MultiplayerHeroSelection playerColor={PlayerColor.RED} />);
+        const { rerender } = render(<MultiplayerHeroSelection playerColor={PlayerColor.RED} />);
 
         // Hero cards should be disabled
         const heroCard1 = screen.getByTestId('hero-card-h1');
@@ -123,5 +145,15 @@ describe('MultiplayerHeroSelection', () => {
 
         expect(heroCard1).toHaveAttribute('data-disabled', 'true');
         expect(heroCard2).toHaveAttribute('data-disabled', 'true');
+        fireEvent.click(screen.getByRole('button', { name: '取消准备' }));
+        expect(mockCancelReady).toHaveBeenCalledOnce();
+        expect(heroCard2).toHaveAttribute('data-disabled', 'true');
+
+        mockGameState.players[0].hero = null;
+        rerender(<MultiplayerHeroSelection playerColor={PlayerColor.RED} />);
+        expect(heroCard1).toHaveAttribute('data-selected', 'true');
+        expect(heroCard2).toHaveAttribute('data-disabled', 'false');
+        expect(screen.queryByText('取消准备')).not.toBeInTheDocument();
+        expect(screen.getByText('确认选择')).toBeInTheDocument();
     });
 });

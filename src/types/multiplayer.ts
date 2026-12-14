@@ -1,16 +1,25 @@
 import type { GameAction } from '../lib/multiplayer/protocol.js';
+import type { Clock, TimeControl } from '../lib/multiplayer/clock.js';
 import type { Board, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
 
 export const ROOM_PATH = '/api/room';
+export const matchLifetime = 24 * 60 * 60_000;
+export const recallMinutes = 10;
 export const requestNames = {
   draw: '提和',
   undo: '悔棋',
   restart: '重新开始',
   reselect: '重选武将',
+  swap: '换边',
 } as const;
 export type RequestKind = keyof typeof requestNames;
 
 export type { GameAction };
+
+export interface RoomSettings {
+  color: PlayerColor;
+  timeControl: TimeControl;
+}
 
 type SkillData = Omit<Skill, 'canUse' | 'execute' | 'applyRules'>;
 type PlayerData = Omit<Player, 'hero'> & {
@@ -22,6 +31,7 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 };
 
 export interface RoomView {
+  clock?: Clock;
   revision: number;
   code?: string;
   reply?: { kind: RequestKind; accepted: boolean; from: PlayerColor; revision: number };
@@ -41,7 +51,8 @@ export interface RealtimeConfig {
 }
 
 export type RoomResult =
-  | { success: true; yourColor: PlayerColor; room?: RoomView; realtime?: RealtimeConfig }
+  | { success: true; yourColor: PlayerColor; room?: RoomView; realtime?: RealtimeConfig;
+      recall?: { token: string; expiresAt: number }; summary?: { hero: string; moves: number } }
   | { success: false; error: string };
 
 export interface Identity {

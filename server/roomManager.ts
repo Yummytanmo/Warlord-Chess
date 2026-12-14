@@ -1,12 +1,18 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { GameManager } from '../src/lib/gameManager.js';
+import { clockAt, initialClock, type RunningClock } from '../src/lib/multiplayer/clock.js';
 import { restoreGame } from '../src/lib/multiplayer/snapshot.js';
 import { GamePhase, PlayerColor } from '../src/types/game.js';
-import type { GameAction, GameSnapshot, Identity, RoomView } from '../src/types/multiplayer.js';
+import { matchLifetime, type GameAction, type GameSnapshot, type Identity, type RoomSettings, type RoomView } from '../src/types/multiplayer.js';
 
 type Turn = Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>;
-type Seat = RoomView['players'][number] & { sessionHash: string; lastSeen: number };
+type Seat = RoomView['players'][number] & {
+  sessionHash: string;
+  lastSeen: number;
+  recall?: { digest: string; expiresAt: number };
+};
 export interface RoomData {
+  clock?: RunningClock;
   id: string;
   code: string;
   topic: string;
@@ -20,11 +26,14 @@ export interface RoomData {
 
 export const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const lifetime = 30 * 60_000;
+export function expiry(data: RoomData) {
+  return Date.now() + (data.gameState.gamePhase === GamePhase.PLAYING ? matchLifetime : lifetime);
+}
 
-function seat({ sessionId, displayName }: Identity, color: PlayerColor, now: number): Seat {
+function seat({ sessionId, displayName }: Identity, color: PlayerColor, now: number, seatNumber: 1 | 2): Seat {
   return {
     sessionHash: hash(sessionId), color, lastSeen: now, isConnected: true,
-    displayName: displayName || (color === PlayerColor.RED ? 'Player 1' : 'Player 2'),
+    displayName: displayName || 'Player ' + seatNumber,
   };
 }
 
@@ -37,10 +46,11 @@ export class Room {
     this.gameState = restoreGame(data.gameState);
   }
 
-  static create(host: Identity, now: number) {
+  static create(host: Identity & Partial<RoomSettings>, now: number) {
     return new Room({
       id: randomUUID(), code: String(randomInt(100000, 1000000)), topic: randomUUID(),
-      revision: 1, players: [seat(host, PlayerColor.RED, now)],
+      revision: 1, players: [seat(host, host.color ?? PlayerColor.RED, now, 1)],
+      clock: initialClock(host.timeControl),
       gameState: new GameManager().createNewGame(), turns: [],
     });
   }
@@ -57,9 +67,18 @@ export class Room {
   join(guest: Identity, now: number) {
     if (this.status === 'ended') return { success: false, error: 'room_ended' } as const;
     if (this.players.length >= 2) return { success: false, error: 'room_full' } as const;
-    const player = seat(guest, PlayerColor.BLACK, now);
+    const color = this.players[0].color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
+    const player = seat(guest, color, now, 2);
     this.players.push(player);
     return { success: true, player } as const;
+  }
+
+  swapSides() {
+    const [host, guest] = this.players;
+    [host.color, guest.color] = [guest.color, host.color];
+    // The board slots stay red and black. A confirmed hero belongs to the person.
+    const [red, black] = this.gameState.players;
+    [red.hero, black.hero] = [black.hero, red.hero];
   }
 
   // The normal path restores one snapshot. Only undo needs to replay the current round.
@@ -82,6 +101,7 @@ export class Room {
     const player = this.game.getCurrentPlayer(this.gameState);
     return {
       id: this.data.id, revision: this.data.revision, status: this.status,
+      clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       code: this.status === 'waiting' ? this.data.code : undefined,
       players: this.players.map(({ color, displayName, isConnected }) => ({ color, displayName, isConnected })),
       gameState: this.gameState,

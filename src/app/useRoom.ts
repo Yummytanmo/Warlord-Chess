@@ -9,6 +9,7 @@ const errors: Record<string, string> = {
   room_full: '房间已满',
   room_not_found: '房间不存在或已过期',
   room_ended: '对局已结束',
+  seat_lost: '此座位已在其他设备恢复，请在新设备继续对局。',
 };
 
 export function useRoom(roomId: string) {
@@ -19,7 +20,7 @@ export function useRoom(roomId: string) {
     let previous: RoomView | undefined;
     const stop = watchRoom(roomId, ({ room: view, yourColor }) => {
       if (!view) return;
-      if (!previous) connectToRoom(view.id, yourColor);
+      if (!previous || useGameStore.getState().playerColor !== yourColor) connectToRoom(view.id, yourColor);
       const { pending, reply } = view;
       if (pending && pending.from !== yourColor && !previous?.pending) playCue('request');
       if (previous && reply && reply.from !== yourColor && reply.revision > previous.revision) {
@@ -29,7 +30,10 @@ export function useRoom(roomId: string) {
       updateGameState(view.gameState, view.availableSkillIds);
       previous = view;
       setRoom(view);
-    }, reason => setError(errors[reason] ?? reason));
+    }, reason => {
+      if (errors[reason]) setRoom(undefined);
+      setError(errors[reason] ?? reason);
+    });
 
     return () => {
       stop();

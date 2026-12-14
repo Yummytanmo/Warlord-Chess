@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const launch = (page: Page) => page.getByRole('button', { name: '联机对弈', exact: true }).click();
+async function launch(page: Page) {
+  await page.getByRole('button', { name: '联机对弈', exact: true }).click();
+  await page.getByRole('button', { name: '创建房间', exact: true }).click();
+}
 const waiting = (page: Page) => page.getByText('等待对手加入', { exact: true });
 const path = '**/api/room';
 
@@ -13,6 +16,11 @@ test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入
   await launch(page);
   await expect(waiting(page)).toBeVisible();
   await expect(page.locator('.invite-details svg')).toBeVisible();
+  const black = page.getByRole('button', { name: '黑方后手' });
+  await black.click();
+  await expect(black).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(black).toHaveAttribute('aria-pressed', 'true');
   const code = await page.getByLabel('房间码').innerText();
   expect(code).toMatch(/^\d{6}$/);
   await guest.getByText('输入房间码加入').click();
@@ -20,6 +28,8 @@ test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入
   await guest.getByRole('button', { name: '加入', exact: true }).click();
   await expect(guest).toHaveURL(page.url());
   for (const client of [page, guest]) await expect(client.getByText('选择武将', { exact: true })).toBeVisible();
+  await expect(black).toHaveAttribute('aria-pressed', 'true');
+  await expect(guest.getByRole('button', { name: '红方先手' })).toHaveAttribute('aria-pressed', 'true');
   await guest.close();
 });
 
@@ -127,8 +137,15 @@ test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将'
   await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
   await expect(page.getByText('选择武将', { exact: true })).toBeVisible({ timeout: 3000 });
   drop!();
+  const opponent = page.locator('.lobby header').getByRole('status');
+  await expect(opponent).toHaveText('对手选将中');
+  await page.getByRole('button', { name: '韩信', exact: true }).click();
   await guest.getByRole('button', { name: '项羽', exact: true }).click();
+  await expect(opponent).toHaveText('对手选将中');
   await guest.getByRole('button', { name: '确认选择' }).click();
-  await expect(page.getByText(/对手已就绪/)).toBeVisible({ timeout: 4000 });
+  await expect(guest.getByText('已就绪 · 项羽')).toBeVisible();
+  await expect(opponent).toHaveText('对手已就绪', { timeout: 4000 });
+  await expect(opponent).toBeInViewport();
+  await expect(page.getByText('已选择 · 韩信')).toBeVisible();
   await guest.close();
 });

@@ -1,5 +1,8 @@
+import { randomBytes } from 'node:crypto';
+import { advanceClock, clockAt, timeout } from '../src/lib/multiplayer/clock.js';
 import type { RoomCommand } from '../src/lib/multiplayer/protocol.js';
-import type { RealtimeConfig, RoomResult } from '../src/types/multiplayer.js';
+import { GamePhase } from '../src/types/game.js';
+import { recallMinutes, type RealtimeConfig, type RoomResult } from '../src/types/multiplayer.js';
 import { applyAction } from './actions.js';
 import { hash, Room, type RoomData } from './roomManager.js';
 import type { RoomStore } from './roomStore.js';
@@ -25,6 +28,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         const key = hash(session + command.requestId);
         const data = await store.create(key, Room.create(command, now).data);
         if (!data) continue; // Six-digit code collision.
+        if (data.players[0].sessionHash !== session) return fail('seat_lost');
         return { success: true, yourColor: data.players[0].color, room: new Room(data).view() };
       }
 
@@ -32,12 +36,53 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       const saved = await store.load(command.roomId);
       if (!saved) return fail('room_not_found');
       const { data } = saved;
-      const room = new Room(data);
       let player = data.players.find(p => p.sessionHash === session);
+      // Settle an elapsed turn before processing a late move, request, or reconnection.
+      if (data.clock?.deadline !== undefined && data.clock.deadline <= now && (player || command.op === 'resume')) {
+        data.clock = clockAt(data.clock, data.gameState.currentPlayer, now);
+        timeout(data.gameState);
+        data.pending = undefined;
+        data.revision++;
+        if (!await store.save(saved, !!realtime)) continue;
+        if (command.op === 'act') return fail('已超时，对局结束');
+        // Read the new generation before updating presence or revalidating a seat.
+        continue;
+      }
+      // The home screen must not reconnect a seat or extend the life of a match.
+      if (command.op === 'info') {
+        if (!player) return fail('seat_lost');
+        if (data.gameState.gamePhase !== GamePhase.PLAYING) return fail('room_ended');
+        const yourColor = player.color;
+        const hero = data.gameState.players.find(p => p.color === yourColor)!.hero.name;
+        return { success: true, yourColor, summary: { hero, moves: data.gameState.moveHistory.length } };
+      }
+      if (command.op === 'leave') {
+        if (!player) return fail('seat_lost');
+        if (player.isConnected && command.revision === data.revision) {
+          player.isConnected = false;
+          data.pending = undefined;
+          data.revision++;
+          if (!await store.save(saved, !!realtime)) continue;
+        }
+        return { success: true, yourColor: player.color };
+      }
+
+      const room = new Room(data);
       let changed = false;
+      if (command.op === 'resume') {
+        const digest = hash(command.token);
+        const target = data.players.find(p => p.recall?.digest === digest);
+        if (room.status !== 'active' || !target?.recall || target.isConnected || target.recall.expiresAt <= now) {
+          return fail('invalid_recall');
+        }
+        if (player && player !== target) return fail('不能使用对手的续局链接替自己换边');
+        // The same compare-and-swap that consumes the invitation replaces the old credential.
+        target.sessionHash = session;
+        player = target;
+      }
       if (!player) {
         if (command.roomId.length === 6 && data.players.length > 1) return fail('room_not_found');
-        if (command.op !== 'join') return fail('未加入房间');
+        if (command.op !== 'join') return fail('seat_lost');
         const joined = room.join(command, now);
         if (!joined.success) return joined;
         player = joined.player;
@@ -52,17 +97,30 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         }
       }
       if (!player.isConnected) {
+        delete player.recall;
         player.isConnected = true;
+        data.pending = undefined;
         changed = true;
       }
       const heartbeat = now - player.lastSeen >= heartbeatMs;
       player.lastSeen = now;
 
+      if (command.op === 'recall') {
+        const other = data.players.find(p => p !== player);
+        if (!other || room.status !== 'active' || other.isConnected) return fail('只能邀请已离线的对手');
+        const token = randomBytes(32).toString('base64url');
+        const expiresAt = now + recallMinutes * 60_000;
+        other.recall = { digest: hash(token), expiresAt };
+        if (changed) data.revision++;
+        if (!await store.save(saved, changed && !!realtime)) continue;
+        return { success: true, yourColor: player.color, recall: { token, expiresAt } };
+      }
+
       if (command.op === 'act') {
         const { action, revision } = command;
-        // Both players may independently choose a hero on the same revision.
+        // Allow concurrent hero confirmations, but never carry one across a side swap.
         if (revision !== data.revision && !(action.type === 'select' && revision === data.revision - 1 &&
-          data.players.length === 2 && room.gameState.players.some(p => p.hero.id))) {
+          data.reply?.revision !== data.revision && data.players.length === 2 && room.gameState.players.some(p => p.hero.id))) {
           return fail('棋局已更新，请确认后再操作');
         }
         if (changed && (action.type === 'request' || action.type === 'respond')) {
@@ -73,6 +131,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         if (action.type === 'respond') data.reply = {
           kind: action.kind, accepted: action.accept, from: player.color, revision: data.revision + 1,
         };
+        if (data.clock) data.clock = advanceClock(data.clock, data.gameState, room.gameState, action, now);
         data.gameState = room.gameState;
         changed = true;
       }

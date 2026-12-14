@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Check, Clock3, X } from 'lucide-react';
+import { SidePicker } from '@/components/game/SidePicker';
+import { controlIds, controlLabel, controls, type TimeControl } from '@/lib/multiplayer/clock';
+import { PlayerColor } from '@/types/game';
+import type { RoomSettings } from '@/types/multiplayer';
+
+export function RoomSetup({ open, close, create }: {
+  open: boolean; close(): void; create(settings: RoomSettings): void;
+}) {
+  const [color, setColor] = useState(PlayerColor.RED);
+  const [timeControl, setTimeControl] = useState<TimeControl>('rapid');
+  return (
+    <Dialog.Root open={open} onOpenChange={next => { if (!next) close(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="sheet-shade" />
+        <Dialog.Content className="paper sheet room-setup">
+          <header>
+            <Dialog.Title className="brush">创建联机房间</Dialog.Title>
+            <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
+          </header>
+          <h3>我的执方</h3>
+          <SidePicker alone color={color} onChange={setColor} />
+          <h3><Clock3 aria-hidden size={16} />对局用时</h3>
+          <div className="clock-presets" role="group" aria-label="对局用时">
+            {controlIds.map(id => (
+              <button key={id} type="button" aria-pressed={id === timeControl} onClick={() => setTimeControl(id)}>
+                <b>{controls[id].label}</b>
+                {id !== 'unlimited' && <span>{controlLabel(id)}</span>}
+                {id === timeControl && <Check aria-hidden size={16} strokeWidth={3} />}
+              </button>
+            ))}
+          </div>
+          <Dialog.Description>{timeControl === 'unlimited'
+            ? '双方均不限时。双方离线后，棋局保留 24 小时。'
+            : '双方选将后开钟，每次换手给走棋方加秒。断线或等待回应时继续计时，超时判负。'}</Dialog.Description>
+          <button className="primary" onClick={() => { close(); create({ color, timeControl }); }}>创建房间</button>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

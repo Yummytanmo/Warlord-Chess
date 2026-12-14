@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, SkillType } from '@/types/game';
-import { Portrait, skillLabels } from './Portrait';
+import { Portrait } from './Portrait';
+import { SkillKind } from './SkillKind';
 
 interface SkillPanelProps {
   playerId?: string;
@@ -54,10 +55,14 @@ export function SkillPanel({ playerId, viewOnly, compact }: SkillPanelProps) {
           : automatic ? '自动' : viewOnly ? '仅查看' : '条件未满足';
         return (
           <div className="skill-entry" key={skill.id}>
-            <button disabled={!ready} onClick={() => selecting ? cancelSkill() : useSkill(skill.id)}>
-              <b>{skill.name}</b><span className={'kind ' + skill.type}>{skillLabels[skill.type]}</span>
-              <span className="skill-state">{hint}</span>
-            </button>
+            <div className="skill-line">
+              <button type="button" className="skill-action" disabled={!ready}
+                onClick={() => selecting ? cancelSkill() : useSkill(skill.id)}>
+                <b>{skill.name}</b>
+                <span className="skill-state">{hint}</span>
+              </button>
+              <SkillKind type={skill.type} />
+            </div>
             <p>{skill.description}</p>
           </div>
         );

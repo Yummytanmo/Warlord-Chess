@@ -1,10 +1,5 @@
 import { getHeroById, type HeroClass } from '@/lib/heroes';
-import { SkillType } from '@/types/game';
-
-export const skillLabels = {
-  [SkillType.PASSIVE]: '被动', [SkillType.ACTIVE]: '主动',
-  [SkillType.LIMITED]: '限定', [SkillType.AWAKENING]: '觉醒',
-};
+import { SkillKind } from './SkillKind';
 
 const cells = ['xiangyu', 'liubang', 'hanxin', 'xiaohe', 'zhangliang', 'fankuai'];
 
@@ -28,7 +23,7 @@ export function HeroDetails({ hero }: { hero: HeroClass }) {
       <div className="skill-list">
         {hero.skills.map(s => (
           <div key={s.id}>
-            <b>{s.name}</b><span className={'kind ' + s.type}>{skillLabels[s.type]}</span>
+            <b>{s.name}</b><SkillKind type={s.type} />
             <p>{s.description}</p>
           </div>
         ))}

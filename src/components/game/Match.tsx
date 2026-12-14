@@ -60,7 +60,9 @@ function ActionHint() {
   }
   return (
     <div className="action-hint" role="status">
-      {finished ? <b className="result-stamp">{result}</b> : picker ? <>
+      {finished ? <b className="result-stamp">
+        {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}{result}
+      </b> : picker ? <>
         <b className="target-hint">{picker.hint}</b>
         {picker.options.filter(p => !p.isAlive).map(p => (
           <button key={p.id} onClick={() => useSkill(picker.id, [...picker.chosen, p.id])}>

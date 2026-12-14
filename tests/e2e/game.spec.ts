@@ -159,18 +159,219 @@ test('无效房间可返回首页', async ({ page }) => {
   await expect(button(page, '联机对弈')).toBeVisible();
 });
 
-async function startOnline(red: Page, black: Page) {
+async function startOnline(red: Page, black: Page, redHero = '张良') {
   await red.goto('/');
   await button(red, '联机对弈').click();
+  await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await expect(red.getByLabel('房间链接')).toHaveValue(red.url());
   await black.goto(red.url());
-  await button(red, '张良').click();
+  await button(red, redHero).click();
   await button(black, '项羽').click();
   await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
   await expect(red.getByText('您的回合 · 红方')).toBeVisible();
   await expect(black.getByText('对手回合 · 红方')).toBeVisible();
 }
+
+test('建房选黑方和超快棋，手机开局可见双钟，换手加秒且刷新不重置', async ({ page: black, browser }) => {
+  await black.setViewportSize({ width: 375, height: 780 });
+  await black.goto('/');
+  await button(black, '联机对弈').click();
+  await expect(black.getByRole('button', { name: /^快棋/ })).toHaveAttribute('aria-pressed', 'true');
+  await button(black, '黑方后手').click();
+  await black.getByRole('button', { name: /^超快棋/ }).click();
+  await button(black, '创建房间').click();
+  await expect(black.getByText('等待对手加入')).toBeVisible();
+  await expect(button(black, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
+  const red = await browser.newPage();
+  await red.goto(black.url());
+  await expect(red.getByText('5 分钟 + 3 秒')).toBeVisible();
+  await expect(red.getByRole('timer')).toHaveCount(0);
+  await button(red, '刘邦').click();
+  await button(black, '项羽').click();
+  await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
+  const redTime = black.getByRole('timer', { name: '红方剩余时间' });
+  const blackTime = black.getByRole('timer', { name: '黑方剩余时间' });
+  await expect(redTime).toBeInViewport();
+  await expect(redTime).toHaveText(/^04:/);
+  await expect(blackTime).toHaveText('05:00');
+  const seconds = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const before = seconds(await redTime.innerText());
+  await square(red, 0, 6);
+  await square(red, 0, 5);
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  const after = await redTime.innerText();
+  expect(seconds(after)).toBeGreaterThan(before);
+  await expect(blackTime).toHaveText(/^04:/);
+  await black.reload();
+  await expect(blackTime).toHaveText(/^04:/);
+  await expect(redTime).toHaveText(after);
+  await red.close();
+});
+
+test('首页续局和跨设备召回都保留原来的执方、兵符和棋谱', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  await startOnline(red, black, '韩信');
+  const roomURL = red.url();
+  await red.getByRole('button', { name: /点兵/ }).click();
+  await square(red, 0, 5);
+  await expect(red.getByText('兵符 × 1')).toBeVisible();
+  await square(red, 0, 5);
+  await square(red, 0, 4);
+  await expect(black.getByText('(1 步)')).toBeVisible();
+  await red.getByRole('link', { name: '返回首页' }).click();
+  const invite = button(black, '邀请对手回来');
+  await expect(invite).toBeVisible();
+  await expect(button(red, '继续未完成的对局')).toContainText('红方 · 韩信 · 1 步');
+  const nextTab = await red.context().newPage();
+  await red.close();
+  await nextTab.goto('/');
+  await button(nextTab, '继续未完成的对局').click();
+  await expect(nextTab).toHaveURL(roomURL);
+  await expect(nextTab.getByText('兵符 × 1')).toBeVisible();
+  await expect(invite).toHaveCount(0);
+  await nextTab.getByRole('link', { name: '返回首页' }).click();
+  await invite.click();
+  const link = black.getByLabel('续局链接');
+  await expect(link).toHaveValue(/#resume=[\w-]{43}$/);
+  const url = await link.inputValue();
+  const phone = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  await phone.goto(url);
+  await expect(phone).toHaveURL(roomURL);
+  await expect(black.getByRole('dialog')).toBeVisible();
+  await button(phone, '恢复对局').click();
+  await expect(phone.getByText('兵符 × 1')).toBeVisible();
+  await expect(phone.getByText('(1 步)')).toBeVisible();
+  await expect(black.getByRole('dialog')).toHaveCount(0);
+  await square(black, 0, 6);
+  await square(black, 0, 5);
+  await expect(phone.getByText('您的回合 · 红方')).toBeVisible();
+  await expect(phone.getByText('(2 步)')).toBeVisible();
+  await nextTab.reload();
+  await expect.poll(() => nextTab.evaluate(() => localStorage.getItem('warlord-chess.resume'))).toBeNull();
+  await expect(button(nextTab, '继续未完成的对局')).toHaveCount(0);
+  await nextTab.goto(url);
+  await button(nextTab, '恢复对局').click();
+  await expect(nextTab.getByRole('alert')).toContainText('链接已失效');
+  await phone.close();
+  await black.close();
+});
+
+test('网络恢复后自动补齐离线期间的棋谱和回合，结束后清除续局入口', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  await startOnline(red, black);
+  await black.context().setOffline(true);
+  await expect(black.getByRole('alert')).toContainText('重连');
+  await square(red, 0, 6);
+  await square(red, 0, 5);
+  await expect(red.getByText('(1 步)')).toBeVisible();
+  await black.context().setOffline(false);
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await expect(black.getByText('(1 步)')).toBeVisible();
+  await expect(black.getByRole('alert')).toHaveCount(0);
+  await button(black, '认输').click();
+  await button(black, '确认认输').click();
+  await expect(red.getByText('红方获胜')).toBeVisible();
+  for (const player of [red, black]) {
+    expect(await player.evaluate(() => localStorage.getItem('warlord-chess.resume'))).toBeNull();
+  }
+  await black.close();
+});
+
+test('换设备时即使续局响应丢失，也能找回已准备的座位', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  await red.goto('/');
+  await button(red, '联机对弈').click();
+  await button(red, '创建房间').click();
+  await expect(red.getByText('等待对手加入')).toBeVisible();
+  await black.goto(red.url());
+  await button(black, '项羽').click();
+  await button(black, '确认选择').click();
+  await expect(red.getByText('对手已就绪')).toBeVisible();
+  await black.getByRole('link', { name: '返回首页' }).click();
+  await button(red, '邀请对手回来').click();
+  const link = red.getByLabel('续局链接');
+  await expect(link).toBeVisible();
+  const phone = await browser.newPage();
+  let claims = 0;
+  await phone.route('**/api/room', async route => {
+    if (route.request().postDataJSON().op !== 'resume') return route.continue();
+    await route.fetch();
+    claims++;
+    return route.abort();
+  });
+  await phone.goto(await link.inputValue());
+  await button(phone, '恢复对局').click();
+  await expect(button(phone, '取消准备')).toBeEnabled();
+  await expect(phone.getByText('已就绪 · 项羽')).toBeVisible();
+  expect(claims).toBe(1);
+  await phone.close();
+  await black.close();
+});
+
+test('选将时撤回再同意换边，保留已准备的武将并按新视角行棋', async ({ page: host, browser }) => {
+  const guest = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+  await host.goto('/');
+  await button(host, '联机对弈').click();
+  await button(host, '创建房间').click();
+  await expect(host.getByText('等待对手加入')).toBeVisible();
+  await guest.goto(host.url());
+  await button(guest, '刘邦').tap();
+  await button(host, '项羽').click();
+  await button(host, '确认选择').click();
+  await expect(guest.getByText('对手已就绪')).toBeVisible();
+  await button(guest, '红方先手').tap();
+  const dialog = host.getByRole('dialog', { name: '换边请求' });
+  await expect(dialog).toContainText('您将执黑后手');
+  await expect(button(guest, '确认选择')).toBeDisabled();
+  await button(guest, '撤回换边请求').tap();
+  await expect(dialog).toBeHidden();
+  await expect(button(guest, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
+  await button(guest, '红方先手').tap();
+  await button(host, '同意换边').click();
+  await expect(button(guest, '红方先手')).toHaveAttribute('aria-pressed', 'true');
+  await expect(guest.getByText('已选择 · 刘邦')).toBeVisible();
+  await expect(guest.getByText('对手已就绪')).toBeVisible();
+  await expect(button(host, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
+  await expect(host.getByText('已就绪 · 项羽')).toBeVisible();
+  await button(guest, '确认选择').tap();
+  await expect(guest.getByText('您的回合 · 红方')).toBeVisible();
+  await expect(host.getByText('对手回合 · 红方')).toBeVisible();
+  await square(guest, 0, 6);
+  await square(guest, 0, 5);
+  await expect(host.getByText('您的回合 · 黑方')).toBeVisible();
+  await square(host, 0, 6);
+  await square(host, 0, 5);
+  await expect(guest.getByText('(2 步)')).toBeVisible();
+  await guest.close();
+});
+
+test('刷新后可以取消准备再换将，双方看到的就绪状态同步', async ({ page: red, browser }) => {
+  const black = await browser.newPage({ viewport: { width: 320, height: 600 }, hasTouch: true });
+  await red.goto('/');
+  await button(red, '联机对弈').click();
+  await button(red, '创建房间').click();
+  await expect(red.getByText('等待对手加入')).toBeVisible();
+  await black.goto(red.url());
+  await button(red, '韩信').click();
+  await button(black, '项羽').tap();
+  await button(black, '确认选择').tap();
+  await expect(red.getByText('对手已就绪')).toBeVisible();
+  await black.reload();
+  await expect(button(black, '张良')).toBeDisabled();
+  await button(black, '取消准备').tap();
+  await expect(red.getByText('对手选将中')).toBeVisible();
+  await expect(red.getByText('已选择 · 韩信')).toBeVisible();
+  await expect(black.getByText('已选择 · 项羽')).toBeVisible();
+  await button(black, '张良').tap();
+  await button(black, '确认选择').tap();
+  await expect(red.getByText('对手已就绪')).toBeVisible();
+  await button(red, '确认选择').click();
+  await expect(red.getByText('您的回合 · 红方')).toBeVisible();
+  await expect(black.getByText('黑方 · 张良', { exact: true })).toBeVisible();
+  await expect(button(black, '取消准备')).toHaveCount(0);
+  await black.close();
+});
 
 test('联机对弈支持黑方视角、刷新恢复、悔棋、重开和重选', async ({ page: red, browser }) => {
   const black = await browser.newPage();
@@ -212,6 +413,63 @@ test('房间满员后拒绝第三人，提和须经对方同意', async ({ page:
   await button(red, '同意和棋').click();
   for (const page of [red, black]) await expect(page.getByText('平局', { exact: true })).toBeVisible();
   await black.close();
+});
+
+test('技能标签支持悬停和键盘查看，Esc 只收起解释', async ({ page }) => {
+  await page.goto('/');
+  await button(page, '武将图鉴').click();
+  await button(page, '樊哙').click();
+  const tip = page.getByRole('tooltip');
+  await button(page, '限定技能说明').nth(1).hover();
+  await expect(tip).toHaveText('每局最多生效一次。');
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await expect(page.getByRole('dialog', { name: '武将图鉴' })).toBeVisible();
+  await button(page, '觉醒技能说明').focus();
+  await expect(tip).toHaveText('达成指定条件后解锁。');
+  await page.keyboard.press('Tab');
+  await expect(tip).toBeHidden();
+  await button(page, '关闭').click();
+  await button(page, '玩法说明').click();
+  await button(page, '被动技能说明').hover();
+  await expect(tip).toHaveText('满足条件时自动生效。');
+  await page.locator('.kind-tip').hover();
+  await expect(tip).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(tip).toBeHidden();
+});
+
+test.describe('触屏技能标签', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 660 } });
+
+  test('查看可用和禁用技能不发动技能，也不中断选点', async ({ page }) => {
+    await page.goto('/');
+    await button(page, '同屏对弈').tap();
+    await button(page, '韩信').tap();
+    const active = button(page, '主动技能说明');
+    const tip = page.getByRole('tooltip');
+    await active.tap();
+    await expect(tip).toHaveText('轮到你时，点击「发动」使用。');
+    await expect(page.locator('.kind-tip')).toBeInViewport({ ratio: 1 });
+    await active.tap();
+    await expect(tip).toBeHidden();
+    await button(page, '刘邦').tap();
+    await button(page, '开始游戏').tap();
+    await active.tap();
+    await expect(tip).toContainText('点击「发动」');
+    await expect(button(page, '取消选择')).toBeHidden();
+    await expect(page.getByText('兵符 × 2')).toBeVisible();
+    await expect(page.getByRole('button', { name: /用兵/ })).toBeDisabled();
+    await button(page, '限定技能说明').tap();
+    await expect(tip).toContainText('每局最多生效一次');
+    await page.getByText('发动', { exact: true }).tap();
+    await expect(tip).toBeHidden();
+    await button(page, '被动技能说明').tap();
+    await expect(tip).toContainText('自动生效');
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(button(page, '取消选择')).toBeVisible();
+  });
 });
 
 test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({ page }) => {
@@ -257,6 +515,7 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
   const black = await browser.newPage();
   await red.goto('/');
   await button(red, '联机对弈').click();
+  await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
   await button(red, '张良').click();

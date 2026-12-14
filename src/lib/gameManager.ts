@@ -14,6 +14,7 @@ import { kingOf, sameTarget, skillTargets } from './skillTargets.js';
 type Result = { success: boolean; newGameState?: GameState; error?: GameError };
 const fail = (message: string, type = GameErrorType.INVALID_MOVE): Result => ({ success: false, error: { type, message } });
 const validator = new ChessMoveValidator();
+const unselectedHero = (): Hero => ({ id: '', name: '未选择', skills: [], awakened: false });
 
 function rulesFor(player: Player) {
   const rules = createDefaultRuleContext();
@@ -68,7 +69,7 @@ export class GameManager {
     const pieces = PieceSetup.createStandardSetup();
     PieceSetup.setupBoard(board, pieces);
     const seat = (id: string, color: PlayerColor): Player => ({
-      id, color, hero: { id: '', name: '未选择', skills: [], awakened: false },
+      id, color, hero: unselectedHero(),
       pieces: PieceSetup.getPiecesByColor(pieces, color),
     });
     return {
@@ -231,10 +232,10 @@ export class GameManager {
     }));
   }
 
-  selectHero(state: GameState, playerId: string, hero: Hero): GameState {
+  selectHero(state: GameState, playerId: string, hero: Hero | null): GameState {
     const next = draft(state);
     const player = next.players.find(p => p.id === playerId);
-    if (player) player.hero = hero;
+    if (player) player.hero = hero ?? unselectedHero();
     if (next.players.every(p => p.hero.id)) {
       next.gamePhase = GamePhase.PLAYING;
       startSkills(next);

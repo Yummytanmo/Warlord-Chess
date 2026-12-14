@@ -3,6 +3,7 @@ import { Room, hash, lifetime } from '../../server/roomManager';
 import { MemoryStore } from '../../server/roomStore';
 import { roomService } from '../../server/roomService';
 import { GamePhase } from '@/types/game';
+import { matchLifetime, recallMinutes } from '@/types/multiplayer';
 import { joined } from '../helpers/room-helpers';
 
 afterEach(() => vi.useRealTimers());
@@ -37,4 +38,39 @@ it('marks missed heartbeats offline, resumes the same seat and expires inactive 
   expect((await run(sync)).success).toBe(true);
   vi.advanceTimersByTime(lifetime);
   expect(await run(sync)).toMatchObject({ error: 'room_not_found' });
+});
+
+it('invalidates replacement and expired links, and lets the original player return before a claim', async () => {
+  vi.useFakeTimers();
+  const store = new MemoryStore();
+  const run = roomService(store);
+  const { id: roomId } = joined(await run({ op: 'create', sessionId: 'red', requestId: 'create' }));
+  const guest = { op: 'join', roomId, sessionId: 'black' } as const;
+  let { revision } = joined(await run(guest));
+  for (const [sessionId, heroId] of [['red', 'liubang'], ['black', 'xiangyu']]) {
+    revision = joined(await run({ op: 'act', roomId, sessionId, revision, action: { type: 'select', heroId } })).revision;
+  }
+  const invite = async () => {
+    const result = await run({ op: 'recall', roomId, sessionId: 'red' });
+    if (!result.success || !result.recall) throw new Error('Missing invitation');
+    return result.recall.token;
+  };
+  const claim = (token: string) => run({ op: 'resume', roomId, sessionId: 'phone', token });
+  vi.advanceTimersByTime(46_000);
+  const first = await invite();
+  expect(JSON.stringify(await store.load(roomId))).not.toContain(first);
+  const second = await invite();
+  expect(await claim(first)).toMatchObject({ error: 'invalid_recall' });
+  vi.advanceTimersByTime(recallMinutes * 60_000);
+  expect(await claim(second)).toMatchObject({ error: 'invalid_recall' });
+  const third = await invite();
+  const back = joined(await run(guest));
+  expect(back.players[1].isConnected).toBe(true);
+  await run({ ...guest, op: 'leave', revision: back.revision });
+  expect(await claim(third)).toMatchObject({ error: 'invalid_recall' });
+
+  vi.advanceTimersByTime(matchLifetime - 1);
+  expect((await run({ ...guest, op: 'info' })).success).toBe(true);
+  vi.advanceTimersByTime(1);
+  expect(await run(guest)).toMatchObject({ error: 'room_not_found' });
 });

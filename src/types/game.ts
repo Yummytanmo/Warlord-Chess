@@ -126,6 +126,7 @@ export interface GameState {
   gamePhase: GamePhase;
   moveHistory: Move[];
   winner?: PlayerColor;
+  timedOut?: PlayerColor;
 
   canUndo?: boolean;
   notice?: string;

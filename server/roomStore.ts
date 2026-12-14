@@ -1,6 +1,6 @@
 import postgres from 'postgres';
 import { supabaseCA } from './supabaseCA.js';
-import { lifetime, type RoomData } from './roomManager.js';
+import { expiry, type RoomData } from './roomManager.js';
 
 interface RoomRecord {
   data: RoomData;
@@ -24,7 +24,7 @@ export class MemoryStore implements RoomStore {
       else if (room.key === key) return room.data;
       else if (room.data.code === data.code) return;
     }
-    this.rooms.set(data.id, { key, generation: 1, data: copy(data), expires: Date.now() + lifetime });
+    this.rooms.set(data.id, { key, generation: 1, data: copy(data), expires: expiry(data) });
     return data;
   }
 
@@ -36,8 +36,8 @@ export class MemoryStore implements RoomStore {
 
   async save({ data, generation }: RoomRecord) {
     const room = this.rooms.get(data.id);
-    if (!room || room.generation !== generation) return false;
-    this.rooms.set(data.id, { ...room, data: copy(data), generation: generation + 1, expires: Date.now() + lifetime });
+    if (!room || room.expires <= Date.now() || room.generation !== generation) return false;
+    this.rooms.set(data.id, { ...room, data: copy(data), generation: generation + 1, expires: expiry(data) });
     return true;
   }
 }
@@ -80,7 +80,7 @@ export class PostgresStore implements RoomStore {
     await sql`delete from warlord_chess.rooms where expires_at <= now()`;
     const [row] = await sql`
       insert into warlord_chess.rooms (id, code, create_key, data, expires_at)
-      values (${data.id}, ${data.code}, ${key}, ${JSON.stringify(data)}::text::jsonb, ${new Date(Date.now() + lifetime)})
+      values (${data.id}, ${data.code}, ${key}, ${JSON.stringify(data)}::text::jsonb, ${new Date(expiry(data))})
       on conflict do nothing returning data`;
     if (row) return row.data as RoomData;
     const [retry] = await sql`select data from warlord_chess.rooms where create_key = ${key}`;
@@ -91,7 +91,8 @@ export class PostgresStore implements RoomStore {
   async seatsAt(id: string, revision: number) {
     await this.init();
     const [row] = await this.sql`select data->'players' as players from warlord_chess.rooms
-      where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}`;
+      where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}
+      and (data->'clock'->>'deadline' is null or (data->'clock'->>'deadline')::bigint > extract(epoch from now()) * 1000)`;
     return row?.players as RoomData['players'] | undefined;
   }
 
@@ -108,7 +109,7 @@ export class PostgresStore implements RoomStore {
     const sql = this.sql;
     const result = await sql`
       update warlord_chess.rooms set data = ${JSON.stringify(data)}::text::jsonb,
-        generation = generation + 1, expires_at = ${new Date(Date.now() + lifetime)}
+        generation = generation + 1, expires_at = ${new Date(expiry(data))}
       where id = ${data.id} and generation = ${generation} and expires_at > now()`;
     if (notify && result.count) {
       // A failed broadcast must never roll back or retry an already committed turn.

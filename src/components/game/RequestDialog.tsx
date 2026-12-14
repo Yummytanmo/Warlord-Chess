@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { PlayerColor } from '@/types/game';
 import { requestNames, type RequestKind } from '@/types/multiplayer';
 
 const requests = {
@@ -7,10 +8,12 @@ const requests = {
   undo: ['悔棋', '局面将回退到上一步。', '同意悔棋'],
   restart: ['重新开始游戏', '棋盘将被重置，双方保留当前武将。', '同意重新开始'],
   reselect: ['重新选择武将', '双方将返回武将选择阶段。', '同意重选'],
+  swap: ['交换红黑方', '武将和准备状态不变。', '同意换边'],
 } as const;
 
 interface Props {
   kind: RequestKind;
+  from?: PlayerColor;
   opponent: string;
   onRespond(accept: boolean): void;
 }
@@ -43,11 +46,12 @@ export function ConfirmAction({ children, title, detail, onConfirm, required = t
   );
 }
 
-export function RequestDialog({ kind, opponent, onRespond }: Props) {
+export function RequestDialog({ kind, from, opponent, onRespond }: Props) {
   const [action, effect, confirm] = requests[kind];
+  const side = kind === 'swap' && from ? (from === PlayerColor.RED ? '您将执红先手，' : '您将执黑后手，') : '';
   return (
     <Dialog.Root open onOpenChange={open => !open && onRespond(false)}>
-      <Prompt title={requestNames[kind] + '请求'} detail={opponent + ' 请求' + action + '。同意后，' + effect}>
+      <Prompt title={requestNames[kind] + '请求'} detail={opponent + ' 请求' + action + '。同意后，' + side + effect}>
         <button className="plain" onClick={() => onRespond(false)}>拒绝</button>
         <button className="primary" onClick={() => onRespond(true)}>{confirm}</button>
       </Prompt>

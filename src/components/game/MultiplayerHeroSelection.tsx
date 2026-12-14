@@ -1,24 +1,44 @@
 import { useState } from 'react';
+import { Check, Clock3, WifiOff } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
-import { PlayerColor, GamePhase } from '@/types/game';
+import { type PlayerColor, GamePhase } from '@/types/game';
 import { HeroCard } from './HeroCard';
 import { HeroDetails } from './Portrait';
+import { SidePicker } from './SidePicker';
 
-export function MultiplayerHeroSelection({ playerColor }: { playerColor: PlayerColor }) {
-  const { gameState, selectHero } = useGameStore();
+const opponentStates = {
+  choosing: { icon: Clock3, label: '对手选将中' },
+  ready: { icon: Check, label: '对手已就绪' },
+  offline: { icon: WifiOff, label: '对手已离线' },
+};
+
+interface Props {
+  playerColor: PlayerColor;
+  opponentConnected?: boolean;
+  swapPending?: boolean;
+}
+
+export function MultiplayerHeroSelection({ playerColor, opponentConnected = true, swapPending }: Props) {
+  const { gameState, selectHero, cancelReady } = useGameStore();
   const [preview, setPreview] = useState<HeroClass>();
   if (gameState?.gamePhase !== GamePhase.HERO_SELECTION) return null;
   const me = gameState.players.find(p => p.color === playerColor)!;
   const other = gameState.players.find(p => p.color !== playerColor)!;
   const heroes = getAllHeroes();
   const confirmed = heroes.find(hero => hero.id === me.hero?.id);
+  const status = !opponentConnected ? 'offline' : other.hero?.id ? 'ready' : 'choosing';
+  const { icon: StatusIcon, label } = opponentStates[status];
 
   return (
     <section className="paper lobby">
       <header>
         <h2 className="brush">选择武将</h2>
-        <p>您执{playerColor === PlayerColor.RED ? '红' : '黑'} · {other.hero?.id ? '对手已就绪' : '对手选将中'}</p>
+        <SidePicker color={playerColor} pending={swapPending} offline={!opponentConnected} />
+        <span className="opponent-status" data-state={status} role="status" aria-atomic="true">
+          <StatusIcon aria-hidden size={16} strokeWidth={2.5} />
+          {label}
+        </span>
       </header>
       <div className="hero-grid">
         {heroes.map(hero => (
@@ -28,10 +48,19 @@ export function MultiplayerHeroSelection({ playerColor }: { playerColor: PlayerC
       </div>
       <HeroDetails hero={confirmed || preview || heroes[0]} />
       <footer>
-        {confirmed ? <p role="status">已选择{confirmed.name}，等待对手确认…</p> : preview ? <>
+        {confirmed ? <>
+          <div className="self-ready" role="status">
+            <b>已就绪 · {confirmed.name}</b>
+            <span>{swapPending ? '等待换边答复…' : opponentConnected ? '等待对手确认…' : '等待对手重连…'}</span>
+          </div>
+          <button className="plain" disabled={swapPending} onClick={() => {
+            setPreview(confirmed);
+            cancelReady();
+          }}>取消准备</button>
+        </> : preview ? <>
           <b>已选择 · {preview.name}</b>
-          <button className="primary" onClick={() => selectHero(me.id, preview)}>确认选择</button>
-        </> : <p>点选武将查看技能，确认后锁定选择。</p>}
+          <button className="primary" disabled={swapPending} onClick={() => selectHero(me.id, preview)}>确认选择</button>
+        </> : <p>点选武将查看技能，双方确认后开局。</p>}
       </footer>
     </section>
   );

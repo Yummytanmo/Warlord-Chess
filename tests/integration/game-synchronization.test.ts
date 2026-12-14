@@ -29,6 +29,41 @@ describe('Authoritative multiplayer game', () => {
     }
   });
 
+  it('lets only the ready player unlock their own hero before the game starts', async () => {
+    const { red, black } = await pair();
+    const initial = joined(await red.sync());
+    await act(red, black, { type: 'select', heroId: 'hanxin' });
+    expect((await black.act({ type: 'unready' })).success).toBe(false);
+    const unlocked = await act(red, black, { type: 'unready' });
+    expect(unlocked.gameState).toEqual(initial.gameState);
+    expect((await red.act({ type: 'unready' })).success).toBe(false);
+
+    await act(red, black, { type: 'select', heroId: 'liubang' });
+    const started = await act(black, red, { type: 'select', heroId: 'xiangyu' });
+    expect(started.gameState.gamePhase).toBe(GamePhase.PLAYING);
+    expect(started.gameState.players.map(p => p.hero.id)).toEqual(['liubang', 'xiangyu']);
+    expect((await red.act({ type: 'unready' })).success).toBe(false);
+    expect(joined(await black.sync())).toEqual(started);
+  });
+
+  it('resolves a cancellation racing the other player’s confirmation without rolling back a match', async () => {
+    const { red, black } = await pair();
+    await act(black, red, { type: 'select', heroId: 'hanxin' });
+    const [cancel, confirm] = await Promise.all([
+      black.act({ type: 'unready' }), red.act({ type: 'select', heroId: 'liubang' }),
+    ]);
+    const room = joined(await red.sync());
+    expect(joined(await black.sync())).toEqual(room);
+    if (cancel.success) {
+      expect(room.gameState.gamePhase).toBe(GamePhase.HERO_SELECTION);
+      expect(room.gameState.players[1].hero.id).toBe('');
+    } else {
+      expect(confirm.success).toBe(true);
+      expect(room.gameState.gamePhase).toBe(GamePhase.PLAYING);
+      expect(room.gameState.players[1].hero.id).toBe('hanxin');
+    }
+  });
+
   it('rejects invalid hero, out-of-turn, illegal and malformed moves without mutating the board', async () => {
     const { red, black } = await start();
     expect((await red.act({ type: 'select', heroId: 'fake' })).success).toBe(false);

@@ -25,6 +25,7 @@ interface GameStore {
   movePiece(from: Position, to: Position): boolean;
   undoLastMove(): void;
   selectHero(playerId: string, hero: HeroClass): void;
+  cancelReady(): void;
   picker: Picker | null;
   useSkill(skillId: string, chosen?: string[]): void;
   pickSquare(position: Position): void;
@@ -119,6 +120,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gameState) return;
     if (isOnline) return void sendAction({ type: 'select', heroId: hero.id });
     set({ gameState: game.selectHero(gameState, playerId, createHeroCopy(hero)) });
+  },
+
+  cancelReady() {
+    if (get().isOnline) void sendAction({ type: 'unready' });
   },
 
   useSkill(skillId, chosen = []) {

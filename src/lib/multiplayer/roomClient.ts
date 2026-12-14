@@ -1,8 +1,8 @@
 import toast from 'react-hot-toast';
 import { GamePhase } from '@/types/game';
-import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult } from '@/types/multiplayer';
+import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult, type RoomSettings } from '@/types/multiplayer';
 import type { RoomCommand } from './protocol';
-import { getIdentity } from './sessionUtils';
+import { forgetMatch, getIdentity, rememberMatch, roomIdentity, savedMatch } from './sessionUtils';
 
 export class RoomCreationError extends Error {}
 export type CreationStage = '连接中…' | '重连中…' | '创建中…' | '加入中…';
@@ -16,12 +16,52 @@ async function post(command: RoomCommand, signal: AbortSignal): Promise<RoomResu
   return response.json();
 }
 
-export async function createRoom(signal: AbortSignal, progress: (stage: CreationStage) => void, code?: string) {
+export async function lastMatch(signal: AbortSignal) {
+  const saved = savedMatch();
+  if (!saved) return;
+  const result = await post({ op: 'info', roomId: saved.roomId, sessionId: saved.sessionId }, signal);
+  if (signal.aborted) return;
+  if (result.success) return { roomId: saved.roomId, color: result.yourColor, ...result.summary };
+  if (['room_ended', 'room_not_found', 'seat_lost'].includes(result.error)) forgetMatch(saved.roomId, saved.sessionId);
+  return undefined;
+}
+
+export async function inviteBack(roomId: string, signal: AbortSignal) {
+  const result = await post({ op: 'recall', roomId, ...roomIdentity(roomId) }, signal);
+  if (!result.success) throw new RoomCreationError(result.error);
+  if (!result.recall) throw new Error('Missing invitation');
+  const { token, expiresAt } = result.recall;
+  return { url: location.origin + '/room/' + roomId + '#resume=' + token, expiresAt };
+}
+
+export async function resumeRoom(roomId: string, token: string, signal: AbortSignal) {
+  const identity = roomIdentity(roomId);
+  const result = await post({ op: 'resume', roomId, token, ...identity }, signal).catch(async cause => {
+    // The server may have consumed the one-time link before the response was lost.
+    signal.throwIfAborted();
+    const confirmed = await post({ op: 'sync', roomId, revision: 0, ...identity }, signal);
+    if (!confirmed.success) throw cause;
+    return confirmed;
+  });
+  if (!result.success) throw new RoomCreationError(result.error);
+  if (result.room?.gameState.gamePhase === GamePhase.PLAYING) rememberMatch(roomId, identity.sessionId);
+}
+
+export function leaveRoom(roomId: string, revision: number) {
+  const body = JSON.stringify({ op: 'leave', roomId, revision, ...roomIdentity(roomId) });
+  void fetch(ROOM_PATH, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true,
+  }).catch(() => { /* Missing heartbeats will also mark this player offline. */ });
+}
+
+export async function createRoom(signal: AbortSignal, progress: (stage: CreationStage) => void, setup: string | RoomSettings) {
   if (!navigator.onLine) throw new RoomCreationError('浏览器已离线，请联网后重试。');
   const requestId = crypto.getRandomValues(new Uint32Array(4)).join('-');
   const identity = getIdentity();
-  const command: RoomCommand = code ? { op: 'join', roomId: code, ...identity } : { op: 'create', requestId, ...identity };
-  progress(code ? '加入中…' : '创建中…');
+  const command: RoomCommand = typeof setup === 'string'
+    ? { op: 'join', roomId: setup, ...identity }
+    : { op: 'create', requestId, ...identity, ...setup };
+  progress(command.op === 'join' ? '加入中…' : '创建中…');
   for (let i = 0; i < 2; i++) {
     const result = await post(command, signal).catch(() => null);
     signal.throwIfAborted();
@@ -60,12 +100,13 @@ async function subscribe(config: RealtimeConfig, signal: AbortSignal, wake: () =
 export function watchRoom(roomId: string, update: (result: Joined) => void, onError: (reason: string) => void) {
   const controller = new AbortController();
   const { signal } = controller;
-  const identity = getIdentity();
+  const identity = roomIdentity(roomId);
   let revision = 0;
   let synced = false;
   let realtime = false;
   let inLobby = true;
   let timer: ReturnType<typeof setTimeout>;
+  let flagTimer: ReturnType<typeof setTimeout> | undefined;
   let polling = false;
   let again = false;
   let sending = false;
@@ -77,7 +118,14 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     onError('');
     if (!result.room || result.room.revision <= revision) return;
     revision = result.room.revision;
+    clearTimeout(flagTimer);
+    const { clock, gameState } = result.room;
+    if (clock && gameState.gamePhase === GamePhase.PLAYING) {
+      flagTimer = setTimeout(wake, clock[gameState.currentPlayer]);
+    }
     inLobby = result.room.gameState.gamePhase === GamePhase.HERO_SELECTION;
+    if (result.room.gameState.gamePhase === GamePhase.PLAYING) rememberMatch(roomId, identity.sessionId);
+    else forgetMatch(roomId, identity.sessionId);
     update(result);
   }
 
@@ -106,7 +154,12 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
         : { op: 'join', ...identity, roomId }, signal);
       if (signal.aborted) return;
       if (!result.success) {
-        onError(result.error);
+        const saved = savedMatch();
+        const lostSeat = result.error === 'room_full' && saved?.roomId === roomId && saved.sessionId === identity.sessionId;
+        if (['room_not_found', 'room_full', 'room_ended', 'seat_lost'].includes(result.error)) {
+          forgetMatch(roomId, identity.sessionId);
+        }
+        onError(lostSeat ? 'seat_lost' : result.error);
         controller.abort();
         return;
       }
@@ -159,6 +212,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
   return () => {
     controller.abort();
     clearTimeout(timer);
+    clearTimeout(flagTimer);
     active = undefined;
   };
 }

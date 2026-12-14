@@ -30,6 +30,57 @@ describe('HTTP rooms across two server instances', () => {
     expect((await client.sync()).success).toBe(false);
   });
 
+  it('keeps the host’s chosen side across refresh and gives the guest the other side', async () => {
+    const host = connect('host');
+    const { id, code } = joined(await host.create());
+    const chosen = await host.act({ type: 'chooseSide', color: PlayerColor.BLACK });
+    expect(chosen).toMatchObject({ success: true, yourColor: PlayerColor.BLACK });
+    expect(await connect('host', 1).join(id)).toMatchObject({ yourColor: PlayerColor.BLACK });
+    const guest = connect('guest', 1);
+    const joinedRoom = await guest.join(code!);
+    expect(joinedRoom).toMatchObject({ yourColor: PlayerColor.RED });
+    expect(joined(joinedRoom).players).toMatchObject([
+      { color: 'black', displayName: 'Player 1' },
+      { color: 'red', displayName: 'Player 2' },
+    ]);
+    await host.sync();
+    expect((await host.act({ type: 'chooseSide', color: PlayerColor.RED })).success).toBe(false);
+    expect((await guest.act({ type: 'chooseSide', color: PlayerColor.BLACK })).success).toBe(false);
+    expect(joined(await host.sync())).toEqual(joined(joinedRoom));
+  });
+
+  it('allows a swap only by agreement and carries a confirmed hero with its owner', async () => {
+    const { red: host, black: guest, id } = await pair();
+    const request = { type: 'request', kind: 'swap' } as const;
+    const consent = { type: 'respond', kind: 'swap', accept: true } as const;
+    await act(host, guest, { type: 'select', heroId: 'hanxin' });
+    await act(guest, host, request);
+    expect((await guest.act(consent)).success).toBe(false);
+    expect((await host.act({ type: 'withdrawSwap' })).success).toBe(false);
+    expect((await guest.act({ type: 'select', heroId: 'liubang' })).success).toBe(false);
+    await act(guest, host, { type: 'withdrawSwap' });
+    expect((await host.act(consent)).success).toBe(false);
+    await act(host, guest, request);
+    const rejected = await act(guest, host, { ...consent, accept: false });
+    expect(rejected.players.map(p => p.color)).toEqual(['red', 'black']);
+
+    const pending = await act(guest, host, request);
+    const swapped = await act(host, guest, consent);
+    expect(swapped.players.map(p => p.color)).toEqual(['black', 'red']);
+    expect(swapped.gameState.players.map(p => p.hero.id)).toEqual(['', 'hanxin']);
+    expect(await connect('red', 1).join(id)).toMatchObject({ yourColor: PlayerColor.BLACK });
+    expect(await guest.sync()).toMatchObject({ yourColor: PlayerColor.RED });
+    const select = { type: 'select', heroId: 'liubang' } as const;
+    expect((await guest.act(select, pending.revision)).success).toBe(false);
+    const started = await act(guest, host, select);
+    expect(started.gameState.gamePhase).toBe(GamePhase.PLAYING);
+    expect(started.gameState.players.map(p => p.hero.id)).toEqual(['liubang', 'hanxin']);
+    expect((await guest.act(request)).success).toBe(false);
+    const move = { type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 5 } } as const;
+    expect((await host.act(move)).success).toBe(false);
+    expect((await act(guest, host, move)).gameState.currentPlayer).toBe(PlayerColor.BLACK);
+  });
+
   it('assigns only one black seat to concurrent joins', async () => {
     const red = connect('red');
     const { id } = joined(await red.create());
