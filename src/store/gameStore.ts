@@ -48,6 +48,15 @@ const game = new GameManager();
 const offline = { isOnline: false, roomId: null, playerColor: null, availableSkillIds: [] };
 const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: null };
 
+// A forced continuation has no choice of piece. Offer its destinations immediately.
+function turnSelection(gameState: GameState, playerColor: PlayerColor | null = null) {
+  const required = gameState.turnState?.requiredPieceId;
+  if (!required || gameState.gamePhase !== GamePhase.PLAYING ||
+    (playerColor && gameState.currentPlayer !== playerColor)) return cleared;
+  const selectedPiece = game.getCurrentPlayer(gameState).pieces.find(p => p.id === required);
+  return selectedPiece ? { ...cleared, selectedPiece, validMoves: game.getValidMoves(selectedPiece, gameState) } : cleared;
+}
+
 export const useGameStore = create<GameStore>((set, get) => ({
   ...offline,
   ...cleared,
@@ -65,17 +74,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   selectPiece(piece) {
     const { gameState, isCurrentPlayerTurn } = get();
+    if (gameState?.turnState?.requiredPieceId) return set(turnSelection(gameState, get().playerColor));
     if (!piece || !gameState) return set(cleared);
     if (!isCurrentPlayerTurn(piece)) {
       toast.error('不是您的回合！');
       return set(cleared);
     }
-    const validMoves = game.getValidMoves(piece, gameState);
-    if (!validMoves.length) {
-      toast.error(gameState.turnState ? '请按连走提示选择棋子' : '该棋子暂无合法落点');
-      if (gameState.turnState?.requiredPieceId) return set(cleared);
-    }
-    set({ selectedPiece: piece, validMoves });
+    set({ selectedPiece: piece, validMoves: game.getValidMoves(piece, gameState) });
   },
 
   movePiece(from, to) {
@@ -97,7 +102,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       toast.error(result.error);
       return false;
     }
-    set({ ...cleared, gameState: result.state });
+    set({ ...turnSelection(result.state), gameState: result.state });
     if (result.reason) toast(result.reason);
     return true;
   },
@@ -106,7 +111,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { gameState, isOnline, canUndoMove } = get();
     if (!gameState || isOnline || !canUndoMove()) return;
     const previous = game.undoLastMove(gameState);
-    if (previous) set({ ...cleared, gameState: previous });
+    if (previous) set({ ...turnSelection(previous), gameState: previous });
   },
 
   selectHero(playerId, hero) {
@@ -138,10 +143,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (option) useSkill(picker.id, [...picker.chosen, option.id]);
     else if (picker.squares.some(same)) {
       play({ type: 'skill', skillId: picker.id, target: { pieceIds: picker.chosen, position } });
-    } else toast.error(picker.hint);
+    } else toast.error(picker.hint, { id: 'skill-target', duration: 1200 });
   },
 
-  cancelSkill() { set(cleared); },
+  cancelSkill() {
+    const { gameState, playerColor } = get();
+    set(gameState ? turnSelection(gameState, playerColor) : cleared);
+  },
 
   getAvailableSkills() {
     const { gameState, isOnline, availableSkillIds } = get();
@@ -162,7 +170,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   updateGameState(snapshot, availableSkillIds = []) {
     const gameState = restoreGame(snapshot);
-    set({ ...cleared, gameState, availableSkillIds });
+    set({ ...turnSelection(gameState, get().playerColor), gameState, availableSkillIds });
   },
 
   request(kind) {
@@ -172,14 +180,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
     switch (kind) {
       case 'undo': return get().undoLastMove();
       case 'restart': return set({ ...cleared, gameState: game.restartGame(gameState.players) });
-      case 'reselect': return get().initializeGame();
+      case 'reselect': return set({ ...cleared, gameState: game.createNewGame(), isHeroSelectionOpen: true });
       case 'draw': return set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER } });
     }
   },
 
   surrender() {
     const { isOnline, gameState, getOpponentPlayer } = get();
-    if (!gameState || !confirm('确定要认输吗？')) return;
+    if (gameState?.gamePhase !== GamePhase.PLAYING) return;
     if (isOnline) return void sendAction({ type: 'surrender' });
     set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER, winner: getOpponentPlayer()! } });
   },

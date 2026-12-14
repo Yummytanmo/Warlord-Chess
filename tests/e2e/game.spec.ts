@@ -29,13 +29,63 @@ test('同屏对战可以落子、悔棋、认输、再开和重选', async ({ pa
   await expect(page.getByText('黑方 - 项羽')).toBeVisible();
   await button(page, '悔棋').click();
   await expect(page.getByText('(0 步)')).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
   await button(page, '认输').click();
+  await button(page, '确认认输').click();
   await expect(page.getByText('黑方获胜')).toBeVisible();
   await button(page, '重开').click();
   await expect(page.getByText('游戏进行中')).toBeVisible();
   await button(page, '重选武将').click();
+  await expect(page.getByRole('dialog', { name: '选择武将' })).toBeVisible();
+  await button(page, '关闭').click();
   await expect(button(page, '同屏对弈')).toBeVisible();
+});
+
+test('双方可单独换将，重新开局前可取消并保留棋谱', async ({ page }) => {
+  await page.goto('/');
+  await button(page, '同屏对弈').click();
+  await button(page, '张良').click();
+  await button(page, '项羽').click();
+  await button(page, '红方 · 张良').click();
+  await expect(button(page, '项羽')).toBeDisabled();
+  await button(page, '刘邦').click();
+  await expect(button(page, '黑方 · 项羽')).toBeVisible();
+  await button(page, '开始游戏').click();
+  await expect(page.getByText('红方 - 刘邦')).toBeVisible();
+  await square(page, 1, 7);
+  await expect(page.getByText('炮 · 绿点走，绿圈吃')).toBeVisible();
+  await expect(page.locator('.stone.target')).toHaveText('马');
+  await square(page, 1, 7);
+  await expect(page.locator('.stone.selected')).toHaveCount(0);
+  await expect(page.locator('.stone.target')).toHaveCount(0);
+  await square(page, 1, 7);
+  await square(page, 4, 7);
+  await expect(page.getByText('炮八平五', { exact: false })).toBeVisible();
+  for (const action of ['重开', '重选武将', '提和', '认输', '返回首页']) {
+    await button(page, action).click();
+    await button(page, '取消').click();
+    await expect(page.getByText('(1 步)')).toBeVisible();
+  }
+  await button(page, '重开').click();
+  await button(page, '确认重开').click();
+  await expect(page.getByText('(0 步)')).toBeVisible();
+});
+
+test('键盘能选子、取消和走棋，弹窗关闭不丢失选中状态', async ({ page }) => {
+  await startLocal(page);
+  const board = page.getByTestId('chess-board');
+  await expect(board.locator('canvas').first()).toBeVisible();
+  await page.keyboard.press('Tab');
+  await board.focus();
+  await page.keyboard.press('Enter');
+  await expect(board.locator('.stone.selected')).toHaveText('兵');
+  await button(page, '声音设置').click();
+  await page.keyboard.press('Escape');
+  await expect(board.locator('.stone.selected')).toHaveText('兵');
+  await page.keyboard.press('Escape');
+  await expect(board.locator('.stone.selected')).toHaveCount(0);
+  await board.focus();
+  for (const key of ['Enter', 'ArrowUp', 'Enter']) await page.keyboard.press(key);
+  await expect(page.getByText('兵五进一', { exact: false })).toBeVisible();
 });
 
 test('窄屏棋盘按容器缩放，点击坐标仍然正确', async ({ page }) => {
@@ -46,6 +96,58 @@ test('窄屏棋盘按容器缩放，点击坐标仍然正确', async ({ page }) 
   await square(page, 1, 7);
   await square(page, 4, 7);
   await expect(page.getByText('(1 步)')).toBeVisible();
+});
+
+test('跳炮吃马时棋子在两格之间滑行，悔棋可直接打断动画', async ({ page }) => {
+  await startLocal(page);
+  const board = page.getByTestId('chess-board');
+  await square(page, 1, 7);
+  await expect(board.locator('.stone.selected')).toHaveText('炮');
+  // Pause the real transition halfway rather than relying on the speed of the test machine.
+  await board.evaluate(element => {
+    function pause(event: Event) {
+      if (!(event instanceof TransitionEvent) || event.propertyName !== 'translate') return;
+      element.removeEventListener('transitionstart', pause);
+      const cell = event.target as HTMLElement;
+      for (const animation of cell.getAnimations()) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+      }
+      cell.dataset.moving = 'true';
+    }
+    element.addEventListener('transitionstart', pause);
+    element.addEventListener('animationstart', event => {
+      if (event instanceof AnimationEvent && event.animationName === 'capture') element.dataset.captured = 'true';
+    });
+  });
+  await square(page, 1, 0);
+  await expect(board).toHaveAttribute('data-captured', 'true');
+  const cannon = board.locator('[data-moving=true]');
+  await expect(cannon).toHaveText('炮');
+  const bounds = (await board.boundingBox())!;
+  const center = () => cannon.evaluate(el => {
+    const { y, height } = el.getBoundingClientRect();
+    return y + height / 2;
+  });
+  const row = (y: number) => bounds.y + gridToPixel(1, y).y * bounds.width / BOARD_WIDTH;
+  const midway = await center();
+  expect(midway).toBeGreaterThan(row(0));
+  expect(midway).toBeLessThan(row(7));
+  await button(page, '悔棋').click();
+  await expect.poll(async () => Math.abs(await center() - row(7))).toBeLessThan(1);
+  await expect(board.locator('.stone')).toHaveCount(32);
+  await expect(board.locator('.impact')).toHaveCount(0);
+});
+
+test('减少动态效果时直接落子，棋盘不启动过渡动画', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startLocal(page);
+  const board = page.getByTestId('chess-board');
+  await square(page, 1, 7);
+  await square(page, 1, 0);
+  await expect(page.getByText('(1 步)')).toBeVisible();
+  expect(await board.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(board.locator('.stone:visible')).toHaveCount(31);
 });
 
 test('无效房间可返回首页', async ({ page }) => {
@@ -135,6 +237,9 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await page.getByRole('button', { name: /用兵/ }).click();
   await square(page, 0, 5);
   await expect(page.getByText('选择与兵卒换位的棋子')).toBeVisible();
+  await button(page, '上一步').click();
+  await expect(page.getByText('选择己方兵卒')).toBeVisible();
+  await square(page, 0, 5);
   await square(page, 0, 9);
   await expect(page.getByText('黑方行棋')).toBeVisible();
   await button(page, '悔棋').click();
@@ -188,13 +293,15 @@ test('实战首次被将后可发动决胜，强制两步将帅且不会重复�
   await square(page, 1, 2);
   await square(page, 4, 2);
   await expect(page.getByText('将军', { exact: true })).toBeVisible();
+  await expect(page.locator('.stone.checked')).toHaveText('帅');
   await skill.click();
   await expect(skill).toContainText('已使用');
-  await square(page, 4, 8);
+  await expect(page.locator('.stone.selected')).toHaveText('帅');
   await square(page, 3, 8);
+  await expect(page.locator('.stone.checked')).toHaveCount(0);
   await expect(page.getByText('决胜 · 请移动将帅')).toBeVisible();
   await expect(button(page, '跳过')).toHaveCount(0);
-  await square(page, 3, 8);
+  await expect(page.locator('.stone.selected')).toHaveText('帅');
   await square(page, 3, 7);
   await expect(page.getByText('黑方行棋')).toBeVisible();
 });

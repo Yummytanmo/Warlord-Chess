@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, ScrollText, Users, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Pencil, ScrollText, Users, X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { HeroCard } from './HeroCard';
@@ -27,14 +27,15 @@ function Sheet({ title, description, children, footer }: {
 
 export function HeroSelection() {
   const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero } = useGameStore();
-  const [red, setRed] = useState<HeroClass>();
-  const [black, setBlack] = useState<HeroClass>();
+  const [lineup, setLineup] = useState<(HeroClass | undefined)[]>([]);
+  const [editing, setEditing] = useState<number | null>(0);
+  const [red, black] = lineup;
   const [preview, setPreview] = useState<HeroClass>();
   const heroes = getAllHeroes();
 
   function reset() {
-    setRed(undefined);
-    setBlack(undefined);
+    setLineup([]);
+    setEditing(0);
     setPreview(undefined);
   }
   function start() {
@@ -44,23 +45,41 @@ export function HeroSelection() {
     setHeroSelectionOpen(false);
   }
   function pick(hero: HeroClass) {
-    if (!red) setRed(hero);
-    else if (red.id !== hero.id) setBlack(hero);
     setPreview(hero);
+    if (editing === null || lineup[1 - editing]?.id === hero.id) return;
+    const next = [...lineup];
+    next[editing] = hero;
+    setLineup(next);
+    setEditing(next[1 - editing] ? null : 1 - editing);
   }
 
   return (
     <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { reset(); setHeroSelectionOpen(open); }}>
-      <Dialog.Trigger asChild><button className="banner"><Users />同屏对弈</button></Dialog.Trigger>
-      <Sheet title="选择武将" description={!red ? '请 红方 选择武将' : !black ? '请 黑方 选择武将' : '双方已就绪，红方先行'}
+      <Dialog.Trigger asChild>
+        <button className="banner" aria-label="同屏对弈" aria-describedby="local-mode">
+          <Users /><span>同屏对弈<small id="local-mode">两人共用一台设备</small></span><ChevronRight />
+        </button>
+      </Dialog.Trigger>
+      <Sheet title="选择武将" description={editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
         footer={<>
-          <div className="lineup"><b>红方 · {red?.name || '未选择'}</b><b>黑方 · {black?.name || '未选择'}</b></div>
-          <button className="plain" onClick={reset}>重新选择</button>
+          <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>
           <button className="primary" disabled={!red || !black} onClick={start}>开始游戏</button>
         </>}>
+        <div className="lineup" role="group" aria-label="点选一方更换武将">
+          {['红方', '黑方'].map((label, i) => (
+            <button key={label} aria-pressed={editing === i} onClick={() => {
+              setEditing(i);
+              setPreview(lineup[i]);
+            }}>
+              <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
+              {lineup[i] && <Pencil size={14} />}
+            </button>
+          ))}
+        </div>
         <div className="hero-grid">
           {heroes.map(hero => (
             <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
+              disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
               isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
           ))}
         </div>
@@ -91,7 +110,7 @@ export function Guide() {
             <h3>如何开局</h3>
             <p>同屏对弈时，双方依次选将，共用一块棋盘。联机对弈时，房主把链接发给好友，双方各自确认武将，黑方棋盘自动翻转。</p>
             <h3>走棋与胜负</h3>
-            <p>点选己方棋子，再点绿色标记处落子或吃子。按中国象棋规则对弈，不能送将或让将帅照面。被将死或无合法行动的一方落败，满 200 手和棋。</p>
+            <p>点选己方棋子，再点绿点落子或点绿圈吃子。重选同一枚棋子或按 Esc 取消。按中国象棋规则对弈，不能送将或让将帅照面。被将死或无合法行动的一方落败，满 200 手和棋。</p>
             <h3>发动技能</h3>
             <p>被动技能自动生效。标有「发动」的技能可点击使用，按棋盘提示选择目标。限定技每局一次，觉醒技达成条件后解锁。可选的连走可以跳过。</p>
             <h3>悔棋与重开</h3>

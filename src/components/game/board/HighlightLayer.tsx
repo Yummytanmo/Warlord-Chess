@@ -1,28 +1,30 @@
-import { Layer, Circle } from 'react-konva';
-import type { Board, Position, Move } from '@/types/game';
+import { Layer, Circle, Rect } from 'react-konva';
+import type { Position, Move } from '@/types/game';
 import { COLORS, LAYER_NAMES, gridToPixel, getDisplayPos } from './constants';
 
 interface Props {
-  board: Board;
   last?: Move;
   selectedPosition?: Position;
-  validMoves: Position[];
+  cursor?: Position;
+  emptySquares: Position[];
   flipBoard: boolean;
 }
 
-export function HighlightLayer({ board, last, selectedPosition, validMoves, flipBoard }: Props) {
+export function HighlightLayer({ last, selectedPosition, emptySquares, flipBoard, cursor }: Props) {
   function point(position: Position) {
     const pos = getDisplayPos(position.x, position.y, flipBoard);
     return gridToPixel(pos.x, pos.y);
   }
   return (
     <Layer name={LAYER_NAMES.highlights} listening={false}>
-      {last && !selectedPosition && !validMoves.length && [last.from, last.to].map((pos, i) =>
-        <Circle key={i} {...point(pos)} radius={32} stroke="#ac6218" strokeWidth={3} dash={[8, 5]} />)}
+      {last && !selectedPosition && [last.from, last.to].map((pos, i) =>
+        <Circle key={i} {...point(pos)} radius={32} stroke="#a5570d" strokeWidth={i ? 4 : 3}
+          fill={i ? undefined : '#ca71142b'} dash={i ? undefined : [8, 6]} />)}
       {selectedPosition && <Circle {...point(selectedPosition)} radius={33} stroke={COLORS.selection} strokeWidth={4} />}
-      {validMoves.map((pos, i) => board.getPiece(pos)
-        ? <Circle key={i} {...point(pos)} radius={32} stroke={COLORS.validMove} strokeWidth={5} />
-        : <Circle key={i} {...point(pos)} radius={10} fill={COLORS.validMove} stroke="#fff4d9" strokeWidth={2} />)}
+      {emptySquares.map((pos, i) =>
+        <Circle key={i} {...point(pos)} radius={10} fill={COLORS.validMove} stroke="#fff4d9" strokeWidth={2} />)}
+      {cursor && <Rect {...gridToPixel(cursor.x, cursor.y)} offsetX={33} offsetY={33} width={66} height={66}
+        cornerRadius={9} stroke="#165873" strokeWidth={4} />}
     </Layer>
   );
 }

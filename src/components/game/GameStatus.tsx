@@ -1,8 +1,10 @@
-import { History, Trophy } from 'lucide-react';
+import { Flag, Scale, History, RotateCcw, Trophy, Undo2, Users } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { Portrait } from './Portrait';
-import { Button } from '@/components/ui/button';
+import { ConfirmAction } from './RequestDialog';
+import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase, PlayerColor, type Move, type Position } from '@/types/game';
+import { GamePhase, PlayerColor, type Move } from '@/types/game';
 
 const phases = {
   [GamePhase.HERO_SELECTION]: '武将选择中',
@@ -10,58 +12,83 @@ const phases = {
   [GamePhase.GAME_OVER]: '游戏结束',
 };
 
-function formatMove(move: Move, index: number) {
-  const square = (p: Position) => String.fromCharCode(97 + p.x) + (9 - p.y);
-  const prefix = move.piece.color === PlayerColor.RED ? '红' : '黑';
-  return `${index + 1} · ${prefix} ${square(move.from)}${move.capturedPiece ? 'x' : '-'}${square(move.to)}`;
+function formatMove({ piece, from, to }: Move) {
+  const red = piece.color === PlayerColor.RED;
+  const number = (n: number) => red ? '一二三四五六七八九'[n - 1] : String(n);
+  const file = (x: number) => number(red ? 9 - x : x + 1);
+  const name = pieceText(piece.type, piece.color) + file(from.x);
+  if (from.y === to.y) return name + '平' + file(to.x);
+  const direction = (from.y > to.y) === red ? '进' : '退';
+  return name + direction + (from.x === to.x ? number(Math.abs(from.y - to.y)) : file(to.x));
 }
 
 export function GameStatus({ className = '' }: { className?: string }) {
-  const { gameState, canUndoMove, request, surrender } = useGameStore();
+  const { gameState, playerColor, canUndoMove, request, surrender } = useGameStore(useShallow(
+    ({ gameState, playerColor, canUndoMove, request, surrender }) =>
+      ({ gameState, playerColor, canUndoMove, request, surrender })
+  ));
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
-  const start = Math.max(0, moveHistory.length - 6);
+  const playing = gamePhase === GamePhase.PLAYING;
+  const guardReset = playing && !playerColor && !!(gameState.canUndo || moveHistory.length);
+  const loser = (playerColor || currentPlayer) === PlayerColor.RED ? '红方' : '黑方';
 
   return (
-    <aside className={`paper status space-y-4 ${className}`}>
-      <header className="flex flex-wrap items-center justify-between gap-1">
-        <h3 className="text-lg font-semibold">游戏状态</h3>
-        <span className="text-sm text-stone-600">{phases[gamePhase]}</span>
+    <aside className={'paper status ' + className}>
+      <header>
+        <h3>游戏状态</h3>
+        <span>{phases[gamePhase]}</span>
       </header>
-      {players.map(({ color, hero }) => (
-        <div key={color} className={'seat ' + color + (currentPlayer === color ? ' moving' : '')}>
-          <Portrait hero={hero} />
-          <div>
-            <strong>{color === PlayerColor.RED ? '红方' : '黑方'} - {hero.name || '未选择'}</strong>
-            {gamePhase === GamePhase.PLAYING && <p>{currentPlayer === color ? '当前回合' : '等待中'}</p>}
-          </div>
-        </div>
-      ))}
       {gamePhase === GamePhase.GAME_OVER && (
-        <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-amber-900" role="status">
-          <Trophy size={18} /><strong>游戏结束！</strong>
+        <div className="outcome" role="status">
+          <Trophy size={20} /><strong>游戏结束！</strong>
           <span>{winner ? (winner === PlayerColor.RED ? '红方获胜' : '黑方获胜') : '平局'}</span>
         </div>
       )}
-      <div className="flex items-center gap-2">
-        <History size={16} /><h4>移动历史</h4><span className="text-sm text-stone-600">({moveHistory.length} 步)</span>
-      </div>
-      <div className="history text-sm">
-        {!moveHistory.length && <p className="text-center text-stone-600">暂无移动记录</p>}
-        {moveHistory.slice(start).map((move, index) => (
-          <p key={start + index} className="font-mono">{formatMove(move, start + index)}</p>
+      <div className="seats">
+        {players.map(({ color, hero }) => (
+          <div key={color} className={'seat ' + color + (playing && currentPlayer === color ? ' moving' : '')}>
+            <Portrait hero={hero} />
+            <div>
+              <strong>{color === PlayerColor.RED ? '红方' : '黑方'} - {hero.name || '未选择'}</strong>
+              <p>{playerColor && (playerColor === color ? '我方 · ' : '对手 · ')}
+                {playing ? currentPlayer === color ? '当前回合' : '等待中' : winner ? winner === color ? '胜' : '负' : '和'}</p>
+            </div>
+          </div>
         ))}
       </div>
-      {gamePhase === GamePhase.PLAYING && (
-        <div className="grid grid-cols-3 gap-2">
-          <Button variant="outline" size="sm" disabled={!canUndoMove()} onClick={() => request('undo')}>悔棋</Button>
-          <Button variant="outline" size="sm" onClick={() => request('draw')}>提和</Button>
-          <Button variant="outline" size="sm" onClick={surrender} className="text-red-700">认输</Button>
+      {playing && (
+        <div className="match-tools" role="group" aria-label="对局操作">
+          <button disabled={!canUndoMove()} onClick={() => request('undo')}><Undo2 />悔棋</button>
+          <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
+            <Scale />提和
+          </ConfirmAction>
+          <ConfirmAction title="认输" detail={loser + '认输后，对方立即获胜，本局不能再悔棋。'} onConfirm={surrender}>
+            <Flag />认输
+          </ConfirmAction>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" size="sm" onClick={() => request('restart')}>重开</Button>
-        <Button variant="outline" size="sm" onClick={() => request('reselect')}>重选武将</Button>
+      <section className="move-log">
+        <h4><History size={16} />移动历史 <span>({moveHistory.length} 步)</span></h4>
+        <div className="history">
+          {!moveHistory.length && <p>暂无移动记录</p>}
+          {moveHistory.slice().reverse().map((move, index) => (
+            <p key={moveHistory.length - index}>
+              <span>{moveHistory.length - index}</span>
+              <b className={move.piece.color}>{move.piece.color === PlayerColor.RED ? '红' : '黑'}</b>
+              {formatMove(move)}
+              {move.capturedPiece && <em>吃{pieceText(move.capturedPiece.type, move.capturedPiece.color)}</em>}
+            </p>
+          ))}
+        </div>
+      </section>
+      <div className="match-tools reset-tools">
+        <ConfirmAction title="重开" detail="清空本局棋谱，保留双方武将，由红方先行。" required={guardReset} onConfirm={() => request('restart')}>
+          <RotateCcw />重开
+        </ConfirmAction>
+        <ConfirmAction title="重选武将" detail="结束当前对局，双方重新选择武将。" required={guardReset} onConfirm={() => request('reselect')}>
+          <Users />重选武将
+        </ConfirmAction>
       </div>
     </aside>
   );

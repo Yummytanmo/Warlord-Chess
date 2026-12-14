@@ -20,7 +20,7 @@ export const COLORS = {
   background: '#f5deb3', gridLine: '#794927', riverText: '#633617',
   red: '#ac2519', black: '#202d2c', selection: '#c46b0c', validMove: '#227764',
 };
-export const PIECE_CONFIG = { radius: 29, fontFamily: 'Brush, KaiTi, serif' };
+export const PIECE_CONFIG = { fontFamily: 'Brush, KaiTi, serif' };
 
 // Grid configuration
 export const GRID_CONFIG = {
@@ -40,9 +40,7 @@ export const GRID_CONFIG = {
 // Layer names for organization
 export const LAYER_NAMES = {
   background: 'background-layer',
-  grid: 'grid-layer',
   highlights: 'highlights-layer',
-  pieces: 'pieces-layer',
 };
 
 /**

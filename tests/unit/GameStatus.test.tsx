@@ -121,7 +121,7 @@ describe('GameStatus Integration Tests', () => {
     });
   });
 
-  it('should handle new game action', async () => {
+  it('should require confirmation before clearing an ongoing local game', async () => {
     const mockStartNewGame = vi.fn();
     mockUseGameStore.mockReturnValue({
       gameState: mockGameState,
@@ -136,6 +136,8 @@ describe('GameStatus Integration Tests', () => {
     
     const newGameButton = screen.getByRole('button', { name: /重开/ });
     fireEvent.click(newGameButton);
+    expect(mockStartNewGame).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认重开' }));
     
     await waitFor(() => {
       expect(mockStartNewGame).toHaveBeenCalledWith('restart');

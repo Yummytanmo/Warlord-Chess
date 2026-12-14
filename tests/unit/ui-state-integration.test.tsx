@@ -60,7 +60,7 @@ describe('UI State Integration Tests', () => {
 
     // Wait for UI to update
     await waitFor(() => {
-      expect(screen.getByText('刘邦 - 技能面板')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: '红方 · 刘邦' })).toBeInTheDocument();
     });
   });
 
