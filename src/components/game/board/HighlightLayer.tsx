@@ -1,88 +1,28 @@
-import React from 'react';
-import { Layer, Circle, Ring } from 'react-konva';
-import { Position } from '@/types/game';
-import {
-  COLORS,
-  VALID_MOVE_CONFIG,
-  PIECE_CONFIG,
-  LAYER_NAMES,
-  gridToPixel,
-  getDisplayPos,
-} from './constants';
+import { Layer, Circle } from 'react-konva';
+import type { Board, Position, Move } from '@/types/game';
+import { COLORS, LAYER_NAMES, gridToPixel, getDisplayPos } from './constants';
 
-interface HighlightLayerProps {
-  selectedPosition: Position | null;
+interface Props {
+  board: Board;
+  last?: Move;
+  selectedPosition?: Position;
   validMoves: Position[];
+  flipBoard: boolean;
 }
 
-/**
- * HighlightLayer - Renders selection highlights and valid move indicators
- * Updates frequently based on player interactions
- */
-export const HighlightLayer: React.FC<HighlightLayerProps & { flipBoard?: boolean }> = ({
-  selectedPosition,
-  validMoves,
-  flipBoard = false,
-}) => {
-  const renderSelection = () => {
-    if (!selectedPosition) return null;
-
-    const displayPos = getDisplayPos(selectedPosition.x, selectedPosition.y, flipBoard);
-    const pos = gridToPixel(displayPos.x, displayPos.y);
-
-    return (
-      <React.Fragment key="selection">
-        {/* Outer glow ring */}
-        <Ring
-          x={pos.x}
-          y={pos.y}
-          innerRadius={PIECE_CONFIG.radius + 2}
-          outerRadius={PIECE_CONFIG.radius + 8}
-          fill={COLORS.selectionGlow}
-          opacity={0.4}
-          listening={false}
-        />
-
-        {/* Selection ring */}
-        <Circle
-          x={pos.x}
-          y={pos.y}
-          radius={PIECE_CONFIG.radius + 4}
-          stroke={COLORS.selection}
-          strokeWidth={PIECE_CONFIG.selectionStrokeWidth}
-          listening={false}
-        />
-      </React.Fragment>
-    );
-  };
-
-  const renderValidMoves = () => {
-    return validMoves.map((move, index) => {
-      const displayPos = getDisplayPos(move.x, move.y, flipBoard);
-      const pos = gridToPixel(displayPos.x, displayPos.y);
-
-      return (
-        <Circle
-          key={`valid-${index}-${move.x}-${move.y}`}
-          x={pos.x}
-          y={pos.y}
-          radius={VALID_MOVE_CONFIG.radius}
-          fill={COLORS.validMove}
-          opacity={VALID_MOVE_CONFIG.opacity}
-          listening={false}
-          // Add subtle shadow for depth
-          shadowBlur={5}
-          shadowOpacity={0.5}
-          shadowColor={COLORS.validMove}
-        />
-      );
-    });
-  };
-
+export function HighlightLayer({ board, last, selectedPosition, validMoves, flipBoard }: Props) {
+  function point(position: Position) {
+    const pos = getDisplayPos(position.x, position.y, flipBoard);
+    return gridToPixel(pos.x, pos.y);
+  }
   return (
-    <Layer name={LAYER_NAMES.highlights}>
-      {renderSelection()}
-      {renderValidMoves()}
+    <Layer name={LAYER_NAMES.highlights} listening={false}>
+      {last && !selectedPosition && !validMoves.length && [last.from, last.to].map((pos, i) =>
+        <Circle key={i} {...point(pos)} radius={32} stroke="#ac6218" strokeWidth={3} dash={[8, 5]} />)}
+      {selectedPosition && <Circle {...point(selectedPosition)} radius={33} stroke={COLORS.selection} strokeWidth={4} />}
+      {validMoves.map((pos, i) => board.getPiece(pos)
+        ? <Circle key={i} {...point(pos)} radius={32} stroke={COLORS.validMove} strokeWidth={5} />
+        : <Circle key={i} {...point(pos)} radius={10} fill={COLORS.validMove} stroke="#fff4d9" strokeWidth={2} />)}
     </Layer>
   );
-};
+}

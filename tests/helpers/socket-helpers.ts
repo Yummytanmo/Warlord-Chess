@@ -1,239 +1,65 @@
-/**
- * Socket.IO test helpers for multiplayer testing
- * Provides utilities for connection, event emission, and event waiting
- */
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { io, type Socket } from 'socket.io-client';
+import { afterAll, afterEach, beforeAll, expect } from 'vitest';
+import { attachGameServer } from '../../server/socketServer';
+import {
+  SOCKET_PATH, type ClientEvents, type GameAction, type RoomResult, type RoomView, type ServerEvents,
+} from '@/types/multiplayer';
 
-import { io, Socket } from 'socket.io-client';
+type Client = Socket<ServerEvents, ClientEvents>;
 
-/**
- * Create a Socket.IO client for testing
- */
-export function createTestSocketClient(url?: string): Socket {
-  const socketUrl = url || (global as any).TEST_SERVER_URL || 'http://localhost:3001';
+export function useTestServer() {
+  const http = createServer();
+  const server = attachGameServer(http);
+  const clients: Client[] = [];
 
-  const socket = io(socketUrl, {
-    transports: ['websocket'],
-    autoConnect: false,
-    reconnection: true,
-    reconnectionAttempts: 3,
-    reconnectionDelay: 500,
+  beforeAll(async () => {
+    http.listen(0, '127.0.0.1');
+    await once(http, 'listening');
   });
+  afterEach(() => clients.splice(0).forEach(client => client.disconnect()));
+  afterAll(async () => { await server.close(); });
 
-  return socket;
-}
-
-/**
- * Wait for a socket event with timeout
- */
-export function waitForEvent<T = any>(
-  socket: Socket,
-  eventName: string,
-  timeout: number = 5000
-): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off(eventName, handler);
-      reject(new Error(`Timeout waiting for event: ${eventName}`));
-    }, timeout);
-
-    const handler = (data: T) => {
-      clearTimeout(timer);
-      socket.off(eventName, handler);
-      resolve(data);
-    };
-
-    socket.on(eventName, handler);
-  });
-}
-
-/**
- * Wait for socket connection
- */
-export function waitForConnection(socket: Socket, timeout: number = 5000): Promise<void> {
-  if (socket.connected) {
-    return Promise.resolve();
-  }
-
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off('connect', connectHandler);
-      socket.off('connect_error', errorHandler);
-      reject(new Error('Socket connection timeout'));
-    }, timeout);
-
-    const connectHandler = () => {
-      clearTimeout(timer);
-      socket.off('connect_error', errorHandler);
-      resolve();
-    };
-
-    const errorHandler = (error: Error) => {
-      clearTimeout(timer);
-      socket.off('connect', connectHandler);
-      reject(error);
-    };
-
-    socket.once('connect', connectHandler);
-    socket.once('connect_error', errorHandler);
-
-    if (!socket.connected) {
-      socket.connect();
-    }
-  });
-}
-
-/**
- * Wait for socket disconnection
- */
-export function waitForDisconnection(socket: Socket, timeout: number = 5000): Promise<void> {
-  if (!socket.connected) {
-    return Promise.resolve();
-  }
-
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off('disconnect', handler);
-      reject(new Error('Socket disconnection timeout'));
-    }, timeout);
-
-    const handler = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-
-    socket.once('disconnect', handler);
-  });
-}
-
-/**
- * Emit event and wait for acknowledgment
- */
-export function emitWithAck<T = any>(
-  socket: Socket,
-  eventName: string,
-  data: any,
-  timeout: number = 5000
-): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Timeout waiting for ack: ${eventName}`));
-    }, timeout);
-
-    socket.emit(eventName, data, (response: T) => {
-      clearTimeout(timer);
-      resolve(response);
+  async function connect() {
+    const { port } = http.address() as AddressInfo;
+    const client: Client = io(`http://127.0.0.1:${port}`, {
+      path: SOCKET_PATH, transports: ['websocket'], reconnection: false, ackTimeout: 2000,
     });
-  });
-}
-
-/**
- * Create multiple Socket.IO clients for multi-client testing
- */
-export function createMultipleClients(count: number, url?: string): Socket[] {
-  return Array.from({ length: count }, () => createTestSocketClient(url));
-}
-
-/**
- * Connect multiple clients in parallel
- */
-export async function connectMultipleClients(sockets: Socket[]): Promise<void> {
-  await Promise.all(sockets.map(socket => waitForConnection(socket)));
-}
-
-/**
- * Disconnect multiple clients in parallel
- */
-export async function disconnectMultipleClients(sockets: Socket[]): Promise<void> {
-  await Promise.all(
-    sockets.map(socket => {
-      socket.disconnect();
-      return Promise.resolve();
-    })
-  );
-}
-
-/**
- * Cleanup helper - disconnect and close sockets
- */
-export function cleanupSockets(...sockets: Socket[]): void {
-  sockets.forEach(socket => {
-    if (socket.connected) {
-      socket.disconnect();
-    }
-    socket.removeAllListeners();
-    socket.close();
-  });
-}
-
-/**
- * Wait for multiple events from different sockets simultaneously
- */
-export function waitForMultipleEvents(
-  eventConfigs: Array<{ socket: Socket; eventName: string }>,
-  timeout: number = 5000
-): Promise<any[]> {
-  return Promise.all(
-    eventConfigs.map(({ socket, eventName }) => waitForEvent(socket, eventName, timeout))
-  );
-}
-
-/**
- * Mock room creation flow
- */
-export async function createMockRoom(socket: Socket, sessionId: string, displayName?: string) {
-  await waitForConnection(socket);
-
-  const response = await emitWithAck(socket, 'room:create', {
-    sessionId,
-    displayName,
-    timestamp: Date.now(),
-  });
-
-  return response;
-}
-
-/**
- * Mock room join flow
- */
-export async function joinMockRoom(
-  socket: Socket,
-  roomId: string,
-  sessionId: string,
-  displayName?: string
-) {
-  await waitForConnection(socket);
-
-  const response = await emitWithAck(socket, 'room:join', {
-    roomId,
-    sessionId,
-    displayName,
-    timestamp: Date.now(),
-  });
-
-  return response;
-}
-
-/**
- * Simulate network delay
- */
-export function simulateNetworkDelay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/**
- * Assert that socket is connected
- */
-export function assertSocketConnected(socket: Socket): void {
-  if (!socket.connected) {
-    throw new Error('Expected socket to be connected, but it is disconnected');
+    clients.push(client);
+    await new Promise<void>((resolve, reject) => {
+      client.once('connect', resolve);
+      client.once('connect_error', reject);
+    });
+    return client;
   }
+
+  async function pair() {
+    const [red, black] = await Promise.all([connect(), connect()]);
+    const room = joined(await red.emitWithAck('room:create', { sessionId: 'red' })).room;
+    const update = nextUpdate(red);
+    const result = joined(await black.emitWithAck('room:join', { sessionId: 'black', roomId: room.id }));
+    expect(await update).toEqual(result.room);
+    return { red, black, id: room.id };
+  }
+  return { connect, pair };
 }
 
-/**
- * Assert that socket is disconnected
- */
-export function assertSocketDisconnected(socket: Socket): void {
-  if (socket.connected) {
-    throw new Error('Expected socket to be disconnected, but it is connected');
-  }
+export function joined(result: RoomResult) {
+  if (!result.success) throw new Error(result.error);
+  return result;
+}
+
+export function nextUpdate(client: Client) {
+  return new Promise<RoomView>(resolve => client.once('room:update', resolve));
+}
+
+export async function act(sender: Client, peer: Client, action: GameAction) {
+  const first = nextUpdate(sender);
+  const second = nextUpdate(peer);
+  expect(await sender.emitWithAck('game:action', action)).toEqual({ success: true });
+  const room = await first;
+  expect(await second).toEqual(room);
+  return room;
 }

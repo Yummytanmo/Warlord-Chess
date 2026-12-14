@@ -1,3 +1,5 @@
+import { PieceType, PlayerColor } from '@/types/game';
+
 /**
  * Visual constants for the Konva-based board
  */
@@ -14,78 +16,25 @@ export const BOARD_PADDING = 40; // Padding around the board
 export const BOARD_WIDTH = (BOARD_COLS - 1) * GRID_SIZE + BOARD_PADDING * 2;
 export const BOARD_HEIGHT = (BOARD_ROWS - 1) * GRID_SIZE + BOARD_PADDING * 2;
 
-// Colors - Modern yet traditional palette
 export const COLORS = {
-  // Board
-  background: '#f5deb3', // Wheat/light wood color
-  gridLine: '#8b4513', // Saddle brown
-  river: '#b0e0e6', // Powder blue
-  riverText: '#4a4a4a', // Dark gray
-
-  // Pieces
-  red: {
-    fill: '#dc2626', // Crimson
-    stroke: '#7f1d1d', // Dark crimson
-    text: '#fef2f2', // Light red for text
-    selected: '#fbbf24', // Amber for selection
-  },
-  black: {
-    fill: '#1f2937', // Charcoal
-    stroke: '#030712', // Almost black
-    text: '#f9fafb', // Off-white for text
-    selected: '#fbbf24', // Amber for selection
-  },
-
-  // Interactions
-  validMove: '#22c55e', // Green
-  validMoveOpacity: 0.6,
-  selection: '#fbbf24', // Amber
-  selectionGlow: '#f59e0b', // Darker amber
-  hover: '#e5e7eb', // Light gray
+  background: '#f5deb3', gridLine: '#794927', riverText: '#633617',
+  red: '#ac2519', black: '#202d2c', selection: '#c46b0c', validMove: '#227764',
 };
-
-// Piece visual configuration
-export const PIECE_CONFIG = {
-  radius: 28, // Piece circle radius
-  strokeWidth: 3,
-  fontSize: 28,
-  fontFamily: 'KaiTi, STKaiti, SimSun, serif', // Traditional Chinese fonts
-  fontStyle: 'bold',
-
-  // Animation
-  animationDuration: 0.3, // seconds
-
-  // Effects
-  shadowBlur: 10,
-  shadowOpacity: 0.3,
-  shadowOffsetY: 3,
-
-  // Selection effect
-  selectionStrokeWidth: 4,
-  selectionPulseScale: 1.1,
-};
+export const PIECE_CONFIG = { radius: 29, fontFamily: 'Brush, KaiTi, serif' };
 
 // Grid configuration
 export const GRID_CONFIG = {
-  lineWidth: 2,
-  riverHeight: 15, // Height of the river visual indicator
-  riverY: 4.5, // Y position of river (between row 4 and 5)
+  lineWidth: 1.6,
 
   // Palace (九宫格) diagonal lines
   palaceLines: [
-    // Red palace (top)
+    // Black palace (top)
     { from: { x: 3, y: 0 }, to: { x: 5, y: 2 } },
     { from: { x: 5, y: 0 }, to: { x: 3, y: 2 } },
-    // Black palace (bottom)
+    // Red palace (bottom)
     { from: { x: 3, y: 7 }, to: { x: 5, y: 9 } },
     { from: { x: 5, y: 7 }, to: { x: 3, y: 9 } },
   ],
-};
-
-// Valid move indicator configuration
-export const VALID_MOVE_CONFIG = {
-  radius: 8,
-  opacity: COLORS.validMoveOpacity,
 };
 
 // Layer names for organization
@@ -140,3 +89,16 @@ export function getDisplayPos(x: number, y: number, flip: boolean): { x: number;
   }
   return { x, y };
 }
+
+export const pieceText = (type: PieceType, color: PlayerColor): string => {
+  const pieceNames = {
+    [PieceType.KING]: color === PlayerColor.RED ? '帅' : '将',
+    [PieceType.ADVISOR]: color === PlayerColor.RED ? '仕' : '士',
+    [PieceType.ELEPHANT]: color === PlayerColor.RED ? '相' : '象',
+    [PieceType.HORSE]: '马',
+    [PieceType.CHARIOT]: '车',
+    [PieceType.CANNON]: '炮',
+    [PieceType.PAWN]: color === PlayerColor.RED ? '兵' : '卒',
+  };
+  return pieceNames[type];
+};

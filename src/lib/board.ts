@@ -1,4 +1,4 @@
-import { Board, Position, Piece, PlayerColor } from '@/types/game';
+import { Board, Position, Piece, PlayerColor } from '../types/game.js';
 
 /**
  * 象棋棋盘实现类

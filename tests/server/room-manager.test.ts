@@ -3,10 +3,9 @@
  * Tests room creation logic, UUID generation, and initial state
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { RoomManager } from '@/lib/multiplayer/roomManager';
-import type { Room } from '@/types/multiplayer';
-import { PlayerColor } from '@/types/game';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { RoomManager } from '../../server/roomManager';
+import { GamePhase, PlayerColor } from '@/types/game';
 
 describe('RoomManager - Room Creation', () => {
   let roomManager: RoomManager;
@@ -93,18 +92,15 @@ describe('RoomManager - Room Creation', () => {
       expect(room.lastActivityAt).toBe(room.createdAt);
     });
 
-    it('should initialize disconnected players map as empty', () => {
-      const room = roomManager.createRoom('test-session');
-
-      expect(room.disconnectedPlayers).toBeDefined();
-      expect(room.disconnectedPlayers.size).toBe(0);
-    });
-
-    it('should initialize empty settings', () => {
-      const room = roomManager.createRoom('test-session');
-
-      expect(room.settings).toBeDefined();
-      expect(Object.keys(room.settings!)).toHaveLength(0);
+    it('expires only rooms where everyone has been offline for 30 minutes', () => {
+      const active = roomManager.createRoom('active');
+      const empty = roomManager.createRoom('empty', undefined, 'socket');
+      empty.disconnect('socket');
+      roomManager.removeInactive(Date.now() + 29 * 60_000);
+      expect(roomManager.getRoom(empty.id)).toBeDefined();
+      roomManager.removeInactive(Date.now() + 31 * 60_000);
+      expect(roomManager.getRoom(empty.id)).toBeUndefined();
+      expect(roomManager.getRoom(active.id)).toBe(active);
     });
 
     it('should set player joinedAt timestamp', () => {
@@ -321,8 +317,7 @@ describe('RoomManager - Room Creation', () => {
       const room = roomManager.createRoom('session-1');
 
       // Manually set room to ended (simulate game completion)
-      room.status = 'ended' as any;
-      roomManager.updateRoom(room);
+      room.gameState.gamePhase = GamePhase.GAME_OVER;
 
       const result = roomManager.joinRoom(room.id, 'session-2', 'socket-2');
 
@@ -341,8 +336,9 @@ describe('RoomManager - Room Creation', () => {
       // Attempt to join again with same session ID
       const result2 = roomManager.joinRoom(room.id, sessionId, 'socket-2');
 
-      expect(result2.success).toBe(false);
-      expect(result2.error).toBe('already_in_room');
+      expect(result2.success).toBe(true);
+      expect(room.players).toHaveLength(2);
+      expect(room.players[1].socketId).toBe('socket-2');
     });
 
     it('should handle rapid successive joins correctly', () => {

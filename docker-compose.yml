@@ -1,73 +1,27 @@
 services:
-  # Nginx reverse proxy
   nginx:
     image: nginx:alpine
-    container_name: warlord-chess-nginx
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./ssl:/etc/nginx/ssl:ro  # SSL certificates (optional)
-    networks:
-      - warlord-chess-network
+      - ./ssl:/etc/nginx/ssl:ro
     depends_on:
-      - warlord-chess
+      warlord-chess:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
       interval: 30s
-      timeout: 10s
+      timeout: 5s
       retries: 3
 
-  # Main application
   warlord-chess:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: warlord-chess
+    build: .
     restart: unless-stopped
-    # Remove exposed ports, only accessible through nginx
-    expose:
-      - "3000"
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - NEXT_TELEMETRY_DISABLED=1
-      # Update NEXT_PUBLIC_APP_URL with your actual domain or server IP (no port needed)
-      - NEXT_PUBLIC_APP_URL=http://47.121.129.139
-    # Optional: Mount a volume for persistent data if using Redis
-    # volumes:
-    #   - warlord-chess-data:/data
-    networks:
-      - warlord-chess-network
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
       retries: 3
-      start_period: 40s
-
-  # Optional: Redis for production persistence
-  # redis:
-  #   image: redis:7-alpine
-  #   container_name: warlord-chess-redis
-  #   restart: unless-stopped
-  #   command: redis-server --appendonly yes
-  #   volumes:
-  #     - redis-data:/data
-  #   networks:
-  #     - warlord-chess-network
-  #   healthcheck:
-  #     test: ["CMD", "redis-cli", "ping"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 5
-
-networks:
-  warlord-chess-network:
-    driver: bridge
-
-# volumes:
-#   warlord-chess-data:
-#   redis-data:

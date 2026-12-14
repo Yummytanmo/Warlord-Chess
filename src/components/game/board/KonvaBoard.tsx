@@ -1,169 +1,57 @@
-'use client';
-
-import React, { useRef, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stage } from 'react-konva';
+import type { KonvaEventObject } from 'konva/lib/Node';
 import { useGameStore } from '@/store/gameStore';
-import { Piece } from '@/types/game';
+import { GamePhase, type Position } from '@/types/game';
 import { BackgroundLayer } from './BackgroundLayer';
 import { HighlightLayer } from './HighlightLayer';
 import { PieceLayer } from './PieceLayer';
-import { BOARD_WIDTH, BOARD_HEIGHT, BOARD_COLS, BOARD_ROWS, pixelToGrid } from './constants';
+import { BOARD_WIDTH, BOARD_HEIGHT, getDisplayPos, pixelToGrid } from './constants';
 
-interface KonvaBoardProps {
-  width?: number;
-  height?: number;
-}
+export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(BOARD_WIDTH);
+  const { gameState, selectedPiece, validMoves, selectPiece, movePiece, picker, pickSquare } = useGameStore();
+  const [loaded, setLoaded] = useState(false);
+  const scale = width / BOARD_WIDTH;
+  const pieces = gameState?.board.getAllPieces() ?? [];
+  const active = selectedPiece ?? pieces.find(p => p.id === gameState?.turnState?.requiredPieceId);
 
-/**
- * KonvaBoard - Main canvas-based board component using react-konva
- * Manages the Stage and all layers, handles responsive sizing and interactions
- */
-export const KonvaBoard: React.FC<KonvaBoardProps & { flipBoard?: boolean }> = ({
-  width: propWidth,
-  height: propHeight,
-  flipBoard = false,
-}) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({
-    width: propWidth || BOARD_WIDTH,
-    height: propHeight || BOARD_HEIGHT,
-  });
-
-  const {
-    gameState,
-    selectedPiece,
-    validMoves,
-    selectPiece,
-    movePiece,
-  } = useGameStore();
-
-  // Calculate scale to fit container while maintaining aspect ratio
-  const scale = Math.min(
-    dimensions.width / BOARD_WIDTH,
-    dimensions.height / BOARD_HEIGHT
-  );
-
-  // Handle responsive resizing
   useEffect(() => {
-    if (!containerRef.current) return;
+    void document.fonts.load('36px Brush').then(() => setLoaded(true), () => setLoaded(true));
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(container.current!);
+    return () => observer.disconnect();
+  }, []);
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        setDimensions({
-          width: propWidth || width,
-          height: propHeight || height,
-        });
-      }
-    });
-
-    resizeObserver.observe(containerRef.current);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [propWidth, propHeight]);
-
-  // Handle piece clicks
-  const handlePieceClick = (piece: Piece) => {
-    // If a piece is already selected and this is a valid move target, move
-    if (selectedPiece && validMoves.some(
-      move => move.x === piece.position.x && move.y === piece.position.y
-    )) {
-      movePiece(selectedPiece.position, piece.position);
+  function choose(position: Position) {
+    if (gameState?.gamePhase !== GamePhase.PLAYING) return;
+    if (picker) return pickSquare(position);
+    if (selectedPiece && validMoves.some(p => p.x === position.x && p.y === position.y)) {
+      movePiece(selectedPiece.position, position);
     } else {
-      // Otherwise, select this piece
-      selectPiece(piece);
+      selectPiece(gameState.board.getPiece(position));
     }
-  };
-
-  // Handle board clicks (empty cell clicks)
-  const handleStageClick = (e: any) => {
-    // Only handle clicks on the stage itself, not on pieces
-    if (e.target === e.target.getStage()) {
-      // Convert click position to grid coordinates
-      const stage = e.target.getStage();
-      const pointerPosition = stage.getPointerPosition();
-
-      if (!pointerPosition) return;
-
-      // Account for scaling
-      const gridPos = pixelToGrid(
-        pointerPosition.x / scale,
-        pointerPosition.y / scale
-      );
-
-      // Transform grid coordinates if board is flipped
-      // If flipped, the clicked visual position (x, y) corresponds to (8-x, 9-y) in logical grid
-      const logicalPos = flipBoard ? {
-        x: BOARD_COLS - 1 - gridPos.x,
-        y: BOARD_ROWS - 1 - gridPos.y
-      } : gridPos;
-
-      // Check if this is a valid move
-      if (selectedPiece) {
-        const isValidMove = validMoves.some(
-          move => move.x === logicalPos.x && move.y === logicalPos.y
-        );
-
-        if (isValidMove) {
-          movePiece(selectedPiece.position, logicalPos);
-        } else {
-          // Click on empty cell with no valid move - deselect
-          selectPiece(null);
-        }
-      }
-    }
-  };
-
-  if (!gameState) {
-    return (
-      <div
-        ref={containerRef}
-        className="flex items-center justify-center w-full h-full bg-gray-100 rounded-lg"
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">正在加载棋盘...</p>
-        </div>
-      </div>
-    );
   }
 
-  const allPieces = gameState.board.getAllPieces();
+  function handleStageClick(event: KonvaEventObject<Event>) {
+    const stage = event.target.getStage();
+    if (!stage || event.target !== stage) return;
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return;
+    const { x, y } = pixelToGrid(pointer.x / scale, pointer.y / scale);
+    choose(getDisplayPos(x, y, flipBoard));
+  }
 
   return (
-    <div
-      ref={containerRef}
-      className="flex items-center justify-center w-full h-full"
-      style={{
-        width: dimensions.width,
-        height: dimensions.height,
-      }}
-    >
-      <Stage
-        width={BOARD_WIDTH * scale}
-        height={BOARD_HEIGHT * scale}
-        scaleX={scale}
-        scaleY={scale}
-        onClick={handleStageClick}
-        onTap={handleStageClick}
-      >
+    <div ref={container} className="w-full" data-testid="chess-board">
+      {loaded && gameState && <Stage width={width} height={BOARD_HEIGHT * scale} scaleX={scale} scaleY={scale}
+        onClick={handleStageClick} onTap={handleStageClick}>
         <BackgroundLayer />
-
-        <HighlightLayer
-          selectedPosition={selectedPiece?.position || null}
-          validMoves={validMoves}
-          flipBoard={flipBoard}
-        />
-
-        <PieceLayer
-          pieces={allPieces}
-          selectedPieceId={selectedPiece?.id || null}
-          onPieceClick={handlePieceClick}
-          flipBoard={flipBoard}
-        />
-      </Stage>
+        <PieceLayer pieces={pieces} selectedPieceId={active?.id} flipBoard={flipBoard} />
+        <HighlightLayer board={gameState.board} last={gameState.moveHistory.at(-1)}
+          selectedPosition={active?.position} validMoves={validMoves} flipBoard={flipBoard} />
+      </Stage>}
     </div>
   );
-};
+}

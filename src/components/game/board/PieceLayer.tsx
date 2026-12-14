@@ -1,121 +1,66 @@
-import React from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import { Layer, Circle, Text, Group } from 'react-konva';
-import { Piece, PieceType, PlayerColor } from '@/types/game';
-import {
-  COLORS,
-  PIECE_CONFIG,
-  LAYER_NAMES,
-  gridToPixel,
-  getDisplayPos,
-} from './constants';
+import type Konva from 'konva';
+import type { Piece, PieceType, PlayerColor } from '@/types/game';
+import { COLORS, PIECE_CONFIG, LAYER_NAMES, gridToPixel, getDisplayPos, pieceText } from './constants';
 
-interface PieceLayerProps {
-  pieces: Piece[];
-  selectedPieceId: string | null;
-  onPieceClick: (piece: Piece) => void;
+interface StoneProps {
+  x: number;
+  y: number;
+  type: PieceType;
+  side: PlayerColor;
+  selected: boolean;
 }
 
-/**
- * Get the Chinese character for a piece
- */
-const getPieceText = (type: PieceType, color: PlayerColor): string => {
-  const pieceNames = {
-    [PieceType.KING]: color === PlayerColor.RED ? '帅' : '将',
-    [PieceType.ADVISOR]: color === PlayerColor.RED ? '仕' : '士',
-    [PieceType.ELEPHANT]: color === PlayerColor.RED ? '相' : '象',
-    [PieceType.HORSE]: '马',
-    [PieceType.CHARIOT]: '车',
-    [PieceType.CANNON]: '炮',
-    [PieceType.PAWN]: color === PlayerColor.RED ? '兵' : '卒',
-  };
-  return pieceNames[type];
-};
+// Keep pointer coordinates attached to the grid while a piece slides into place.
+const Stone = memo(function Stone({ x, y, type, side, selected }: StoneProps) {
+  const ref = useRef<Konva.Group>(null);
+  const initial = useRef({ x, y });
+  const color = COLORS[side];
 
-/**
- * PieceLayer - Renders all game pieces with interactions
- * Updates when pieces move or state changes
- * 
- * TODO (T010): Add smooth movement animations using Konva.Tween
- * - Animate piece position changes over PIECE_CONFIG.animationDuration
- * - Add capture animations (scale/fade out)
- * - Consider using react-konva's `to` prop for declarative animations
- */
-export const PieceLayer: React.FC<PieceLayerProps & { flipBoard?: boolean }> = ({
-  pieces,
-  selectedPieceId,
-  onPieceClick,
-  flipBoard = false,
-}) => {
-  const renderPiece = (piece: Piece) => {
-    const displayPos = getDisplayPos(piece.position.x, piece.position.y, flipBoard);
-    const pos = gridToPixel(displayPos.x, displayPos.y);
-    const isSelected = piece.id === selectedPieceId;
-    const colorConfig = piece.color === PlayerColor.RED ? COLORS.red : COLORS.black;
-    const pieceText = getPieceText(piece.type, piece.color);
-
-    return (
-      <Group
-        key={piece.id}
-        x={pos.x}
-        y={pos.y}
-        onClick={() => onPieceClick(piece)}
-        onTap={() => onPieceClick(piece)}
-        onMouseEnter={(e) => {
-          const container = e.target.getStage()?.container();
-          if (container) {
-            container.style.cursor = 'pointer';
-          }
-        }}
-        onMouseLeave={(e) => {
-          const container = e.target.getStage()?.container();
-          if (container) {
-            container.style.cursor = 'default';
-          }
-        }}
-      >
-        {/* Shadow */}
-        <Circle
-          radius={PIECE_CONFIG.radius}
-          fill="black"
-          opacity={PIECE_CONFIG.shadowOpacity}
-          blur={PIECE_CONFIG.shadowBlur}
-          offsetY={PIECE_CONFIG.shadowOffsetY}
-          listening={false}
-        />
-
-        {/* Piece circle background */}
-        <Circle
-          radius={PIECE_CONFIG.radius}
-          fill={colorConfig.fill}
-          stroke={isSelected ? colorConfig.selected : colorConfig.stroke}
-          strokeWidth={isSelected ? PIECE_CONFIG.selectionStrokeWidth : PIECE_CONFIG.strokeWidth}
-          // Add subtle scale effect on hover
-          shadowBlur={isSelected ? 15 : 5}
-          shadowColor={isSelected ? colorConfig.selected : 'black'}
-          shadowOpacity={isSelected ? 0.6 : 0.3}
-        />
-
-        {/* Piece text */}
-        <Text
-          text={pieceText}
-          fontSize={PIECE_CONFIG.fontSize}
-          fontFamily={PIECE_CONFIG.fontFamily}
-          fontStyle={PIECE_CONFIG.fontStyle}
-          fill={colorConfig.text}
-          // Center the text
-          offsetX={PIECE_CONFIG.fontSize / 2}
-          offsetY={PIECE_CONFIG.fontSize / 2}
-          align="center"
-          verticalAlign="middle"
-          listening={false}
-        />
-      </Group>
-    );
-  };
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    const from = node.position();
+    if (from.x === x && from.y === y) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      node.position({ x, y });
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    function slide(time: number) {
+      const t = Math.max(0, Math.min(1, (time - start) / 165));
+      const eased = 1 - (1 - t) ** 3;
+      node.position({ x: from.x + (x - from.x) * eased, y: from.y + (y - from.y) * eased });
+      if (t < 1) frame = requestAnimationFrame(slide);
+    }
+    frame = requestAnimationFrame(slide);
+    return () => cancelAnimationFrame(frame);
+  }, [x, y]);
 
   return (
-    <Layer name={LAYER_NAMES.pieces}>
-      {pieces.filter(p => p.isAlive).map(renderPiece)}
+    <Group ref={ref} {...initial.current}>
+      <Circle y={3} radius={29} fill="#8b4e20" shadowBlur={5} shadowOpacity={0.38} shadowOffsetY={3} />
+      <Circle radius={PIECE_CONFIG.radius} stroke="#764724" strokeWidth={1.8}
+        fillLinearGradientStartPoint={{ x: -16, y: -26 }} fillLinearGradientEndPoint={{ x: 18, y: 30 }}
+        fillLinearGradientColorStops={[0, '#fffae6', .5, selected ? '#ffd77a' : '#ffe6b3', 1, '#d5964d']} />
+      <Circle radius={24} stroke={color} strokeWidth={1.8} />
+      <Text text={pieceText(type, side)} fontSize={36} fontFamily={PIECE_CONFIG.fontFamily}
+        fill={color} x={-26} y={-25} width={52} height={52} align="center" verticalAlign="middle" />
+    </Group>
+  );
+});
+
+export function PieceLayer({ pieces, selectedPieceId, flipBoard }: {
+  pieces: Piece[]; selectedPieceId?: string; flipBoard: boolean;
+}) {
+  return (
+    <Layer name={LAYER_NAMES.pieces} listening={false}>
+      {pieces.map(piece => {
+        const point = getDisplayPos(piece.position.x, piece.position.y, flipBoard);
+        return <Stone key={piece.id} {...gridToPixel(point.x, point.y)} type={piece.type}
+          side={piece.color} selected={piece.id === selectedPieceId} />;
+      })}
     </Layer>
   );
-};
+}
