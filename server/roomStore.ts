@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { supabaseCA } from './supabaseCA.js';
 import { lifetime, type RoomData } from './roomManager.js';
 
 interface RoomRecord {
@@ -53,8 +54,9 @@ export class PostgresStore implements RoomStore {
     const connection = new URL(url);
     // Prisma's pooler options are not PostgreSQL startup parameters.
     for (const key of ['pgbouncer', 'connection_limit', 'pool_timeout']) connection.searchParams.delete(key);
-    if (connection.hostname.endsWith('.pooler.supabase.com')) connection.searchParams.set('sslmode', 'verify-full');
+    const pooler = connection.hostname.endsWith('.pooler.supabase.com');
     this.sql = postgres(connection.toString(), {
+      ssl: pooler ? { ca: supabaseCA, rejectUnauthorized: true } : undefined,
       max: 2, idle_timeout: 15, connect_timeout: 6, prepare: false, onnotice: () => {},
     });
   }
