@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { GamePhase } from '@/types/game';
 import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult } from '@/types/multiplayer';
 import type { RoomCommand } from './protocol';
 import { getIdentity } from './sessionUtils';
@@ -63,6 +64,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
   let revision = 0;
   let synced = false;
   let realtime = false;
+  let inLobby = true;
   let timer: ReturnType<typeof setTimeout>;
   let polling = false;
   let again = false;
@@ -75,6 +77,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     onError('');
     if (!result.room || result.room.revision <= revision) return;
     revision = result.room.revision;
+    inLobby = result.room.gameState.gamePhase === GamePhase.HERO_SELECTION;
     update(result);
   }
 
@@ -121,7 +124,8 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
       }
     } finally {
       polling = false;
-      const interval = realtime ? 8000 : document.hidden ? 4000 : 1000;
+      // A guest can arrive before the host's first subscription is ready.
+      const interval = document.hidden ? 5000 : !realtime ? 1000 : inLobby ? 1500 : 8000;
       const delay = failures ? Math.min(1000 * 2 ** failures, 10000) : interval;
       schedule(again ? 50 : delay);
     }
