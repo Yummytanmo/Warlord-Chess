@@ -117,14 +117,15 @@ test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将'
   await launch(page);
   await expect(waiting(page)).toBeVisible();
   await expect.poll(() => !!notify && syncs > 0).toBe(true);
+  const before = syncs;
+  notify!();
+  await expect.poll(() => syncs, { timeout: 1100 }).toBeGreaterThan(before);
+  await expect(waiting(page)).toBeVisible();
+  // Simulate a missed broadcast while the socket still looks healthy.
   const guest = await browser.newPage();
   await guest.goto(page.url());
   await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
-  await expect(waiting(page)).toBeVisible();
-  const before = syncs;
-  notify!();
-  await expect(page.getByText('选择武将', { exact: true })).toBeVisible({ timeout: 1800 });
-  expect(syncs).toBeGreaterThan(before);
+  await expect(page.getByText('选择武将', { exact: true })).toBeVisible({ timeout: 3000 });
   drop!();
   await guest.getByRole('button', { name: '项羽', exact: true }).click();
   await guest.getByRole('button', { name: '确认选择' }).click();
