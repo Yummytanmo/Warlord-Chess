@@ -192,7 +192,7 @@ describe('Heroes System', () => {
 
   describe('Available Heroes', () => {
     it('should have all expected heroes', () => {
-      expect(AVAILABLE_HEROES).toHaveLength(6);
+      expect(AVAILABLE_HEROES).toHaveLength(7);
       
       const heroNames = AVAILABLE_HEROES.map(hero => hero.name);
       expect(heroNames).toContain('项羽');
@@ -201,6 +201,7 @@ describe('Heroes System', () => {
       expect(heroNames).toContain('萧何');
       expect(heroNames).toContain('张良');
       expect(heroNames).toContain('樊哙');
+      expect(heroNames).toContain('虞姬');
     });
 
     it('should have unique hero IDs', () => {
@@ -308,7 +309,7 @@ describe('Heroes System', () => {
       const bawangSkill = xiangyu.skills.find(skill => skill.name === '霸王')!;
       
       expect(beishuiSkill.type).toBe(SkillType.PASSIVE);
-      expect(bawangSkill.type).toBe(SkillType.PASSIVE);
+      expect(bawangSkill.type).toBe(SkillType.LOCKED);
       
       const liubang = getHeroById('liubang')!;
       const qinzhengSkill = liubang.skills.find(skill => skill.name === '亲征')!;

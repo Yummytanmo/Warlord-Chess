@@ -48,3 +48,23 @@ it('transfers only the disconnected seat once, preserving the board, skills, his
   await act(winner, black, { type: 'surrender' });
   expect(await winner.send({ ...info, sessionId: winner.sessionId })).toMatchObject({ error: 'room_ended' });
 });
+
+it('restores a pending 忠贞 choice on reconnect and again on undo', async () => {
+  const { red, black, id } = await pair();
+  await act(red, black, { type: 'select', heroId: 'liubang' });
+  await act(black, red, { type: 'select', heroId: 'yuji' });
+  const pending = await act(red, black, { type: 'move', from: { x: 1, y: 7 }, to: { x: 1, y: 0 } });
+  expect(pending.gameState).toMatchObject({ currentPlayer: 'black', turnOwner: 'red', decisions: [{ kind: 'discard' }] });
+  const discard = { type: 'skill' as const, skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-horse-7'] } };
+  expect((await red.act(discard)).success).toBe(false);
+  expect((await black.act({ type: 'skip' })).success).toBe(false);
+  const reconnect = connect('black');
+  expect(joined(await reconnect.join(id)).gameState).toEqual(pending.gameState);
+  await red.sync();
+  const resolved = await act(reconnect, red, discard);
+  expect(resolved.gameState.decisions).toBeUndefined();
+  expect(resolved.gameState.currentPlayer).toBe('black');
+  await act(reconnect, red, { type: 'request', kind: 'undo' });
+  const undone = await act(red, reconnect, { type: 'respond', kind: 'undo', accept: true });
+  expect(undone.gameState).toEqual(pending.gameState);
+});

@@ -74,6 +74,7 @@ export class ChessMoveValidator implements MoveValidator {
    * 只能在九宫内移动，每次只能走一格（横或竖）
    */
   private validateKingMove(from: Position, to: Position, piece: Piece, board: any, _player?: Player, ruleContext?: RuleContext): MoveValidationResult {
+    if (_player?.kingLocked) return { isValid: false, reason: '亲征已锁住将帅' };
     // 只能走一格，且只能横走或竖走
     const dx = Math.abs(to.x - from.x);
     const dy = Math.abs(to.y - from.y);
@@ -171,7 +172,7 @@ export class ChessMoveValidator implements MoveValidator {
    * 验证马的移动
    * 走日字格，可能被拌马腿
    */
-  private validateHorseMove(from: Position, to: Position, piece: Piece, gameState: GameState, _player?: Player, ruleContext?: RuleContext): MoveValidationResult {
+  private validateHorseMove(from: Position, to: Position, _piece: Piece, gameState: GameState, _player?: Player, ruleContext?: RuleContext): MoveValidationResult {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const { board } = gameState;
@@ -181,14 +182,6 @@ export class ChessMoveValidator implements MoveValidator {
 
     if (!isValidLShape) {
       return { isValid: false, reason: '马只能走日字格' };
-    }
-
-    // 检查是否连续跳马 (霸王技能限制)
-    if (ruleContext?.moveRules.horse.limitConsecutiveJumps) {
-      const last = [...gameState.moveHistory].reverse().find(m => m.piece.color === piece.color);
-      if (last?.piece.type === PieceType.HORSE) {
-        return { isValid: false, reason: '霸王技能：不能连续两步都跳马' };
-      }
     }
 
     // 检查拌马腿
@@ -205,16 +198,8 @@ export class ChessMoveValidator implements MoveValidator {
 
     const legPosition = { x: legX, y: legY };
 
-    // 检查霸王技能：马不受拌马腿影响
-    if (ruleContext?.moveRules.horse.ignoreLegBlock) {
-      // 检查是否受攻击（受攻击时不能忽略拌马腿）
-      if (this.isHorseUnderAttack(gameState, piece)) {
-        if (board.getPiece(legPosition)) {
-          return { isValid: false, reason: '霸王技能：马受攻击时受拌马腿影响' };
-        }
-      }
-      // 否则忽略拌马腿
-    } else if (board.getPiece(legPosition)) {
+    // “移动”只包括走到空位。吃子时仍须检查马腿。
+    if (board.getPiece(legPosition) && (!ruleContext?.moveRules.horse.ignoreLegBlock || board.getPiece(to))) {
       return { isValid: false, reason: '马被拌腿' };
     }
 
@@ -228,31 +213,6 @@ export class ChessMoveValidator implements MoveValidator {
     const dx = Math.abs(to.x - from.x);
     const dy = Math.abs(to.y - from.y);
     return (dx === 2 && dy === 1) || (dx === 1 && dy === 2);
-  }
-
-  /**
-   * 检查马是否受到攻击
-   */
-  private isHorseUnderAttack(gameState: GameState, horse: Piece): boolean {
-    const opponentColor = horse.color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
-    const opponentPieces = gameState.board.getPiecesByColor(opponentColor);
-
-    for (const piece of opponentPieces) {
-      if (!piece.isAlive) continue;
-
-      // 构造一个攻击移动
-      const attackMove: Move = {
-        from: piece.position,
-        to: horse.position,
-        piece: piece,
-        timestamp: Date.now()
-      };
-
-      // 使用 validateMove 检查是否合法 (使用默认规则)
-      const result = this.validateMove(attackMove, gameState);
-      if (result.isValid) return true;
-    }
-    return false;
   }
 
   /**
@@ -312,44 +272,12 @@ export class ChessMoveValidator implements MoveValidator {
 
     const hasRiverCrossed = board.hasRiverCrossed(from, piece.color);
 
-    // 检查背水技能：未过河时可以一步直接过河
-    if (!hasRiverCrossed && ruleContext?.moveRules.pawn.canCrossRiverDirectly) {
-      const forwardDirection = piece.color === PlayerColor.RED ? -1 : 1;
-      // Check if it's a single or double forward step that crosses the river
-      const isSingleForwardStep = dx === 0 && dy === forwardDirection;
-      const isDoubleForwardStep = dx === 0 && dy === 2 * forwardDirection;
-      
-      // Check if target is across the river
-      const isCrossingRiver = piece.color === PlayerColor.RED ? to.y <= 4 : to.y >= 5;
-
-      if ((isSingleForwardStep || isDoubleForwardStep) && isCrossingRiver && !board.isPathBlocked(from, to)) {
-        return { isValid: true, reason: '背水技能：兵直接过河' };
-      }
+    if (!hasRiverCrossed && ruleContext?.moveRules.pawn.canCrossRiverDirectly && dx === 0 &&
+        to.y === (piece.color === PlayerColor.RED ? 4 : 5) && !board.getPiece(to) && !board.isPathBlocked(from, to)) {
+      return { isValid: true };
     }
 
-    if (hasRiverCrossed && ruleContext?.moveRules.pawn.canMoveTwoStepsAfterRiver) {
-      // 允许横走两步
-      if (Math.abs(dx) === 2 && dy === 0 && !board.isPathBlocked(from, to)) {
-        return { isValid: true, reason: '背水技能：过河兵横走两步' };
-      }
-
-      // 允许一前一横 (对角线)
-      const forwardDir = piece.color === PlayerColor.RED ? -1 : 1;
-      if (Math.abs(dx) === 1 && dy === forwardDir &&
-          (!board.getPiece({ x: to.x, y: from.y }) || !board.getPiece({ x: from.x, y: to.y }))) {
-        return { isValid: true, reason: '背水技能：过河兵前进一步加横走一步' };
-      }
-    }
-
-    // 只能走一格
     if (Math.abs(dx) + Math.abs(dy) !== 1) {
-      if (hasRiverCrossed && ruleContext?.moveRules.pawn.canMoveTwoStepsAfterRiver) {
-        // If canMoveTwoStepsAfterRiver is enabled, the pawn can move two steps horizontally.
-        // So, if it's not a single step, and not a two-step horizontal move, it's invalid.
-        // The two-step horizontal move is handled above.
-        // This means if we reach here, it's not a valid single step or a valid two-step horizontal move.
-        return { isValid: false, reason: '背水技能：过河后最多走两步（横向），且最多前进一步' };
-      }
       return { isValid: false, reason: '兵/卒只能走一格' };
     }
 

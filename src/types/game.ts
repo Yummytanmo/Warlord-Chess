@@ -29,6 +29,9 @@ export interface Piece {
   position: Position;
   isAlive: boolean;
   summoned?: boolean;
+  converted?: boolean;
+  origin?: Position;
+  awaitingHome?: boolean;
 }
 
 export interface Player {
@@ -41,7 +44,7 @@ export interface Player {
   deployed?: number;
   moonPair?: string[];
   awaitingReturn?: boolean;
-  firstCheck?: 'ready' | 'passed';
+  kingLocked?: boolean;
   trophy?: PieceType;
 }
 
@@ -54,6 +57,7 @@ export interface Hero {
 }
 
 export enum SkillType {
+  LOCKED = 'locked',      // 锁定技
   PASSIVE = 'passive',    // 被动技能
   ACTIVE = 'active',      // 主动技能
   LIMITED = 'limited',    // 限定技
@@ -61,6 +65,7 @@ export enum SkillType {
 }
 
 export interface SkillTarget {
+  option?: 'pawn' | 'original';
   pieceIds?: string[];
   position?: Position;
 }
@@ -99,7 +104,8 @@ export enum GamePhase {
 }
 
 export interface TurnState {
-  phase: 'normal' | 'extra_move' | 'force_move' | 'skill_interaction';
+  phase: 'normal' | 'extra_move' | 'force_move' | 'skill_interaction' | 'end';
+  thenAct?: boolean;
   sourceSkillId?: string;
   requiredPieceId?: string; // ID of piece that MUST be moved
   bannedPieceTypes?: PieceType[]; // Types that CANNOT be moved
@@ -116,7 +122,27 @@ export interface Move {
   isCheck?: boolean;
 }
 
+export interface Flower {
+  color: PlayerColor;
+  type: PieceType;
+  position: Position;
+  matures: number;
+}
+
+export type Decision = { color: PlayerColor } & (
+  | { kind: 'sacrifice' }
+  | { kind: 'discard'; type: PieceType }
+  | { kind: 'plant' | 'bloom'; flower: Flower }
+  | { kind: 'copy'; pieceId: string }
+  | { kind: 'deploy'; left: number }
+  | { kind: 'trophy' }
+);
+
 export interface GameState {
+  turnNumber?: number;
+  turnOwner?: PlayerColor;
+  decisions?: Decision[];
+  flowers?: Flower[];
   // A restart creates a new round. Undo restores the prior action count, including skills and skips.
   roundId?: number;
   actionCount?: number;
@@ -126,6 +152,7 @@ export interface GameState {
   gamePhase: GamePhase;
   moveHistory: Move[];
   winner?: PlayerColor;
+  endReason?: string;
   timedOut?: PlayerColor;
 
   canUndo?: boolean;

@@ -74,6 +74,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
     choose(getDisplayPos(x, y, flipBoard));
   }
 
+  const decision = gameState?.decisions?.[0];
   const focused = cursor && board?.getPiece(getDisplayPos(cursor.x, cursor.y, flipBoard));
   return (
     <div ref={container} className="chess-board w-full" data-testid="chess-board"
@@ -91,6 +92,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
           onPointerClick={handleStageClick}>
           <BackgroundLayer />
           <HighlightLayer last={picker ? undefined : gameState.moveHistory.at(-1)} cursor={cursor}
+            flowers={gameState.flowers} flowerTarget={decision && 'flower' in decision ? decision.flower.position : undefined}
             selectedPosition={active?.position} emptySquares={emptySquares} flipBoard={flipBoard} />
         </Stage>
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}

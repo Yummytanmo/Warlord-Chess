@@ -218,6 +218,7 @@ test('首页续局和跨设备召回都保留原来的执方、兵符和棋谱',
   await expect(red.getByText('兵符 × 1')).toBeVisible();
   await square(red, 0, 5);
   await square(red, 0, 4);
+  await button(red, '结束回合').click();
   await expect(black.getByText('(1 步)')).toBeVisible();
   await red.getByRole('link', { name: '返回首页' }).click();
   const invite = button(black, '邀请对手回来');
@@ -377,7 +378,7 @@ test('联机对弈支持黑方视角、刷新恢复、悔棋、重开和重选',
   const black = await browser.newPage();
   await startOnline(red, black);
   const skill = red.getByRole('button', { name: /决胜/ });
-  await expect(skill).toBeDisabled();
+  await expect(skill).toBeEnabled();
   await square(red, 0, 6);
   await square(red, 0, 5);
   await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
@@ -392,7 +393,7 @@ test('联机对弈支持黑方视角、刷新恢复、悔棋、重开和重选',
   await button(red, '重开').click();
   await button(black, '同意重新开始').click();
   for (const page of [red, black]) await expect(page.getByText('(0 步)')).toBeVisible();
-  await expect(skill).toBeDisabled();
+  await expect(skill).toBeEnabled();
   await button(black, '重选武将').click();
   await button(red, '同意重选').click();
   for (const page of [red, black]) await expect(button(page, '张良')).toBeVisible();
@@ -428,6 +429,8 @@ test('技能标签支持悬停和键盘查看，Esc 只收起解释', async ({ p
   await button(page, '觉醒技能说明').focus();
   await expect(tip).toHaveText('达成指定条件后解锁。');
   await page.keyboard.press('Tab');
+  await expect(tip).toHaveText('每局最多生效一次。');
+  await page.keyboard.press('Tab');
   await expect(tip).toBeHidden();
   await button(page, '关闭').click();
   await button(page, '玩法说明').click();
@@ -446,17 +449,17 @@ test.describe('触屏技能标签', () => {
     await page.goto('/');
     await button(page, '同屏对弈').tap();
     await button(page, '韩信').tap();
-    const active = button(page, '主动技能说明');
+    const locked = button(page, '锁定技能说明');
     const tip = page.getByRole('tooltip');
-    await active.tap();
-    await expect(tip).toHaveText('轮到你时，点击「发动」使用。');
+    await locked.tap();
+    await expect(tip).toHaveText('满足条件时必须结算。');
     await expect(page.locator('.kind-tip')).toBeInViewport({ ratio: 1 });
-    await active.tap();
+    await locked.tap();
     await expect(tip).toBeHidden();
     await button(page, '刘邦').tap();
     await button(page, '开始游戏').tap();
-    await active.tap();
-    await expect(tip).toContainText('点击「发动」');
+    await locked.tap();
+    await expect(tip).toContainText('必须结算');
     await expect(button(page, '取消选择')).toBeHidden();
     await expect(page.getByText('兵符 × 2')).toBeVisible();
     await expect(page.getByRole('button', { name: /用兵/ })).toBeDisabled();
@@ -478,7 +481,7 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await button(page, '武将图鉴').click();
   await button(page, '韩信').click();
   await expect(page.getByText('益善')).toBeVisible();
-  await expect(page.getByRole('dialog').locator('img')).toHaveCount(6);
+  await expect(page.getByRole('dialog').locator('img')).toHaveCount(7);
   await expect.poll(() => page.locator('.hero-grid img').evaluateAll(imgs =>
     imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await button(page, '关闭').click();
@@ -494,6 +497,9 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await recruit.click();
   await square(page, 0, 5);
   await expect(page.getByText('兵符 × 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: /用兵/ })).toBeDisabled();
+  await square(page, 1, 9);
+  await square(page, 2, 7);
   await page.getByRole('button', { name: /用兵/ }).click();
   await square(page, 0, 5);
   await expect(page.getByText('选择与兵卒换位的棋子')).toBeVisible();
@@ -505,9 +511,10 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await button(page, '悔棋').click();
   await expect(page.getByText('兵符 × 1')).toBeVisible();
   await button(page, '悔棋').click();
+  await button(page, '悔棋').click();
   await expect(page.getByText('兵符 × 2')).toBeVisible();
   await button(page, '技能说明').click();
-  await expect(page.getByText(/开局撤去五兵/)).toBeVisible();
+  await expect(page.getByText(/开局无兵/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
@@ -523,7 +530,7 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
   await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
   await square(red, 4, 9);
   await square(red, 4, 8);
-  await expect(black.getByText(/运筹 · 可再走/)).toBeVisible();
+  await expect(black.getByText(/运筹 · 可再移动/)).toBeVisible();
   await expect(button(black, '跳过')).toHaveCount(0);
   await button(red, '跳过').click();
   const exchange = black.getByRole('button', { name: /舞剑/ });
@@ -540,31 +547,38 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
   await black.close();
 });
 
-test('实战首次被将后可发动决胜，强制两步将帅且不会重复运筹', async ({ page }) => {
+test('决胜开局即可发动，额外走将与运筹后仍能正常行动', async ({ page }) => {
   await page.goto('/');
   await button(page, '同屏对弈').click();
   await button(page, '张良').click();
   await button(page, '韩信').click();
   await button(page, '开始游戏').click();
   const skill = page.getByRole('button', { name: /决胜/ });
-  await expect(skill).toBeDisabled();
-  await square(page, 4, 9);
-  await square(page, 4, 8);
-  await button(page, '跳过').click();
-  await square(page, 1, 2);
-  await square(page, 4, 2);
-  await expect(page.getByText('将军', { exact: true })).toBeVisible();
-  await expect(page.locator('.stone.checked')).toHaveText('帅');
   await skill.click();
   await expect(skill).toContainText('已使用');
   await expect(page.locator('.stone.selected')).toHaveText('帅');
-  await square(page, 3, 8);
-  await expect(page.locator('.stone.checked')).toHaveCount(0);
-  await expect(page.getByText('决胜 · 请移动将帅')).toBeVisible();
-  await expect(button(page, '跳过')).toHaveCount(0);
-  await expect(page.locator('.stone.selected')).toHaveText('帅');
-  await square(page, 3, 7);
+  await square(page, 4, 8);
+  await expect(page.getByText(/运筹 · 可再移动/)).toBeVisible();
+  await button(page, '跳过').click();
+  await expect(page.getByText('红方行棋')).toBeVisible();
+  await square(page, 0, 6);
+  await square(page, 0, 5);
   await expect(page.getByText('黑方行棋')).toBeVisible();
+});
+
+test('虞姬失马选择同名子，被吃子原位已有进攻棋子时不种花', async ({ page }) => {
+  await page.goto('/');
+  await button(page, '同屏对弈').click();
+  await button(page, '刘邦').click();
+  await button(page, '虞姬').click();
+  await button(page, '开始游戏').click();
+  await square(page, 1, 7);
+  await square(page, 1, 0);
+  await expect(page.getByText(/忠贞 · 再移除一枚同名子/)).toBeVisible();
+  await square(page, 7, 0);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(button(page, '原位种花')).toHaveCount(0);
+  await expect(page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '马' })).toHaveCount(2);
 });
 
 test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => {
@@ -572,4 +586,80 @@ test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => 
   await startLocal(page);
   await expect(page.getByTestId('chess-board')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: /亲征/ })).toBeInViewport({ ratio: 1 });
+});
+
+test('虞姬吃卒后在原位种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/');
+  await button(page, '同屏对弈').click();
+  await button(page, '虞姬').click();
+  await button(page, '刘邦').click();
+  await button(page, '开始游戏').click();
+  for (const y of [6, 5, 3, 4, 5, 4]) await square(page, 0, y);
+  await button(page, '原位种花').click();
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await square(page, 8, 3);
+  await square(page, 8, 4);
+  await button(page, '换成兵').click();
+  const copy = page.getByText(/忠贞 · 选空位复制新子/);
+  await expect(copy).toBeVisible();
+  await square(page, 0, 2);
+  await expect(page.getByText('红方行棋')).toBeVisible();
+  const soldiers = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '兵' });
+  await expect(soldiers).toHaveCount(7);
+  await button(page, '悔棋').click();
+  await expect(copy).toBeVisible();
+  await expect(soldiers).toHaveCount(6);
+});
+
+test('刘邦走出九宫，次回合亲征锁将，悔棋可还原沿途棋子', async ({ page }) => {
+  await startLocal(page);
+  for (const [x, y] of [
+    [4, 9], [4, 8], [0, 3], [0, 4],
+    [4, 8], [3, 8], [0, 4], [0, 5],
+    [3, 8], [2, 8], [8, 3], [8, 4],
+  ]) await square(page, x, y);
+  const pull = page.getByRole('button', { name: /亲征/ });
+  await pull.click();
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(page.locator('.skills').getByText('亲征 · 将帅无法行动')).toBeVisible();
+  const pieces = page.locator('.stone-cell:not(.impact) .stone');
+  await expect(pieces).toHaveCount(30);
+  await square(page, 2, 0);
+  await expect(page.getByText(/暂无可走位置/)).toBeVisible();
+  await button(page, '悔棋').click();
+  await expect(pieces).toHaveCount(32);
+  await expect(pull).toBeEnabled();
+});
+
+test('对手无需展开武将就能看到韩信兵符，点兵、失马和刷新同步更新', async ({ page: red, browser }) => {
+  const black = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  await startOnline(red, black, '韩信');
+  const markers = (page: Page) => page.getByRole('status', { name: '双方兵符' });
+  const check = async (count: number) => {
+    for (const page of [red, black]) {
+      await expect(markers(page)).toContainText('红方韩信');
+      await expect(markers(page)).toContainText('兵符 × ' + count);
+      await expect(markers(page).locator('.filled')).toHaveCount(count);
+    }
+  };
+  await check(2);
+  await expect(markers(black)).toBeInViewport({ ratio: 1 });
+  await expect(black.locator('details.opponent')).not.toHaveAttribute('open');
+  for (const x of [0, 2]) {
+    await red.getByRole('button', { name: /点兵/ }).click();
+    await square(red, x, 5);
+    await check(x === 0 ? 1 : 0);
+  }
+  await square(red, 1, 9);
+  await square(red, 2, 7);
+  await button(red, '结束回合').click();
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await check(0);
+  await square(black, 1, 7);
+  await square(black, 1, 0);
+  await check(1);
+  await black.reload();
+  await check(1);
+  await black.close();
 });

@@ -151,7 +151,7 @@ describe('HeroSelection Component', () => {
     
     // Check for responsive grid classes
     const heroGrid = container.querySelector('.hero-grid');
-    expect(heroGrid?.querySelectorAll('button')).toHaveLength(6);
+    expect(heroGrid?.querySelectorAll('button')).toHaveLength(7);
   });
 
   it('should render with proper dialog structure', () => {

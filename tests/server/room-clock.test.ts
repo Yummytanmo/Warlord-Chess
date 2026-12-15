@@ -4,7 +4,7 @@ import { MemoryStore } from '../../server/roomStore';
 import { GamePhase, PlayerColor } from '@/types/game';
 import type { GameAction } from '@/types/multiplayer';
 import { commandSchema } from '@/lib/multiplayer/protocol';
-import { initialClock, type TimeControl } from '@/lib/multiplayer/clock';
+import { advanceClock, initialClock, type TimeControl } from '@/lib/multiplayer/clock';
 import { joined } from '../helpers/room-helpers';
 
 afterEach(() => vi.useRealTimers());
@@ -104,4 +104,14 @@ it('keeps untimed matches playable and rejects custom or forged initial times', 
   const create = { op: 'create', requestId: '1', sessionId: 's' };
   expect(commandSchema.safeParse({ ...create, timeControl: 'custom' }).success).toBe(false);
   expect(commandSchema.safeParse({ ...create, clock: { red: 1000 } }).success).toBe(false);
+});
+
+it('charges the player choosing a sacrifice and only adds time for the completed turn', () => {
+  const start = { gamePhase: GamePhase.PLAYING, currentPlayer: PlayerColor.RED };
+  const pending = { ...start, currentPlayer: PlayerColor.BLACK, turnOwner: PlayerColor.RED };
+  const end = { ...start, currentPlayer: PlayerColor.BLACK };
+  const choice = advanceClock({ ...initialClock('blitz')!, deadline: 300000 }, start, pending, pawn, 2000);
+  expect(choice).toMatchObject({ red: 298000, black: 300000, deadline: 302000 });
+  const action = { type: 'skill', skillId: 'yuji_wenbie' } as const;
+  expect(advanceClock(choice, pending, end, action, 5000)).toMatchObject({ red: 301000, black: 297000, deadline: 302000 });
 });

@@ -16,28 +16,32 @@ it('tracks 舞剑 separately per player and resets it on restart', () => {
   expect(game.useSkill(game.restartGame(black.players), 'player1', id, target).success).toBe(true);
 });
 
-it('护主 returns the checking cannon, awakens 赐爵, and revives a fallen ally once', () => {
-  const { game, state, skill, move } = startGame('fankuai', 'hanxin');
-  const id = 'fankuai_cijue';
-  const target = { pieceIds: ['red-horse-1'], position: { x: 3, y: 5 } };
-  expect(game.useSkill(state, 'player1', id, target).success).toBe(false);
-  skill('fankuai_wujian', { pieceIds: ['red-horse-1', 'black-horse-1'] });
-  move({ x: 0, y: 6 }, { x: 0, y: 5 });
-  const next = move({ x: 1, y: 2 }, { x: 4, y: 2 });
-  expect(next.inCheck).toBe(false);
-  expect(next.board.getPiece({ x: 1, y: 2 })?.id).toBe('black-cannon-9');
-  expect(next.players[0].hero.awakened).toBe(true);
-  const after = skill(id, target);
-  expect(after.board.getPiece(target.position)?.id).toBe('red-horse-1');
-  expect(game.getAvailableSkills(after, 'player1')).toHaveLength(0);
+it('护主 only triggers on an actual attack on the king and unlocks 赐爵 for either side', () => {
+  const { game, state, move, skill } = startGame('hanxin', 'fankuai');
+  const cannon = state.players[0].pieces[9];
+  state.board.setPiece(cannon.position, null);
+  state.board.setPiece({ x: 4, y: 7 }, cannon);
+  const removed = state.players[0].pieces[1];
+  state.board.setPiece(removed.position, null);
+  removed.isAlive = false;
+  expect(game.isPlayerInCheck(state, state.players[1].color)).toBe(true);
+  expect(state.players[1].hero.awakened).toBe(false);
+  const guarded = move(cannon.position, { x: 4, y: 0 });
+  expect(guarded.board.getPiece({ x: 1, y: 7 })?.id).toBe(cannon.id);
+  expect(guarded.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
+  expect(guarded.moveHistory[0].capturedPiece).toBeUndefined();
+  expect(guarded.players[1].hero.awakened).toBe(true);
+  const position = { x: 3, y: 5 };
+  const revived = skill('fankuai_cijue', { pieceIds: [removed.id], position });
+  expect(revived.board.getPiece(position)).toMatchObject({ id: removed.id, color: 'red' });
+  expect(game.getSkillTargets(revived, 'fankuai_cijue')).toHaveLength(0);
 });
 
-it('rejects exposing the kings with 舞剑 and preserves its charge', () => {
-  const { state, game } = startGame('fankuai');
-  const id = 'fankuai_wujian';
-  const pieceIds = ['red-pawn-13', 'black-pawn-13'];
-  expect(game.getSkillTargets(state, id).some(t => t.pieceIds?.join() === pieceIds.join())).toBe(false);
-  expect(game.useSkill(state, 'player1', id, { pieceIds }).success).toBe(false);
-  expect(state.players[0].hero.skills[0].isUsed).toBe(false);
-  expect(state.board.getAllPieces()).toHaveLength(32);
+it('舞剑 can expose facing kings at the end of the turn', () => {
+  const { move, skill } = startGame('fankuai');
+  const ended = move({ x: 0, y: 6 }, { x: 0, y: 5 });
+  expect(ended.turnState?.phase).toBe('end');
+  const next = skill('fankuai_wujian', { pieceIds: ['red-pawn-13', 'black-pawn-13'] });
+  expect(next.currentPlayer).toBe('black');
+  expect(next.board.getAllPieces()).toHaveLength(30);
 });

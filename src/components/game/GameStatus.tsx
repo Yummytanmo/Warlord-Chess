@@ -52,7 +52,8 @@ export function GameStatus({ className = '' }: { className?: string }) {
             <div>
               <strong>{color === PlayerColor.RED ? '红方' : '黑方'} - {hero.name || '未选择'}</strong>
               <p>{playerColor && (playerColor === color ? '我方 · ' : '对手 · ')}
-                {playing ? currentPlayer === color ? '当前回合' : '等待中' : winner ? winner === color ? '胜' : '负' : '和'}</p>
+                {playing ? currentPlayer === color ? (gameState.decisions?.length ? '选择技能目标' : '当前回合') : '等待中'
+                  : winner ? winner === color ? '胜' : '负' : '和'}</p>
             </div>
           </div>
         ))}

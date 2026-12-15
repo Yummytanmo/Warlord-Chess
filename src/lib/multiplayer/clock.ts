@@ -37,7 +37,7 @@ export function clockAt(clock: RunningClock, active: PlayerColor, now: number): 
   return times;
 }
 
-type Position = Pick<GameSnapshot, 'currentPlayer' | 'gamePhase'>;
+type Position = Pick<GameSnapshot, 'currentPlayer' | 'turnOwner' | 'gamePhase'>;
 
 export function advanceClock(clock: RunningClock, before: Position, after: Position, action: GameAction, now: number): RunningClock {
   const restarting = action.type === 'respond' && action.accept && (action.kind === 'restart' || action.kind === 'reselect');
@@ -45,11 +45,13 @@ export function advanceClock(clock: RunningClock, before: Position, after: Posit
   const next = after.currentPlayer;
   const times = restarting ? initialClock(clock.control)! : clockAt(clock, active, now);
   if (after.gamePhase !== GamePhase.PLAYING) return times;
-  if (!restarting && before.gamePhase === GamePhase.PLAYING && active !== next) {
+  const from = before.turnOwner ?? active;
+  const to = after.turnOwner ?? next;
+  if (!restarting && before.gamePhase === GamePhase.PLAYING && from !== to) {
     const bonus = controls[clock.control].increment * 1000;
     // Undo removes the increment, never refunds thinking time. Multi-action turns earn just one bonus.
-    if (action.type === 'respond' && action.kind === 'undo') times[next] = Math.max(0, times[next] - bonus);
-    else times[active] += bonus;
+    if (action.type === 'respond' && action.kind === 'undo') times[to] = Math.max(0, times[to] - bonus);
+    else times[from] += bonus;
   }
   return { ...times, deadline: now + times[next] };
 }

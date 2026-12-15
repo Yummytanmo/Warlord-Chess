@@ -5,7 +5,7 @@ const cells = ['xiangyu', 'liubang', 'hanxin', 'xiaohe', 'zhangliang', 'fankuai'
 
 export function Portrait({ hero }: { hero: { id: string; name: string; avatar?: string } }) {
   const cell = cells.indexOf(hero.id);
-  const avatar = hero.avatar ?? (cell < 0 ? undefined : getHeroById(hero.id)?.avatar);
+  const avatar = hero.avatar ?? getHeroById(hero.id)?.avatar;
   return (
     <span className="portrait">
       <span aria-hidden>{hero.name.charAt(0)}</span>

@@ -51,9 +51,11 @@ describe('Xiaohe Skills Properties', () => {
     // TurnState should be updated/cleared (since remaining was 1, now 0 -> cleared)
     expect(result.newGameState?.turnState).toBeUndefined();
 
-    gameState.turnState.remainingMoves = 2;
-    const result2 = gameManager.executeMove(gameState, move);
-    expect(result2.newGameState?.currentPlayer).toBe(PlayerColor.RED);
-    expect(result2.newGameState?.turnState?.remainingMoves).toBe(1);
+    const foe = gameState.players[1].pieces[0];
+    gameState.board.setPiece(foe.position, null);
+    gameState.board.setPiece(move.to, foe);
+    const capture = gameManager.executeMove(gameState, move);
+    expect(capture.newGameState?.moveHistory[0].capturedPiece?.id).toBe(foe.id);
+    expect(capture.newGameState?.currentPlayer).toBe(PlayerColor.BLACK);
   });
 });

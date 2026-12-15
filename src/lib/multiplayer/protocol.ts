@@ -6,6 +6,7 @@ const square = z.strictObject({ x: z.int().min(0).max(8), y: z.int().min(0).max(
 const id = z.string().min(1).max(64);
 const kind = z.enum(['undo', 'draw', 'restart', 'reselect', 'swap']);
 const target = z.strictObject({
+  option: z.enum(['pawn', 'original']).optional(),
   pieceIds: z.array(id).max(2).optional(),
   position: square.optional(),
 });

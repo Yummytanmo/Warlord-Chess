@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { PieceType, PlayerColor } from '@/types/game';
+import { onRemoval, relocate } from '@/lib/pieceEffects';
 import { startGame } from '../helpers/game';
 
-it('deploys at most two soldiers at home and swaps one with a friendly piece', () => {
-  const match = startGame('hanxin');
-  const { game, state, skill } = match;
+it('deploys up to two soldiers at home, then swaps only during the end stage', () => {
+  const { game, state, skill, move } = startGame('hanxin');
   expect(state.board.getPiecesByColor(PlayerColor.RED)).toHaveLength(11);
   expect(state.markers?.red).toBe(2);
   for (const y of [4, 9]) {
@@ -15,56 +15,113 @@ it('deploys at most two soldiers at home and swaps one with a friendly piece', (
   skill('hanxin_dianbing', { position });
   const next = skill('hanxin_dianbing', { position: { x: 1, y: 5 } });
   expect(next.markers?.red).toBe(1);
-  expect(game.getAvailableSkills(next, 'player1').map(s => s.id)).not.toContain('hanxin_dianbing');
+  expect(game.getAvailableSkills(next, 'player1')).toEqual([]);
   const pawn = next.board.getPiece(position)!;
   const rook = next.board.getPiece({ x: 0, y: 9 })!;
+  const end = move({ x: 1, y: 9 }, { x: 2, y: 7 });
+  expect(end.turnState?.phase).toBe('end');
+  expect(game.getSkillTargets(end, 'hanxin_dianbing')).toHaveLength(0);
+  expect(game.getSkillTargets(end, 'hanxin_yongbing')).toContainEqual({ pieceIds: [pawn.id, 'red-king-4'] });
   const swapped = skill('hanxin_yongbing', { pieceIds: [pawn.id, rook.id] });
   expect(swapped.board.getPiece(position)?.type).toBe(PieceType.CHARIOT);
   expect(swapped.board.getPiece(rook.position)?.id).toBe(pawn.id);
   expect(swapped.currentPlayer).toBe(PlayerColor.BLACK);
-  expect(game.undoLastMove(swapped)).toEqual(next);
+  expect(game.undoLastMove(swapped)).toEqual(end);
   expect(game.restartGame(swapped.players).markers?.red).toBe(2);
 });
 
-it('awards markers on captures, then sweeps both ranks once and summons five soldiers', () => {
+it('earns marks only from friendly heavy pieces and enemy non-converted pawns', () => {
+  const { state } = startGame('hanxin');
+  const [red, black] = state.players;
+  onRemoval(state, [
+    ...black.pieces.filter(p => p.type !== PieceType.PAWN),
+    ...red.pieces.filter(p => [PieceType.ADVISOR, PieceType.ELEPHANT].includes(p.type)),
+    { ...black.pieces[11], converted: true }, { ...black.pieces[11], color: red.color },
+  ]);
+  expect(state.markers?.red).toBe(2);
+  onRemoval(state, [red.pieces[0], black.pieces[11]]);
+  expect(state.markers?.red).toBe(4);
+});
+
+it('clears both ranks then allows exactly five distinct placements across them', () => {
   const match = startGame('hanxin');
-  match.state.markers!.red = 4;
-  const before = match.state;
-  const state = match.move({ x: 1, y: 7 }, { x: 1, y: 0 });
-  expect(state.markers?.red).toBe(0);
-  expect(state.board.getAllPieces().filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
-  expect(state.board.getAllPieces().every(p => p.position.y !== 3)).toBe(true);
-  expect(match.game.undoLastMove(state)).toEqual(before);
+  const { game, state, move, skill } = match;
+  state.markers!.red = 4;
+  const pawn = state.players[1].pieces[15];
+  state.board.setPiece(pawn.position, null);
+  state.board.setPiece({ x: 8, y: 4 }, pawn);
+  const rook = state.players[0].pieces[0];
+  state.board.setPiece(rook.position, null);
+  state.board.setPiece({ x: 0, y: 4 }, rook);
+  const after = move(rook.position, { x: 0, y: 3 });
+  expect(after.board.getAllPieces().some(p => [3, 6].includes(p.position.y))).toBe(false);
+  expect(after.decisions?.[0]).toMatchObject({ kind: 'deploy', left: 5 });
+  expect(game.skipExtraMove(after).success).toBe(false);
+  expect(game.useSkill(after, 'player1', 'hanxin_dianbing', { position: { x: 1, y: 4 } }).success).toBe(false);
+  for (let x = 0; x < 5; x++) {
+    const position = { x, y: x % 2 ? 3 : 6 };
+    const next = skill('hanxin_dianbing', { position });
+    expect(next.board.getPiece(position)?.type).toBe('pawn');
+    expect(game.getSkillTargets(next, 'hanxin_dianbing')).not.toContainEqual({ position });
+  }
+  expect(match.state.board.getPiecesByColor(PlayerColor.RED).filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
+  expect(match.state.decisions).toBeUndefined();
+  expect(match.state.markers?.red).toBe(4);
 });
 
-it('does not give markers for removing summoned pawns', () => {
+it('does not require deploying between facing kings in a mirror match', () => {
+  const { state, game } = startGame('hanxin', 'hanxin');
+  expect(game.getSkillTargets(state, 'hanxin_dianbing')).toHaveLength(34);
+  expect(game.playMove(state, { x: 0, y: 9 }, { x: 0, y: 8 }).success).toBe(true);
+});
+
+it('tracks each side separately when the same pair of pieces leaves play', () => {
+  const { state } = startGame('hanxin', 'hanxin');
+  onRemoval(state, [state.players[0].pieces[1], state.players[1].pieces[0]]);
+  expect(state.markers).toEqual({ red: 3, black: 3 });
+});
+
+it('resolves a second five-mark sweep after the first placements, without stacking ten soldiers', () => {
+  const match = startGame('hanxin');
+  const { state, move, skill } = match;
+  state.markers!.red = 4;
+  const rook = state.players[0].pieces[0];
+  relocate(state, rook, { x: 0, y: 4 });
+  move(rook.position, { x: 0, y: 3 });
+  expect(match.state.markers?.red).toBe(5);
+  for (const y of [3, 6]) {
+    expect(match.state.decisions).toMatchObject([{ kind: 'deploy', left: 5 }]);
+    expect(match.state.board.getAllPieces().some(p => p.type === PieceType.PAWN)).toBe(false);
+    for (let x = 0; x < 5; x++) skill('hanxin_dianbing', { position: { x, y } });
+  }
+  expect(match.state.markers?.red).toBe(0);
+  expect(match.state.decisions).toBeUndefined();
+  expect(match.state.board.getAllPieces().filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
+});
+
+it('two starting marks plus five enemy pawns and six friendly heavy pieces pay for two waves and leave three, with no hard cap', () => {
   const match = startGame('hanxin', 'fankuai');
-  const position = { x: 0, y: 5 };
-  const pawn = match.skill('hanxin_dianbing', { position }).board.getPiece(position)!;
-  match.move({ x: 0, y: 9 }, { x: 0, y: 8 });
-  const state = match.skill('fankuai_wujian', { pieceIds: ['black-pawn-11', pawn.id] });
-  expect(state.markers?.red).toBe(2);
-});
+  function loseHeavyPieces(indices: number[]) {
+    const pieces = indices.map(i => match.state.players[0].pieces[i]);
+    for (const piece of pieces) relocate(match.state, piece);
+    onRemoval(match.state, pieces);
+  }
+  // Losing a rook, horse and cannon reaches five. Sweeping the five enemy pawns earns the next five.
+  loseHeavyPieces([0, 1, 9]);
+  for (const y of [3, 6]) {
+    expect(match.state.decisions).toMatchObject([{ kind: 'deploy', left: 5 }]);
+    for (let x = 0; x < 5; x++) match.skill('hanxin_dianbing', { position: { x, y } });
+  }
+  expect(match.state.decisions).toBeUndefined();
+  expect(match.state.markers?.red).toBe(0);
+  loseHeavyPieces([7, 8, 10]);
+  expect(match.state.markers?.red).toBe(3);
 
-it('only suggests deployments that block facing kings in a Han Xin mirror', () => {
-  const { game, state, skill } = startGame('hanxin', 'hanxin');
-  expect(state.inCheck).toBe(true);
-  const id = 'hanxin_dianbing';
-  const targets = game.getSkillTargets(state, id);
-  expect(targets).toHaveLength(4);
-  expect(targets.every(t => t.position?.x === 4)).toBe(true);
-  expect(game.useSkill(state, 'player1', id, { position: { x: 1, y: 5 } }).success).toBe(false);
-  expect(state.markers?.red).toBe(2);
-  expect(skill(id, targets[0]).inCheck).toBe(false);
-});
-
-it('resolves simultaneous 益善 triggers without clearing the other side’s reinforcements', () => {
-  const { state, move } = startGame('hanxin', 'hanxin');
-  state.markers = { red: 4, black: 4 };
-  const blocker = state.players[1].pieces[12];
-  blocker.isAlive = true;
-  state.board.setPiece({ x: 4, y: 3 }, blocker);
-  const next = move({ x: 1, y: 7 }, { x: 1, y: 0 });
-  expect(next.markers).toEqual({ red: 0, black: 0 });
-  expect(next.board.getAllPieces().filter(p => p.summoned)).toHaveLength(10);
+  // 赐爵 can put a fallen red horse back in the path of the black cannon.
+  match.move({ x: 4, y: 9 }, { x: 4, y: 8 });
+  match.state = match.game.skipExtraMove(match.state).newGameState!;
+  match.state.players[1].hero.awakened = true;
+  match.skill('fankuai_cijue', { pieceIds: ['red-horse-1'], position: { x: 1, y: 9 } });
+  const next = match.move({ x: 1, y: 2 }, { x: 1, y: 9 });
+  expect(next.markers?.red).toBe(4);
 });

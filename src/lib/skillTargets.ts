@@ -1,7 +1,13 @@
-import { GamePhase, PieceType as P, type GameState, type Player, type Position, type SkillTarget } from '../types/game.js';
+import {
+  GamePhase, PieceType as P, type Decision, type GameState, type Piece, type Player, type Position, type SkillTarget,
+} from '../types/game.js';
 import { PieceSetup } from './pieceSetup.js';
+import { ChessMoveValidator } from './moveValidator.js';
 
 const squares = Array.from({ length: 90 }, (_, i) => ({ x: i % 9, y: Math.floor(i / 9) }));
+const validator = new ChessMoveValidator();
+export const homeOf = (piece: Piece) => PieceSetup.getInitialPosition(piece.id) ?? piece.origin;
+export const sameSquare = (a: Position, b: Position) => a.x === b.x && a.y === b.y;
 
 export function kingOf(player: Player) {
   return player.pieces.find(p => p.type === P.KING && p.isAlive);
@@ -11,63 +17,98 @@ export function alignment(state: GameState, player: Player) {
   const opponent = state.players.find(p => p.color !== player.color)!;
   const from = kingOf(opponent)?.position;
   const own = kingOf(player)?.position;
-  if (!from || !own || from.x === own.x) return;
+  if (!from || !own || from.x === own.x || from.y === own.y) return;
   const to = { x: own.x, y: from.y };
-  if (!state.board.isInPalace(to, opponent.color) || !state.board.isPathBlocked(own, to)) return;
+  if (!state.board.isPathBlocked(own, to)) return;
   const path = [];
   const step = Math.sign(to.x - from.x);
   for (let x = from.x + step; x !== to.x + step; x += step) {
     const piece = state.board.getPiece({ x, y: to.y });
-    if (piece?.color === player.color) return;
     if (piece) path.push(piece);
   }
   return { to, path };
 }
 
-// The picker and the server both enumerate the same complete target combinations.
-// King safety is checked after applying the selected combination on a draft board.
+export const decisionSkills = {
+  discard: 'yuji_zhongzhen', copy: 'yuji_zhongzhen', sacrifice: 'yuji_wenbie',
+  plant: 'yuji_huahun', bloom: 'yuji_huahun', deploy: 'hanxin_dianbing', trophy: 'zhangliang_shilv',
+};
+
+export function optionalChoice(choice: Decision) {
+  return choice.kind === 'plant' || choice.kind === 'bloom' || choice.kind === 'trophy';
+}
+
+function decisionTargets(state: GameState, player: Player, choice: Decision): SkillTarget[] {
+  const { board } = state;
+  switch (choice.kind) {
+    case 'sacrifice':
+    case 'discard':
+      return player.pieces.filter(p => p.isAlive && p.type === (choice.kind === 'sacrifice' ? P.PAWN : choice.type))
+        .map(piece => ({ pieceIds: [piece.id] }));
+    case 'deploy':
+      return squares.filter(p => (p.y === 3 || p.y === 6) && !board.getPiece(p)).map(position => ({ position }));
+    case 'trophy':
+      return squares.filter(p => board.isInPalace(p, player.color) && !board.getPiece(p)).map(position => ({ position }));
+    case 'plant':
+    case 'bloom': {
+      const { position, type } = choice.flower;
+      if (board.getPiece(position)) return [];
+      const present = state.flowers?.some(f => sameSquare(f.position, position));
+      if (choice.kind === 'plant') return present ? [] : [{}];
+      if (!present) return [];
+      return type === P.PAWN ? [{ option: 'pawn' }] : [{ option: 'pawn' }, { option: 'original' }];
+    }
+    case 'copy': {
+      const piece = player.pieces.find(p => p.id === choice.pieceId && p.isAlive);
+      if (!piece) return [];
+      // Distance one means one legal non-capturing move by this particular piece.
+      return validator.getValidMoves(piece, state).filter(pos => !board.getPiece(pos)).map(position => ({ position }));
+    }
+  }
+}
+
+// The UI, replay and server all validate against the same choices.
 export function skillTargets(state: GameState, player: Player, id: string): SkillTarget[] {
   const skill = player.hero.skills.find(s => s.id === id);
   if (!skill || skill.isUsed || state.gamePhase !== GamePhase.PLAYING || player.color !== state.currentPlayer) return [];
-  if (state.turnState && !(id === 'zhangliang_shilv' && state.turnState.phase === 'extra_move')) return [];
+  const choice = state.decisions?.[0];
+  if (choice) return decisionSkills[choice.kind] === id ? decisionTargets(state, player, choice) : [];
+  const end = state.turnState?.phase === 'end';
+  if (state.turnState && !end) return [];
   const { board } = state;
-  const own = player.pieces.filter(p => p.isAlive && p.type !== P.KING);
+  const live = player.pieces.filter(p => p.isAlive);
   const fallen = player.pieces.filter(p => !p.isAlive && p.type !== P.KING);
-  const empty = (allowed: (pos: Position) => boolean) =>
-    squares.filter(pos => !board.getPiece(pos) && allowed(pos)).map(position => ({ position }));
-
   switch (id) {
     case 'liubang_qinzheng':
-      return alignment(state, player) ? [{}] : [];
+      return !end && alignment(state, player) ? [{}] : [];
     case 'hanxin_dianbing':
-      return (state.markers?.[player.color] ?? 0) > 0 && (player.deployed ?? 0) < 2
-        ? empty(pos => !board.hasRiverCrossed(pos, player.color)) : [];
+      return !end && (state.markers?.[player.color] ?? 0) > 0 && (player.deployed ?? 0) < 2
+        ? squares.filter(pos => !board.getPiece(pos) && !board.hasRiverCrossed(pos, player.color)).map(position => ({ position })) : [];
     case 'hanxin_yongbing':
-      return own.filter(p => p.type === P.PAWN).flatMap(pawn =>
-        player.pieces.filter(p => p.isAlive && p.type !== P.PAWN &&
-          (p.type !== P.KING || board.isInPalace(pawn.position, p.color)))
-          .map(p => ({ pieceIds: [pawn.id, p.id] })));
+      return end ? live.filter(p => p.type === P.PAWN).flatMap(pawn =>
+        live.filter(p => p !== pawn && !(player.kingLocked && p.type === P.KING))
+          .map(p => ({ pieceIds: [pawn.id, p.id] }))) : [];
     case 'xiaohe_yuexia':
-      return own.filter(p => PieceSetup.getInitialPosition(p.id)).flatMap(p =>
-        fallen.filter(q => PieceSetup.getInitialPosition(q.id)).map(q => ({ pieceIds: [p.id, q.id] })));
-    case 'zhangliang_juesheng':
-      return player.firstCheck === 'ready' && state.inCheck ? [{}] : [];
-    case 'zhangliang_shilv':
-      return player.trophy ? empty(pos => board.isInPalace(pos, player.color)) : [];
+      return end ? [] : live.filter(p => homeOf(p) && !(p.type === P.KING && player.kingLocked)).flatMap(p =>
+        fallen.filter(q => homeOf(q)).map(q => ({ pieceIds: [p.id, q.id] })));
+    case 'zhangliang_juesheng': {
+      const king = kingOf(player);
+      return !end && king && validator.getValidMoves(king, state).length ? [{}] : [];
+    }
     case 'fankuai_wujian': {
       const enemy = state.players.find(p => p !== player)!.pieces;
-      return own.flatMap(p => enemy.filter(q => q.isAlive && q.type === p.type)
+      return live.filter(p => p.type !== P.KING).flatMap(p => enemy.filter(q => q.isAlive && q.type === p.type)
         .map(q => ({ pieceIds: [p.id, q.id] })));
     }
     case 'fankuai_cijue':
-      return player.hero.awakened ? fallen.flatMap(p =>
-        empty(() => true).map(target => ({ ...target, pieceIds: [p.id] }))) : [];
+      return player.hero.awakened ? state.players.flatMap(side => side.pieces.filter(p => !p.isAlive && p.type !== P.KING)
+        .flatMap(p => squares.filter(pos => !board.getPiece(pos)).map(position => ({ position, pieceIds: [p.id] })))) : [];
     default: return [];
   }
 }
 
 export function sameTarget(a: SkillTarget, b: SkillTarget) {
-  return a.position?.x === b.position?.x && a.position?.y === b.position?.y &&
+  return a.option === b.option && a.position?.x === b.position?.x && a.position?.y === b.position?.y &&
     (a.pieceIds?.length ?? 0) === (b.pieceIds?.length ?? 0) &&
     (a.pieceIds ?? []).every((id, i) => id === b.pieceIds?.[i]);
 }
@@ -79,4 +120,6 @@ export const targetHints: Record<string, string[]> = {
   zhangliang_shilv: ['选择己方九宫内的空位'],
   fankuai_wujian: ['选择己方棋子', '选择对方同类棋子'],
   fankuai_cijue: ['选择要复活的阵亡棋子', '选择棋盘空位'],
+  yuji_wenbie: ['刎别 · 选择一枚兵抵命'],
+  yuji_zhongzhen: ['忠贞 · 选择同名子'],
 };

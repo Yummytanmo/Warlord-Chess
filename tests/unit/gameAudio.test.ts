@@ -41,10 +41,11 @@ describe('game audio', () => {
     expect(gameSounds(first, second, null, false)).toEqual([['summon']]);
     expect(gameSounds(second, first, null, false)).toEqual([['undo']]);
     const ids = [5, 9].map(y => second.board.getPiece({ x: 0, y })!.id);
+    const ended = game.move({ x: 1, y: 9 }, { x: 2, y: 7 });
     const swapped = game.skill('hanxin_yongbing', { pieceIds: ids });
-    expect(gameSounds(second, swapped, null, false)).toEqual([['shift']]);
+    expect(gameSounds(ended, swapped, null, false)).toEqual([['shift']]);
     expect(gameSounds(swapped, { ...swapped }, null, false)).toEqual([]);
-    expect(gameSounds(swapped, second, null, false)).toEqual([['undo']]);
+    expect(gameSounds(swapped, ended, null, false)).toEqual([['undo']]);
   });
 
   it('plays the check warning after the landing and only once', () => {

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { GamePhase, PlayerColor, type GameError, type GameState, type Piece, type Position, type Skill } from '@/types/game';
+import { decisionSkills } from '@/lib/skillTargets';
 import { skillPicker, type Picker } from './skillPicker';
 import type { GameAction, GameSnapshot, RequestKind } from '@/types/multiplayer';
 import { GameManager } from '@/lib/gameManager';
@@ -52,8 +53,18 @@ const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: 
 // A forced continuation has no choice of piece. Offer its destinations immediately.
 function turnSelection(gameState: GameState, playerColor: PlayerColor | null = null) {
   const required = gameState.turnState?.requiredPieceId;
-  if (!required || gameState.gamePhase !== GamePhase.PLAYING ||
-    (playerColor && gameState.currentPlayer !== playerColor)) return cleared;
+  if (gameState.gamePhase !== GamePhase.PLAYING || (playerColor && gameState.currentPlayer !== playerColor)) return cleared;
+  const choice = gameState.decisions?.[0];
+  if (choice) {
+    if (choice.kind === 'plant' || choice.kind === 'bloom') return cleared;
+    const picker = skillPicker(game, gameState, decisionSkills[choice.kind]);
+    if (!picker || !('hint' in picker)) return cleared;
+    if (choice.kind === 'copy') picker.hint = '忠贞 · 选空位复制新子';
+    if (choice.kind === 'deploy') picker.hint = '点兵 · 在卒林线上再放 ' + choice.left + ' 兵';
+    if (choice.kind === 'discard') picker.hint = '忠贞 · 再移除一枚同名子';
+    return { ...cleared, picker, validMoves: [...picker.squares, ...picker.options.map(p => p.position)] };
+  }
+  if (!required) return cleared;
   const selectedPiece = game.getCurrentPlayer(gameState).pieces.find(p => p.id === required);
   return selectedPiece ? { ...cleared, selectedPiece, validMoves: game.getValidMoves(selectedPiece, gameState) } : cleared;
 }
@@ -75,6 +86,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   selectPiece(piece) {
     const { gameState, isCurrentPlayerTurn } = get();
+    if (gameState?.decisions?.length || gameState?.turnState?.phase === 'end') return;
     if (gameState?.turnState?.requiredPieceId) return set(turnSelection(gameState, get().playerColor));
     if (!piece || !gameState) return set(cleared);
     if (!isCurrentPlayerTurn(piece)) {

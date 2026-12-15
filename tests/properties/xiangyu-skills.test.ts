@@ -56,8 +56,7 @@ describe('Xiangyu Skills Properties', () => {
     expect(result.isValid).toBe(true);
   });
 
-  it('Property: Pawn after river can move 2 steps horizontally (Bei Shui)', () => {
-    ruleContext.moveRules.pawn.canMoveTwoStepsAfterRiver = true;
+  it('Property: Pawn after river cannot combine two steps into one action (Bei Shui)', () => {
 
     const pawn: Piece = {
       id: 'pawn',
@@ -77,7 +76,7 @@ describe('Xiangyu Skills Properties', () => {
     };
 
     const result = moveValidator.validateMove(move, gameState, ruleContext);
-    expect(result.isValid).toBe(true);
+    expect(result.isValid).toBe(false);
   });
 
   it('Property: Horse ignores leg block (Ba Wang)', () => {
@@ -109,12 +108,13 @@ describe('Xiangyu Skills Properties', () => {
       timestamp: Date.now()
     };
 
-    const result = moveValidator.validateMove(move, gameState, ruleContext);
-    expect(result.isValid).toBe(true);
+    expect(moveValidator.validateMove(move, gameState, ruleContext).isValid).toBe(true);
+    board.setPiece(move.to, { ...blocker, id: 'target', color: PlayerColor.BLACK });
+    expect(moveValidator.validateMove(move, gameState, ruleContext).isValid).toBe(false);
   });
 
-  it('Property: Horse cannot jump consecutively (Ba Wang)', () => {
-    ruleContext.moveRules.horse.limitConsecutiveJumps = true;
+  it('Property: Horse can act on consecutive turns (Ba Wang)', () => {
+    ruleContext.moveRules.horse.ignoreLegBlock = true;
     
     // Simulate history where last move was this horse jumping
     const horse: Piece = {
@@ -142,7 +142,6 @@ describe('Xiangyu Skills Properties', () => {
     };
 
     const result = moveValidator.validateMove(move, gameState, ruleContext);
-    expect(result.isValid).toBe(false);
-    expect(result.reason).toContain('不能连续两步都跳马');
+    expect(result.isValid).toBe(true);
   });
 });

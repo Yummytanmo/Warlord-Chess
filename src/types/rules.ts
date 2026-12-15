@@ -6,7 +6,6 @@ export interface MoveRules {
     // 马的规则
     horse: {
         ignoreLegBlock: boolean;       // 是否忽略拌马腿 (霸王)
-        limitConsecutiveJumps: boolean; // 是否限制连续跳马 (霸王)
     };
     // 将的规则
     king: {
@@ -25,7 +24,6 @@ export interface MoveRules {
     // 兵的规则
     pawn: {
         canCrossRiverDirectly: boolean; // 是否可以一步过河 (背水)
-        canMoveTwoStepsAfterRiver: boolean; // 过河后是否可以走两步 (背水)
     };
 }
 
@@ -42,11 +40,11 @@ export interface RuleContext {
  */
 export const DEFAULT_RULES: RuleContext = {
     moveRules: {
-        horse: { ignoreLegBlock: false, limitConsecutiveJumps: false },
+        horse: { ignoreLegBlock: false },
         king: { canLeavePalace: false },
         advisor: { canLeavePalace: false, canCrossRiver: false },
         elephant: { ignoreHeartBlock: false, canCrossRiver: false },
-        pawn: { canCrossRiverDirectly: false, canMoveTwoStepsAfterRiver: false }
+        pawn: { canCrossRiverDirectly: false }
     }
 };
 

@@ -27,7 +27,7 @@ npm run dev
 ## 代码结构
 
 - `src/main.tsx` 负责首页和 `/room/:roomId`。界面在 `src/app` 和 `src/components`，Konva 棋盘按需加载。
-- `src/lib/gameManager.ts` 处理棋局和回合，`moveValidator.ts` 校验走法。`heroes.ts` 定义武将与技能说明，`skillTargets.ts` 枚举目标，`skillEngine.ts` 结算技能。
+- `src/lib/gameManager.ts` 处理棋局和回合，`moveValidator.ts` 校验走法。`heroes.ts` 定义武将与技能说明，`skillTargets.ts` 枚举目标，`skillEngine.ts` 处理发动时机，`pieceEffects.ts` 结算吃子、移除、复原和添子。
 - `src/store/gameStore.ts` 管理本地操作和界面状态。联机时由 `server/actions.ts` 校验操作，双方接收同一份棋局。消息类型见 `src/types/multiplayer.ts`，操作由 `src/lib/multiplayer/protocol.ts` 校验。
 - `tests/` 存放全部测试。历史设计稿保留在 `specs/`。
 
@@ -42,7 +42,7 @@ npm run dev
 - `POSTGRES_URL` 供服务端读写，首次访问自动建立独立的 `warlord_chess.rooms` 表。只在服务端设置数据库连接串。
 - `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` 启用实时通知。通知只提示重新同步，浏览器从服务端获取已校验的棋局。推送不可用时自动轮询。
 
-建房时可选红方先手或黑方后手，用时可选 5+3、10+5（默认）、20+5、40+20 或不限时。10+5 表示每方 10 分钟，每次换手加 5 秒。双方选将完成后红方开钟。技能连走只在换手时加秒，悔棋扣回加秒，不退思考时间。重开按原档位重新计时。
+建房时可选红方先手或黑方后手，用时可选 5+3、10+5（默认）、20+5、40+20 或不限时。10+5 表示每方 10 分钟，每次换手加 5 秒。双方选将完成后红方开钟。技能待选时由选择方计时，整个回合完成后只给行棋方加一次秒，悔棋扣回加秒，不退思考时间。重开按原档位重新计时。
 
 已开局的联机对局在双方停止活动后最多保留 24 小时，包括棋盘、行棋方、棋钟、武将技能状态和棋谱。断线和等待回应期间继续计时，服务端按截止时间判负。原浏览器可从首页「继续未完成的对局」返回最近一局。未开局或已结束的房间闲置 30 分钟后过期。
 

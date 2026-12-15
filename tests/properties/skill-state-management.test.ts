@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { AVAILABLE_HEROES } from '@/lib/heroes';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
+import { relocate } from '@/lib/pieceEffects';
 import { skillTargets } from '@/lib/skillTargets';
 import { PlayerColor } from '@/types/game';
 import { startGame } from '../helpers/game';
@@ -42,22 +43,20 @@ it('round-trips playable skill state and restores the previous state for every l
   }), { numRuns: 40 });
 });
 
-it('only offers 决胜 on the first check and enforces both king moves', () => {
+it('决胜 grants a king action before the normal action and 运筹 cannot capture or move a rook', () => {
   const match = startGame('zhangliang', 'hanxin');
-  const { game, move, skill, state } = match;
-  expect(game.useSkill(state, 'player1', 'zhangliang_juesheng').success).toBe(false);
-  const extra = move({ x: 4, y: 9 }, { x: 4, y: 8 });
-  expect(extra.turnState?.sourceSkillId).toBe('zhangliang_yunchou');
-  expect(game.getValidMoves(extra.players[0].pieces[0], extra)).toHaveLength(0);
-  match.state = game.skipExtraMove(extra).newGameState!;
-  const check = move({ x: 1, y: 2 }, { x: 4, y: 2 });
-  expect(check.inCheck).toBe(true);
-  const first = skill('zhangliang_juesheng');
-  expect(first.turnState?.remainingMoves).toBe(2);
-  expect(game.skipExtraMove(first).success).toBe(false);
-  expect(move({ x: 4, y: 8 }, { x: 3, y: 8 }).currentPlayer).toBe(PlayerColor.RED);
-  expect(move({ x: 3, y: 8 }, { x: 3, y: 7 }).currentPlayer).toBe(PlayerColor.BLACK);
-  expect(match.state.turnState).toBeUndefined();
+  const { game, move, skill } = match;
+  const extra = skill('zhangliang_juesheng');
+  expect(extra.turnState?.requiredPieceId).toBe('red-king-4');
+  expect(game.skipExtraMove(extra).success).toBe(false);
+  const bonus = move({ x: 4, y: 9 }, { x: 4, y: 8 });
+  expect(bonus.turnState?.sourceSkillId).toBe('zhangliang_yunchou');
+  expect(game.getValidMoves(bonus.players[0].pieces[0], bonus)).toHaveLength(0);
+  expect(game.playMove(bonus, { x: 1, y: 7 }, { x: 1, y: 0 }).success).toBe(false);
+  const normal = move({ x: 4, y: 8 }, { x: 3, y: 8 });
+  expect(normal.currentPlayer).toBe(PlayerColor.RED);
+  expect(normal.turnState).toBeUndefined();
+  expect(move({ x: 0, y: 6 }, { x: 0, y: 5 }).currentPlayer).toBe(PlayerColor.BLACK);
 });
 
 it('awakens 拾履 on a king capture and permits one addition in the palace', () => {
@@ -134,12 +133,12 @@ it('waits to return both 月下 pieces while either home is occupied', () => {
   expect(returned.players[0].hero.awakened).toBe(true);
 });
 
-it('enforces 霸王 across an intervening enemy turn, even for the other horse', () => {
+it('allows successive horse actions with 霸王', () => {
   const { game, move } = startGame('xiangyu', 'liubang');
   move({ x: 1, y: 9 }, { x: 2, y: 7 });
   const next = move({ x: 0, y: 3 }, { x: 0, y: 4 });
-  expect(game.playMove(next, { x: 7, y: 9 }, { x: 6, y: 7 }).success).toBe(false);
-  expect(game.getValidMoves(next.players[0].pieces[7], next)).toHaveLength(0);
+  expect(game.playMove(next, { x: 7, y: 9 }, { x: 6, y: 7 }).success).toBe(true);
+  expect(game.getValidMoves(next.players[0].pieces[7], next)).toContainEqual({ x: 6, y: 7 });
 });
 
 it('does not let a 背水 pawn jump over a blocker', () => {
@@ -148,4 +147,34 @@ it('does not let a 背水 pawn jump over a blocker', () => {
   state.board.setPiece(blocker.position, null);
   state.board.setPiece({ x: 0, y: 5 }, blocker);
   expect(game.playMove(state, { x: 0, y: 6 }, { x: 0, y: 4 }).success).toBe(false);
+});
+
+it('亲征 requires a screen, ends the turn and keeps the displaced king locked after a reload', () => {
+  const { state, skill, game } = startGame('liubang', 'liubang');
+  const king = state.players[0].pieces[4];
+  relocate(state, king, { x: 3, y: 8 });
+  expect(game.getSkillTargets(state, 'liubang_qinzheng')).toEqual([]);
+  relocate(state, king, { x: 2, y: 8 });
+  const next = skill('liubang_qinzheng');
+  expect(next.currentPlayer).toBe(PlayerColor.BLACK);
+  expect(next.players[1].kingLocked).toBe(true);
+  expect(next.players[1].pieces.slice(2, 4).every(p => !p.isAlive)).toBe(true);
+  const restored = restoreGame(JSON.parse(JSON.stringify(next)));
+  expect(restored.board.getPiece({ x: 2, y: 0 })?.id).toBe('black-king-4');
+  expect(game.playMove(restored, { x: 2, y: 0 }, { x: 3, y: 0 }).success).toBe(false);
+  expect(game.playMove(restored, { x: 0, y: 3 }, { x: 0, y: 4 }).success).toBe(true);
+});
+
+it('背水 gives a crossed pawn one optional non-capturing step after a capture', () => {
+  const { state, move, game } = startGame('xiangyu', 'liubang');
+  relocate(state, state.players[1].pieces[12], { x: 1, y: 3 });
+  expect(move({ x: 0, y: 6 }, { x: 0, y: 4 }).currentPlayer).toBe(PlayerColor.BLACK);
+  move({ x: 8, y: 3 }, { x: 8, y: 4 });
+  const from = { x: 0, y: 3 };
+  const next = move({ x: 0, y: 4 }, from);
+  expect(next.turnState?.sourceSkillId).toBe('xiangyu_beishui');
+  expect(game.playMove(next, from, { x: 1, y: 3 }).success).toBe(false);
+  expect(game.playMove(next, { x: 2, y: 6 }, { x: 2, y: 5 }).success).toBe(false);
+  expect(game.skipExtraMove(next).newGameState?.currentPlayer).toBe(PlayerColor.BLACK);
+  expect(move(from, { x: 0, y: 2 }).currentPlayer).toBe(PlayerColor.BLACK);
 });

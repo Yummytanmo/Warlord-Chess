@@ -3,7 +3,8 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { SkillType } from '@/types/game';
 
 const kinds = {
-  [SkillType.ACTIVE]: ['主动', '轮到你时，点击「发动」使用。'],
+  [SkillType.LOCKED]: ['锁定', '满足条件时必须结算。'],
+  [SkillType.ACTIVE]: ['主动', '满足条件时可选择发动。'],
   [SkillType.PASSIVE]: ['被动', '满足条件时自动生效。'],
   [SkillType.LIMITED]: ['限定', '每局最多生效一次。'],
   [SkillType.AWAKENING]: ['觉醒', '达成指定条件后解锁。'],

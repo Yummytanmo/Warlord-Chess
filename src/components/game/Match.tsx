@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
+import { marksPerWave } from '@/lib/pieceEffects';
 import { PieceSetup } from '@/lib/pieceSetup';
 import { GamePhase, PlayerColor, type Piece } from '@/types/game';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
@@ -15,18 +16,40 @@ import { pieceText } from './board/constants';
 const Board = lazy(() => import('./board/KonvaBoard'));
 
 const turnHints: Record<string, string> = {
-  zhangliang_yunchou: '运筹 · 可再走一子，车与将帅除外',
-  zhangliang_juesheng: '决胜 · 请移动将帅',
+  zhangliang_yunchou: '运筹 · 可再移动一枚非车棋子，不能吃子',
+  zhangliang_juesheng: '决胜 · 额外行动一次将帅',
+  xiangyu_beishui: '背水 · 此兵可再移动一步，不能吃子',
   xiaohe_chengye: '成也 · 可再走一步，不能吃子',
-  xiaohe_baiye: '败也 · 请再走一步将帅',
+  xiaohe_baiye: '败也 · 将帅须再行动一次，可吃子',
 };
 
 function fallenLabel(piece: Piece) {
   const name = pieceText(piece.type, piece.color);
-  const home = PieceSetup.getInitialPosition(piece.id);
+  const home = PieceSetup.getInitialPosition(piece.id) ?? piece.origin;
   if (!home) return name;
   const file = piece.color === PlayerColor.RED ? 9 - home.x : home.x + 1;
-  return name + ' · ' + file + '路';
+  return (piece.color === PlayerColor.RED ? '红' : '黑') + name + ' · ' + file + '路';
+}
+
+function ArmyMarkers() {
+  const markers = useGameStore(state => state.gameState?.markers);
+  if (!markers) return null;
+  return (
+    <div className="army-markers" role="status" aria-label="双方兵符" aria-atomic="true">
+      {[PlayerColor.RED, PlayerColor.BLACK].map(color => {
+        const count = markers[color];
+        if (count == null) return null;
+        const side = color === PlayerColor.RED ? '红方' : '黑方';
+        return <div key={color} className={color} title="满五符清空两条卒林线，再布五兵">
+          <strong>{side}韩信</strong>
+          <span>兵符 × {count}</span>
+          <span aria-hidden="true" className="tally">
+            {Array.from({ length: marksPerWave }, (_, i) => <i key={i} className={i < count ? 'filled' : ''} />)}
+          </span>
+        </div>;
+      })}
+    </div>
+  );
 }
 
 function ActionHint() {
@@ -47,11 +70,14 @@ function ActionHint() {
   const canAct = !playerColor || currentPlayer === playerColor;
   const red = currentPlayer === PlayerColor.RED;
   const side = red ? '红方' : '黑方';
-  const turn = playerColor ? (canAct ? '您的回合 · ' : '对手回合 · ') + side : side + '行棋';
+  const turn = gameState.decisions?.length ? side + '结算技能'
+    : playerColor ? (canAct ? '您的回合 · ' : '对手回合 · ') + side : side + '行棋';
   const result = winner ? (winner === PlayerColor.RED ? '红方胜' : '黑方胜') : '和棋';
+  const choice = gameState.decisions?.[0];
+  const end = turnState?.phase === 'end';
   const finished = gamePhase === GamePhase.GAME_OVER;
-  let hint = turnHints[turnState?.sourceSkillId ?? ''] || notice ||
-    (!canAct ? '等待对手落子' : inCheck ? '请先解将' : '点选己方棋子');
+  let hint = choice ? '等待对手结算技能' : end ? (canAct ? '可发动技能或结束回合' : '等待对手结束回合') : turnHints[turnState?.sourceSkillId ?? ''] || notice ||
+    (!canAct ? '等待对手落子' : inCheck ? '可应将，也可走其他子' : '点选己方棋子');
   if (selectedPiece && !picker && !turnState?.requiredPieceId) {
     const captures = validMoves.filter(pos => gameState.board.getPiece(pos)).length;
     const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
@@ -61,9 +87,21 @@ function ActionHint() {
   return (
     <div className="action-hint" role="status">
       {finished ? <b className="result-stamp">
-        {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}{result}
-      </b> : picker ? <>
-        <b className="target-hint">{picker.hint}</b>
+        {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}
+        {winner && gameState.endReason && gameState.endReason + ' · '}{result}
+      </b> : canAct && (choice?.kind === 'plant' || choice?.kind === 'bloom') ? <>
+        <b className="target-hint">{side} · 花魂</b>
+        {choice.kind === 'plant'
+          ? <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun' })}>原位种花</button>
+          : <>
+            <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'pawn' } })}>换成兵</button>
+            {choice.flower.type !== 'pawn' && <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'original' } })}>
+              换成{pieceText(choice.flower.type, currentPlayer)}
+            </button>}
+          </>}
+        <button onClick={() => play({ type: 'skip' })}>跳过</button>
+      </> : picker ? <>
+        <b className="target-hint">{choice && side + ' · '}{picker.hint}</b>
         {picker.options.filter(p => !p.isAlive).map(p => (
           <button key={p.id} onClick={() => useSkill(picker.id, [...picker.chosen, p.id])}>
             {fallenLabel(p)}
@@ -71,12 +109,14 @@ function ActionHint() {
         ))}
         {picker.chosen.length > 0 &&
           <button onClick={() => useSkill(picker.id, picker.chosen.slice(0, -1))}>上一步</button>}
-        <button onClick={cancelSkill}>取消选择</button>
+        {choice?.kind === 'trophy' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
+        {!choice && <button onClick={cancelSkill}>取消选择</button>}
       </> : <>
         <b key={currentPlayer} className={'turn ' + currentPlayer}>{turn}</b>
         {inCheck && <strong className="check-stamp">将军</strong>}
         <span className={'skill-notice' + (selectedPiece ? ' selecting' : '')} key={hint}>{hint}</span>
-        {canAct && turnState?.phase === 'extra_move' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
+        {canAct && end && !choice && <button onClick={() => play({ type: 'skip' })}>结束回合</button>}
+        {canAct && !choice && turnState?.phase === 'extra_move' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
       </>}
     </div>
   );
@@ -109,6 +149,7 @@ export function Match() {
           </div>
         </div>
         <aside className="paper tactics">
+          <ArmyMarkers />
           {playerColor
             ? <DualHeroInfoPanel myColor={playerColor} isMyTurn={isMyTurn && !finished} />
             : <SkillPanel viewOnly={finished} />}

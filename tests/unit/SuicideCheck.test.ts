@@ -2,14 +2,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { GameManager } from '@/lib/gameManager';
 import { PieceType, PlayerColor, GamePhase } from '@/types/game';
 
-describe('Suicide Prevention', () => {
+describe('Optional check response', () => {
     let gameManager: GameManager;
 
     beforeEach(() => {
         gameManager = new GameManager();
     });
 
-    it('should prevent moving King into check (Direct Suicide)', () => {
+    it('allows moving King into check (Direct Suicide)', () => {
         const gameState = gameManager.createNewGame();
         gameState.gamePhase = GamePhase.PLAYING;
         gameState.board.grid = Array(10).fill(null).map(() => Array(9).fill(null));
@@ -49,11 +49,10 @@ describe('Suicide Prevention', () => {
 
         const result = gameManager.executeMove(gameState, move);
 
-        expect(result.success).toBe(false);
-        expect(result.error?.message).toContain('不能送将');
+        expect(result.success).toBe(true);
     });
 
-    it('should prevent moving a pinned piece (Revealed Check)', () => {
+    it('allows moving a pinned piece (Revealed Check)', () => {
         const gameState = gameManager.createNewGame();
         gameState.gamePhase = GamePhase.PLAYING;
         gameState.board.grid = Array(10).fill(null).map(() => Array(9).fill(null));
@@ -104,11 +103,10 @@ describe('Suicide Prevention', () => {
 
         const result = gameManager.executeMove(gameState, move);
 
-        expect(result.success).toBe(false);
-        expect(result.error?.message).toContain('不能送将');
+        expect(result.success).toBe(true);
     });
 
-    it('should prevent Flying General (Kings facing each other)', () => {
+    it('allows Flying General (Kings facing each other)', () => {
         const gameState = gameManager.createNewGame();
         gameState.gamePhase = GamePhase.PLAYING;
         gameState.board.grid = Array(10).fill(null).map(() => Array(9).fill(null));
@@ -159,7 +157,6 @@ describe('Suicide Prevention', () => {
 
         const result = gameManager.executeMove(gameState, move);
 
-        expect(result.success).toBe(false);
-        expect(result.error?.message).toContain('不能送将');
+        expect(result.success).toBe(true);
     });
 });

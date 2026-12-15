@@ -8,8 +8,9 @@ import { ChessBoard } from './board.js';
 import { ChessMoveValidator } from './moveValidator.js';
 import { PieceSetup } from './pieceSetup.js';
 import { createHeroCopy, getHeroById } from './heroes.js';
-import { activate, afterMove, onRemoval, protectKing, relocate, returnPair, startSkills } from './skillEngine.js';
-import { kingOf, sameTarget, skillTargets } from './skillTargets.js';
+import { onCapture, onRemoval, protectKing, relocate, restore } from './pieceEffects.js';
+import { activate, afterMove, endStage, returnPair, startSkills } from './skillEngine.js';
+import { decisionSkills, kingOf, optionalChoice, sameTarget, skillTargets } from './skillTargets.js';
 
 type Result = { success: boolean; newGameState?: GameState; error?: GameError };
 const fail = (message: string, type = GameErrorType.INVALID_MOVE): Result => ({ success: false, error: { type, message } });
@@ -35,11 +36,13 @@ function draft(state: GameState): GameState {
     const hero = { ...player.hero, skills: player.hero.skills.map(skill => ({ ...skill })) };
     return { ...player, pieces, hero };
   }) as [Player, Player];
-  return { ...state, players, board, notice: undefined, markers: state.markers && { ...state.markers } };
+  return { ...state, players, board, decisions: state.decisions?.slice(), flowers: state.flowers?.slice(), notice: undefined, markers: state.markers && { ...state.markers } };
 }
 
 function restriction(state: GameState, piece: Piece) {
+  if (state.decisions?.length) return '请先结算技能';
   const turn = state.turnState;
+  if (turn?.phase === 'end') return '请发动回合结束技能或结束回合';
   if (turn?.requiredPieceId && turn.requiredPieceId !== piece.id) return '必须移动指定的棋子';
   if (turn?.bannedPieceTypes?.includes(piece.type)) return '不能移动此类棋子';
   return undefined;
@@ -54,7 +57,6 @@ function threats(state: GameState, player: Player) {
     if (!piece.isAlive) return false;
     const from = piece.position;
     const to = king.position;
-    if (piece.type === PieceType.KING && from.x === to.x && !state.board.isPathBlocked(from, to)) return true;
     return validator.validateMove({ from, to, piece, timestamp: 0 }, state, rules).isValid;
   });
 }
@@ -98,56 +100,80 @@ export class GameManager {
     const moved = player.pieces.find(p => p.id === piece.id)!;
     const captured = next.board.getPiece(to);
     const move: Move = { piece, from: piece.position, to, timestamp };
-    if (captured) {
-      move.capturedPiece = { ...captured };
-      relocate(next, captured);
+    const prevented = captured?.type === PieceType.KING && protectKing(next, moved, captured);
+    if (!prevented) {
+      if (captured) {
+        move.capturedPiece = { ...captured };
+        relocate(next, captured);
+      }
+      relocate(next, moved, to);
+      if (captured) {
+        onCapture(next, captured);
+        onRemoval(next, [captured]);
+      }
     }
-    relocate(next, moved, to);
     next.moveHistory = [...state.moveHistory, move];
-    if (captured) onRemoval(next, [captured]);
-    if (this.isPlayerInCheck(next, piece.color)) return null;
     afterMove(next, player, move);
-    if (!next.turnState || !this.hasMoves(next)) {
-      this.pass(next);
-      if (this.isPlayerInCheck(next, piece.color)) return null;
-    }
+    this.settle(next);
     return next;
   }
 
-  private legalMoves(piece: Piece, state: GameState, firstOnly: boolean) {
+  getValidMoves(piece: Piece, state: GameState) {
     if (!piece.isAlive || restriction(state, piece)) return [];
     const player = state.players.find(p => p.color === piece.color)!;
-    const candidates = validator.getValidMoves(piece, state, rulesFor(player));
-    const legal = [];
-    for (const to of candidates) {
-      if (state.turnState?.noCapture && state.board.getPiece(to)) continue;
-      if (this.simulate(state, piece, to, 0)) {
-        legal.push(to);
-        if (firstOnly) break;
-      }
-    }
-    return legal;
-  }
-
-  getValidMoves(piece: Piece, state: GameState) {
-    return this.legalMoves(piece, state, false);
+    return validator.getValidMoves(piece, state, rulesFor(player))
+      .filter(to => !state.turnState?.noCapture || !state.board.getPiece(to));
   }
 
   private hasMoves(state: GameState) {
-    return this.getCurrentPlayer(state).pieces.some(piece => this.legalMoves(piece, state, true).length > 0);
+    return this.getCurrentPlayer(state).pieces.some(piece => this.getValidMoves(piece, state).length > 0);
+  }
+
+  // A capture may require the opponent to choose a piece. Resume the interrupted
+  // turn after all choices, including chained additions, have been resolved.
+  private settle(state: GameState) {
+    for (const p of state.board.getAllPieces()) if (p.awaitingHome) restore(state, p);
+    const owner = state.turnOwner ?? state.currentPlayer;
+    state.currentPlayer = owner;
+    state.turnOwner = undefined;
+    if (this.defeated(state)) return;
+    while (state.decisions?.length) {
+      const choice = state.decisions[0];
+      state.currentPlayer = choice.color;
+      if (skillTargets(state, this.getCurrentPlayer(state), decisionSkills[choice.kind]).length) {
+        if (choice.color !== owner) state.turnOwner = owner;
+        return;
+      }
+      state.decisions.shift();
+    }
+    state.decisions = undefined;
+    state.currentPlayer = owner;
+    if (!state.turnState) return;
+    if (state.turnState.phase !== 'end') {
+      if (this.hasMoves(state)) return;
+      if (state.turnState.thenAct) {
+        state.turnState = undefined;
+        return;
+      }
+      state.turnState = endStage();
+    }
+    const player = this.getCurrentPlayer(state);
+    if (!this.getAvailableSkills(state, player.id).length) this.pass(state);
   }
 
   private pass(state: GameState) {
-    const previous = this.getCurrentPlayer(state);
-    previous.deployed = undefined;
-    if (previous.firstCheck === 'ready') previous.firstCheck = 'passed';
+    this.getCurrentPlayer(state).deployed = undefined;
     state.turnState = undefined;
+    state.turnNumber = (state.turnNumber ?? 0) + 1;
     state.currentPlayer = this.getOpponentPlayer(state).color;
     const current = this.getCurrentPlayer(state);
+    for (const flower of state.flowers ?? []) {
+      if (flower.color === current.color && flower.matures === state.turnNumber - 1) {
+        (state.decisions ??= []).push({ color: current.color, kind: 'bloom', flower });
+      }
+    }
     returnPair(state, current);
-    if (current.hero.id === 'fankuai') protectKing(state, current, threats(state, current));
-    state.inCheck = this.isPlayerInCheck(state, current.color);
-    if (state.inCheck && current.hero.id === 'zhangliang' && !current.firstCheck) current.firstCheck = 'ready';
+    if (state.decisions?.length) this.settle(state);
   }
 
   private record(state: GameState, next: GameState): Result {
@@ -165,12 +191,11 @@ export class GameManager {
     if (piece.color !== state.currentPlayer) return fail('不是当前玩家的回合');
     const invalid = restriction(state, piece);
     if (invalid) return fail(invalid);
-    if (state.turnState?.noCapture && state.board.getPiece(move.to)) return fail('成也追加的一步不能吃子');
+    if (state.turnState?.noCapture && state.board.getPiece(move.to)) return fail('移动只能走到空位，不能吃子');
     const valid = validator.validateMove({ ...move, piece }, state, rulesFor(this.getCurrentPlayer(state)));
     if (!valid.isValid) return fail(valid.reason || '非法移动');
 
     const next = this.simulate(state, piece, move.to, move.timestamp);
-    if (!next) return fail('不能送将！(将帅不能正对或被将军)');
     const last = next.moveHistory[next.moveHistory.length - 1];
     last.isCheck = this.isPlayerInCheck(next, this.getOpponentPlayer(state).color);
     return this.record(state, next);
@@ -181,6 +206,7 @@ export class GameManager {
     if (end.isGameOver) {
       state.gamePhase = GamePhase.GAME_OVER;
       state.winner = end.winner;
+      state.endReason = end.reason;
     }
     return end.reason;
   }
@@ -199,37 +225,50 @@ export class GameManager {
       ? this.skipExtraMove(state)
       : this.useSkill(state, this.getCurrentPlayer(state).id, action.skillId, action.target);
     if (!result.newGameState) return { success: false, error: result.error?.message || '操作失败' } as const;
-    return { success: true, state: result.newGameState, reason: undefined } as const;
+    return { success: true, state: result.newGameState, reason: result.newGameState.endReason } as const;
   }
 
   skipExtraMove(state: GameState): Result {
-    if (state.gamePhase !== GamePhase.PLAYING || state.turnState?.phase !== 'extra_move') return fail('当前不能跳过');
+    if (state.gamePhase !== GamePhase.PLAYING) return fail('当前不能跳过');
     const next = draft(state);
-    this.pass(next);
-    if (this.isPlayerInCheck(next, state.currentPlayer)) return fail('不能送将');
+    const choice = next.decisions?.[0];
+    if (choice) {
+      if (!optionalChoice(choice)) return fail('请先完成指定选择');
+      next.decisions!.shift();
+      this.settle(next);
+    } else if (next.turnState?.phase === 'end') this.pass(next);
+    else if (next.turnState?.phase === 'extra_move') {
+      next.turnState = next.turnState.thenAct ? undefined : endStage();
+      this.settle(next);
+    } else return fail('当前不能跳过');
     const result = this.record(state, next);
     this.finish(next);
     return result;
   }
 
+  private defeated(state: GameState) {
+    for (const side of state.players) {
+      const label = side.color === PlayerColor.RED ? '红方' : '黑方';
+      const winner = state.players.find(p => p !== side)!.color;
+      if (!kingOf(side)) return { isGameOver: true, winner, reason: label + '将被吃掉' };
+      if (side.hero.id === 'yuji' && !side.pieces.some(p => p.type === PieceType.PAWN && p.isAlive)) {
+        return { isGameOver: true, winner, reason: label + '虞姬无兵' };
+      }
+    }
+    return undefined;
+  }
+
   checkGameEnd(state: GameState): { isGameOver: boolean; winner?: PlayerColor; reason?: string } {
-    if (!kingOf(state.players[0])) return { isGameOver: true, winner: PlayerColor.BLACK, reason: '红方将被吃掉' };
-    if (!kingOf(state.players[1])) return { isGameOver: true, winner: PlayerColor.RED, reason: '黑方将被吃掉' };
+    const lost = this.defeated(state);
+    if (lost) return lost;
+    if (state.decisions?.length || state.turnState?.phase === 'end') return { isGameOver: false };
     const current = this.getCurrentPlayer(state);
-    if (!this.hasMoves(state) && !this.hasSkillEscape(state, current)) {
+    if (!this.hasMoves(state) && !this.getAvailableSkills(state, current.id).length) {
       const side = current.color === PlayerColor.RED ? '红方' : '黑方';
-      const reason = this.isPlayerInCheck(state, current.color) ? '被将死' : '无子可动';
-      return { isGameOver: true, winner: this.getOpponentPlayer(state).color, reason: side + reason };
+      return { isGameOver: true, winner: this.getOpponentPlayer(state).color, reason: side + '无子可动' };
     }
     if (state.moveHistory.length >= 200) return { isGameOver: true, reason: '达到移动次数上限，和棋' };
     return { isGameOver: false };
-  }
-
-  private hasSkillEscape(state: GameState, player: Player) {
-    return player.hero.skills.some(skill => skillTargets(state, player, skill.id).some(target => {
-      const next = this.trySkill(state, skill.id, target);
-      return next && (next.currentPlayer !== player.color || this.hasMoves(next));
-    }));
   }
 
   selectHero(state: GameState, playerId: string, hero: Hero | null): GameState {
@@ -240,7 +279,6 @@ export class GameManager {
       next.gamePhase = GamePhase.PLAYING;
       startSkills(next);
       next.inCheck = this.isPlayerInCheck(next, next.currentPlayer);
-      if (next.inCheck) next.notice = '将帅照面，请点兵或走棋遮挡';
     }
     return next;
   }
@@ -249,26 +287,15 @@ export class GameManager {
     return this.previous.get(state) ?? null;
   }
 
-  // Evaluate a candidate without recording history, including the consequences of ending a turn.
-  private trySkill(state: GameState, id: string, target: SkillTarget) {
-    const next = draft(state);
-    const endsTurn = activate(next, this.getCurrentPlayer(next), id, target);
-    // 决胜 locks in two king moves. The first move must resolve check.
-    if (id === 'zhangliang_juesheng') return this.hasMoves(next) ? next : null;
-    if (this.isPlayerInCheck(next, state.currentPlayer)) return null;
-    if (endsTurn) this.pass(next);
-    return endsTurn && this.isPlayerInCheck(next, state.currentPlayer) ? null : next;
-  }
-
   getSkillTargets(state: GameState, id: string) {
-    return skillTargets(state, this.getCurrentPlayer(state), id).filter(t => this.trySkill(state, id, t));
+    return skillTargets(state, this.getCurrentPlayer(state), id);
   }
 
   getAvailableSkills(state: GameState, playerId: string) {
     const player = this.getCurrentPlayer(state);
     if (player.id !== playerId) return [];
     return player.hero.skills.filter(({ id }) =>
-      skillTargets(state, player, id).some(t => this.trySkill(state, id, t)));
+      skillTargets(state, player, id).length > 0);
   }
 
   useSkill(state: GameState, playerId: string, skillId: string, target: SkillTarget = {}): Result {
@@ -276,8 +303,9 @@ export class GameManager {
     if (player.id !== playerId) return fail('不是当前玩家的回合');
     const choice = skillTargets(state, player, skillId).find(t => sameTarget(t, target));
     if (!choice) return fail('技能条件未满足或目标无效', GameErrorType.SKILL_NOT_AVAILABLE);
-    const next = this.trySkill(state, skillId, choice);
-    if (!next) return fail('不能送将，请选择其他目标');
+    const next = draft(state);
+    activate(next, this.getCurrentPlayer(next), skillId, choice);
+    this.settle(next);
     const result = this.record(state, next);
     this.finish(next);
     return result;
