@@ -305,7 +305,6 @@ game:end       → 游戏结束
 ## 👥 开发团队
 
 - **开发**: Yummy Tanmo
-- **测试**: AI Assistant (Claude)
 - **架构设计**: Collaborative
 
 ---

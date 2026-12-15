@@ -1,59 +1,110 @@
-# 楚汉棋战 · Warlord Chess
+<p align="center">
+  <a href="https://chess.yummy.wang/"><img src="public/art/logo-rounded.svg" width="96" alt="楚汉棋战双马徽记"></a>
+</p>
 
-结合楚汉武将技能的中国象棋游戏。首页点「同屏对弈」共用一块棋盘，点「联机对弈」创建房间，好友可通过链接、二维码或六位房间码加入。红方先手，黑方视角自动翻转。
+<h1 align="center">楚汉棋战 · Warlord Chess</h1>
 
-点选棋子后，绿点表示可走，绿圈表示可吃。也可用方向键移动光标，回车选子或落子，Esc 取消。首次交互后开始播放音乐，右上角可分别调节配乐、音效和武将语音，或全部静音。
+<p align="center">
+  把楚汉武将带上中国象棋棋盘。七位武将，二十个技能，支持同屏与在线双人对弈。
+</p>
 
-在选将页或「武将图鉴」点选武将头像即可听到台词，联机预选时只有自己能听到。双方确认后，红黑方依次自动说出场台词。技能生效时自动播放对应语音。[武将台词](src/audio/voiceLines.ts) 由百炼 CosyVoice 合成，录音存放在 `public/audio/voices`，游戏按需加载，无需语音服务密钥。
+<p align="center">
+  <strong><a href="https://chess.yummy.wang/">在线开局</a></strong> ·
+  <a href="docs/hero-skills.md">武将图鉴</a> ·
+  <a href="docs/楚汉棋战-武将技能规则.pdf">图解 PDF</a> ·
+  <a href="https://qm.qq.com/q/vMvZfxA2Sk">加入 QQ 群</a> ·
+  <a href="CONTRIBUTING.md">参与贡献</a>
+</p>
 
-[武将技能规则（图解 PDF）](docs/楚汉棋战-武将技能规则.pdf) · [在线阅读 Markdown](docs/hero-skills.md) · [反将与吃子判例](docs/hero-skills.md#反将与吃子)
+**过河兵吃掉面前的卒，还能再走一步吗？** 选项羽就能。下图红兵已经过河，这回合可以先吃卒，再往前或左右移动一步。第二步只能走空位。
 
-## 开发
+[![项羽对刘邦。红方选中已过河的中兵，绿圈标出可吃的黑卒，绿点标出可走的空位。](docs/gameplay.jpg)](https://chess.yummy.wang/)
 
-使用 Node.js 22.12+ 和 npm。
+## ♟️ 开始对弈
+
+电脑和手机浏览器都能玩，打开 [chess.yummy.wang](https://chess.yummy.wang/) 即可开局。
+
+| 想怎么玩 | 操作 |
+| --- | --- |
+| 两人共用一台设备 | 点「同屏对弈」，依次为红、黑双方选将，点「开始游戏」。 |
+| 邀请朋友联机 | 房主选执方和用时，将邀请链接、二维码或六位房间码发给好友。双方确认武将后开局，红方先走，黑方视角自动翻转。 |
+| 先熟悉武将 | 打开「武将图鉴」点头像试听出场台词，再点一次换一句。也可以单独试听技能语音。 |
+
+- **走棋**　点选棋子后，绿点可走，绿圈可吃。键盘用方向键移动光标，回车选子或落子，Esc 取消。
+- **发动技能**　按提示点「发动」并选择目标。技能里的「移动」只能走空位，「行动」也能吃子。被将军时可以反将，详见[反将与吃子判例](docs/hero-skills.md#反将与吃子)。
+- **声音**　联机预选时只有自己能听到台词。开局后双方依次出场，技能生效时自动播放语音。右上角可分别调节配乐、音效和语音。
+
+<details>
+<summary><strong>联机用时、掉线和换设备续局</strong></summary>
+
+- 建房可选 5+3、10+5（默认）、20+5、40+20 或不限时。10+5 表示每方 10 分钟，完成一回合加 5 秒。技能待选时由选择方计时，连走多步只给行棋方加一次秒。悔棋扣回加秒，已用时间不退。
+- 断线或等待对方答复时棋钟仍在走。回到原浏览器，点首页「继续未完成的对局」，即可恢复棋盘、棋钟、技能状态和棋谱。
+- 换设备时，请对手点「邀请对手回来」，私发续局链接或二维码。返回首页或约 45 秒没有心跳后，对手能看到这个入口。链接 10 分钟内仅可使用一次，重新生成或原玩家重连后失效。新设备接手后，原设备失去座位。
+- 线上对局在双方停止活动后最多保留 24 小时，计时局仍会超时判负。未开局或已结束的房间闲置 30 分钟后过期。
+
+</details>
+
+## ⚔️ 选哪位武将
+
+点武将名查看完整技能、发动条件和棋例。
+
+| 武将 | 技能 | 可以试试这一招 |
+| --- | --- | --- |
+| [项羽](docs/hero-skills.md#项羽) | 背水、霸王 | 中兵直过河，下回合先吃卒再横移。 |
+| [刘邦](docs/hero-skills.md#刘邦) | 更衣、亲征、鸿门 | 先走将出宫，下一回合走棋前用「亲征」把敌将拉出九宫。拉后两将照面则不能发动。 |
+| [韩信](docs/hero-skills.md#韩信) | 点兵、用兵、益善 | 开局用兵符自选布兵位置，回合结束时用「用兵」交换兵和己方另一枚棋子。 |
+| [萧何](docs/hero-skills.md#萧何) | 月下、成也、败也 | 用「月下」召回离场的炮。归位后用它吃子，还能再移动一步。 |
+| [张良](docs/hero-skills.md#张良) | 运筹、决胜、拾履 | 用「决胜」先走将，再用「运筹」挪开挡路的非车棋子，仍保留正常行动。 |
+| [樊哙](docs/hero-skills.md#樊哙) | 舞剑、护主、赐爵 | 用「舞剑」同时移除双方各一枚同名棋子，拆掉对方的炮架。 |
+| [虞姬](docs/hero-skills.md#虞姬) | 忠贞、花魂、刎别 | 在被吃棋子的初始空位种花，等花开补兵。将帅遇险可用兵抵命，无兵即败。 |
+
+## 🚀 本地开发
+
+使用 **Node.js 22.12+** 和 **npm**。本地联机默认使用内存存储，无需数据库或语音服务密钥。
 
 ```sh
+git clone https://github.com/Yummytanmo/Warlord-Chess.git
+cd Warlord-Chess
 npm ci
 npm run dev
 ```
 
-打开 [本地游戏](http://localhost:3000)。开发和生产都使用同源的 `/api/room`，可通过环境变量 `PORT` 修改默认端口 3000。
-
-首页公告、更新日志和反馈群信息在 [releaseNotes.ts](src/app/releaseNotes.ts) 中维护。每次发布新公告时更新 `release.id`，已读过旧公告的玩家就能再次看到弹窗。
+打开 [localhost:3000](http://localhost:3000)。用两个独立的浏览器会话即可模拟联机双方。环境变量 `PORT` 可修改监听端口。
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 运行 Vitest 单元、属性和集成测试，联机用例自动分配本机端口 |
-| `npm run check` | 运行 ESLint、Vitest、TypeScript 检查并构建前后端 |
-| `npm run test:e2e` | 用 Playwright 验证同屏、窄屏和双人操作。首次运行前执行 `npx playwright install --with-deps chromium` |
-| `npm run build && npm start` | 构建并运行生产服务 |
+| `npm test` | 运行 Vitest 单元、属性和集成测试 |
+| `npm run check` | 提交前运行 ESLint、Vitest、TypeScript 检查和前后端构建 |
+| `npm run test:e2e` | 用 Playwright 验证桌面、手机和双人操作，[首次运行说明](CONTRIBUTING.md#验证改动) |
+| `npm run build && npm start` | 构建并启动生产服务 |
 
-## 代码结构
+## 🗂️ 代码导航
 
-- `src/main.tsx` 负责首页和 `/room/:roomId`。界面在 `src/app` 和 `src/components`，Konva 棋盘按需加载。
-- `src/lib/gameManager.ts` 处理棋局和回合，`moveValidator.ts` 校验走法。`heroes.ts` 定义武将与技能说明，`skillTargets.ts` 枚举目标，`skillEngine.ts` 处理发动时机，`pieceEffects.ts` 结算吃子、移除、复原和添子。
-- `src/store/gameStore.ts` 管理本地操作和界面状态。联机时由 `server/actions.ts` 校验操作，双方接收同一份棋局。消息类型见 `src/types/multiplayer.ts`，操作由 `src/lib/multiplayer/protocol.ts` 校验。
-- `tests/` 存放全部测试。历史设计稿保留在 `specs/`。
+| 模块 | 从这里读起 |
+| --- | --- |
+| 页面与棋盘 | [React 入口](src/main.tsx) · [首页和房间](src/app) · [Konva 棋盘](src/components/game/board) |
+| 共享棋规 | [回合与胜负](src/lib/gameManager.ts) · [走法校验](src/lib/moveValidator.ts) · [武将定义](src/lib/heroes.ts) · [技能结算](src/lib/skillEngine.ts) |
+| 双人联机 | [客户端状态](src/store/gameStore.ts) · [请求协议](src/lib/multiplayer/protocol.ts) · [服务端校验](server/actions.ts) · [房间存储](server/roomStore.ts) |
+| 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [语音触发](src/audio/skillVoice.ts) · [音频文件](public/audio) |
 
-## 部署
+<details>
+<summary><strong>部署到 Vercel 或自建服务器</strong></summary>
 
-可直接运行生产服务，或用 `docker compose up -d --build` 启动应用和 Nginx。默认提供 HTTP，启用 HTTPS 见 [证书与代理配置](SSL_SETUP.md)。
+本仓库的 `main` 分支由 Vercel 自动构建，发布到 [chess.yummy.wang](https://chess.yummy.wang/) 和 [warlord-chess.vercel.app](https://warlord-chess.vercel.app/)。
 
-推送到 GitHub 的 `main` 分支后，Vercel 会自动构建并发布到 [warlord-chess.vercel.app](https://warlord-chess.vercel.app)。推送前运行 `npm run check`，联机流程有改动时再运行 `npm run test:e2e`。
+自行部署时，保留 [vercel.json](vercel.json) 和 [api/room.ts](api/room.ts)。Vercel 上的联机房间需要持久化存储，可在 Storage 中连接 Supabase。
 
-联机使用同源 HTTPS 接口 `api/room.ts`。在 Vercel Storage 连接 Supabase，确保生产环境包含以下变量。
+| 环境变量 | 用途 |
+| --- | --- |
+| `POSTGRES_URL` | 仅在服务端设置。首次使用时自动创建 `warlord_chess.rooms` 表。 |
+| `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` | 可选，配对启用实时通知。客户端收到通知后从同源 `/api/room` 同步棋局，通知不可用时自动轮询。 |
 
-- `POSTGRES_URL` 供服务端读写，首次访问自动建立独立的 `warlord_chess.rooms` 表。只在服务端设置数据库连接串。
-- `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` 启用实时通知。通知只提示重新同步，浏览器从服务端获取已校验的棋局。推送不可用时自动轮询。
+自建服务器可用 `npm run build && npm start`，或运行 `docker compose up -d --build` 启动应用和 Nginx。单进程内存房间会在服务重启后丢失。HTTPS 配置见[证书与代理说明](SSL_SETUP.md)。
 
-建房时可选红方先手或黑方后手，用时可选 5+3、10+5（默认）、20+5、40+20 或不限时。10+5 表示每方 10 分钟，每次换手加 5 秒。双方选将完成后红方开钟。技能待选时由选择方计时，整个回合完成后只给行棋方加一次秒，悔棋扣回加秒，不退思考时间。重开按原档位重新计时。
+</details>
 
-已开局的联机对局在双方停止活动后最多保留 24 小时，包括棋盘、行棋方、棋钟、武将技能状态和棋谱。断线和等待回应期间继续计时，服务端按截止时间判负。原浏览器可从首页「继续未完成的对局」返回最近一局。未开局或已结束的房间闲置 30 分钟后过期。
+## 🤝 参与贡献
 
-返回首页或约 45 秒没有心跳后，对手可点「邀请对手回来」，把续局链接或二维码私发给离线玩家。链接 10 分钟内仅可用一次，重新生成或原玩家重连后失效。换设备确认恢复后，原设备失去该座位。
+欢迎提交棋例、设计武将、改进交互或修复问题。先看[贡献指南](CONTRIBUTING.md)，也可以直接[反馈问题](https://github.com/Yummytanmo/Warlord-Chess/issues/new/choose)或加入 [QQ 群 1140393269](https://qm.qq.com/q/vMvZfxA2Sk) 约战交流。
 
-开发时若未设置数据库，使用单进程内存存储。可将 `TEST_POSTGRES_URL` 指向独立的测试库，再运行 `npm run check` 验证两个服务实例之间的同步。不要使用生产库运行测试。
-
-标题和棋子使用[马善政楷书](https://github.com/googlefonts/mashanzheng)的字形子集，遵循 [SIL OFL 1.1](public/art/OFL.txt)。
-
-[MIT 许可证](LICENSE)
+维护者 [Yummytanmo](https://github.com/Yummytanmo) · [MIT 许可证](LICENSE) · [马善政楷书](https://github.com/googlefonts/mashanzheng)字形子集遵循 [SIL OFL 1.1](public/art/OFL.txt) · 武将语音由百炼 CosyVoice 合成。
