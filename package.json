@@ -2,7 +2,7 @@
   "name": "warlord-chess",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "vite",
     "build": "npm run type-check && vite build && vite build --ssr server/index.ts --outDir dist/server",

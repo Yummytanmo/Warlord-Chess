@@ -1,0 +1,14 @@
+楚汉棋战 · Warlord Chess
+https://chess.yummy.wang/
+
+Required Notice: 原作《楚汉棋战》（Warlord Chess） | Copyright (c) 2026 Yummytanmo | https://github.com/Yummytanmo/Warlord-Chess
+
+软件代码 · PolyForm Noncommercial License 1.0.0
+https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+原创文档与素材 · CC BY-NC 4.0
+https://creativecommons.org/licenses/by-nc/4.0/
+分享改编作品时，请保留原作署名及许可链接，并注明改动。
+
+第三方内容遵循各自的许可。马善政楷书字体子集适用 SIL OFL 1.1，见 /art/OFL.txt。
+许可范围与历史授权见 https://github.com/Yummytanmo/Warlord-Chess/blob/main/LICENSE

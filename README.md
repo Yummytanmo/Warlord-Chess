@@ -13,8 +13,11 @@
   <a href="docs/hero-skills.md">武将图鉴</a> ·
   <a href="docs/楚汉棋战-武将技能规则.pdf">图解 PDF</a> ·
   <a href="https://qm.qq.com/q/vMvZfxA2Sk">加入 QQ 群</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="CONTRIBUTING.md">参与贡献</a> ·
+  <a href="#使用许可">商用授权与二创署名</a>
 </p>
+
+> **商用须事先获得授权，公开二创须标明出处。** 欢迎非商业改编。发布时请注明原作《楚汉棋战》、作者 Yummytanmo 和[原作链接](https://github.com/Yummytanmo/Warlord-Chess)。[查看许可与署名示例](#使用许可)
 
 **过河兵吃掉面前的卒，还能再走一步吗？** 选项羽就能。下图红兵已经过河，这回合可以先吃卒，再往前或左右移动一步。第二步只能走空位。
 
@@ -107,4 +110,21 @@ npm run dev
 
 欢迎提交棋例、设计武将、改进交互或修复问题。先看[贡献指南](CONTRIBUTING.md)，也可以直接[反馈问题](https://github.com/Yummytanmo/Warlord-Chess/issues/new/choose)或加入 [QQ 群 1140393269](https://qm.qq.com/q/vMvZfxA2Sk) 约战交流。
 
-维护者 [Yummytanmo](https://github.com/Yummytanmo) · [MIT 许可证](LICENSE) · [马善政楷书](https://github.com/googlefonts/mashanzheng)字形子集遵循 [SIL OFL 1.1](public/art/OFL.txt) · 武将语音由百炼 CosyVoice 合成。
+## 使用许可
+
+**商用授权**　如需收费运营、出售副本、接入广告变现或用于其他商业用途，请先联系[项目维护者 Yummytanmo](https://github.com/Yummytanmo)，取得相应权利人的授权。详见[许可范围](LICENSE)。
+
+- **二创署名**　发布改编作品时，请在作品说明、README 或游戏「关于」页面等易于找到的位置标明出处。请勿冒充官方版本或暗示原作者为改编作品背书。
+- **软件代码** 采用 [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)。分发代码或修改版时，须附协议全文或网址，并保留 [NOTICE.txt](public/NOTICE.txt) 中的完整 `Required Notice:` 署名行。
+- **原创文档与素材** 采用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans)。分享时请注明原作、作者和来源，保留版权声明及许可链接，改编时注明改动。
+
+**素材二创署名示例**　可直接复制，最后一行请按实际改动填写。
+
+```text
+本作品改编自《楚汉棋战》（Warlord Chess），原作者 © 2026 Yummytanmo。
+原作地址 https://github.com/Yummytanmo/Warlord-Chess
+素材许可 CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/
+本次改动为重新绘制棋盘并调整武将配色。
+```
+
+第三方依赖和素材各自遵循原许可。[马善政楷书](https://github.com/googlefonts/mashanzheng)字形子集遵循 [SIL OFL 1.1](public/art/OFL.txt)。武将语音由百炼 CosyVoice 合成。此前已按 [MIT 许可](docs/licenses/MIT-legacy.txt)授予的权利不受本次变更影响。

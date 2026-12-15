@@ -311,7 +311,7 @@ game:end       → 游戏结束
 
 ## 📄 许可证
 
-MIT License
+本页为历史发布记录。此前按 [MIT 许可](docs/licenses/MIT-legacy.txt)授予的权利继续有效。当前版本的代码与素材分别适用[项目许可](LICENSE)。
 
 ---
 

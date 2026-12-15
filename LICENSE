@@ -1,21 +1,42 @@
-MIT License
-
+楚汉棋战 · Warlord Chess
 Copyright (c) 2026 Yummytanmo
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+本项目按内容类型分别授权。使用哪一部分，就遵守该部分的许可。
+以下说明用于标明许可范围和署名信息，具体权利与义务以所链接的标准协议为准。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+一、软件代码
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+项目原创的客户端、服务端、测试、脚本和样式代码适用
+PolyForm Noncommercial License 1.0.0（SPDX: PolyForm-Noncommercial-1.0.0）。
+https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+许可范围内可以非商业使用、修改和分发。向他人提供全部或部分软件时，
+请一并提供上述协议全文或网址，并保留下列完整署名行。
+
+Required Notice: 原作《楚汉棋战》（Warlord Chess） | Copyright (c) 2026 Yummytanmo | https://github.com/Yummytanmo/Warlord-Chess
+
+二、文档与创作素材
+
+项目有权许可的原创文档、规则文字、武将台词、插画、图标、音乐、音效及语音
+适用知识共享署名－非商业性使用 4.0 国际许可协议（SPDX: CC-BY-NC-4.0）。
+https://creativecommons.org/licenses/by-nc/4.0/
+
+非商业分享原作或改编作品时，请以适合发布媒介的方式标明原作《楚汉棋战》
+和作者 Yummytanmo，保留版权声明、原作链接及许可链接。若有改动，请注明
+改动并保留已有的修改说明。署名不代表原作者为改编作品背书。
+
+原作链接 https://github.com/Yummytanmo/Warlord-Chess
+游戏网站 https://chess.yummy.wang/
+
+三、适用范围与例外
+
+两份协议分别适用于上述内容。超出协议授权范围的商业使用，须事先取得
+相应权利人的另行授权。法律允许无需许可的使用不受影响。
+
+第三方依赖、字体及另有许可声明的素材遵循各自的许可。马善政楷书字体
+子集遵循 SIL Open Font License 1.1，见 public/art/OFL.txt。
+本声明仅涵盖项目有权授予的权利。
+
+本次许可变更不撤回此前按 MIT 许可授予的权利。历史许可原文保存在
+docs/licenses/MIT-legacy.txt，仅供核对旧版本授权。
+https://github.com/Yummytanmo/Warlord-Chess/blob/e4b3dfb8f32e3fab3a90c48449baf6ada92db3d3/LICENSE

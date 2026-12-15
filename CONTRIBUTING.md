@@ -80,6 +80,8 @@ Playwright 会自动启动本地服务。需要验证两个服务实例共用数
 
 ## 提交 Pull Request
 
+提交前请确认你有权按[项目许可](LICENSE)分享贡献。除另有明确说明的第三方内容外，代码贡献按 [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/) 提供，原创文档和素材按 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans) 提供。引入第三方内容时，请注明来源、作者和许可，保留所需声明。
+
 用 `git status` 确认文件范围，用 `git add` 暂存本次修改的文件。检查完差异后提交到自己的 Fork。下面的提交说明以修复「背水」为例。
 
 ```sh
