@@ -91,7 +91,10 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
         <section className="cover">
           <SoundSettings />
           <div className="menu">
-            <h1 className="brush">楚汉棋战<span aria-hidden>对弈</span></h1>
+            <h1 className="brush">
+              <img src="/art/logo.svg" className="brand-mark" width="112" height="112" alt="" />
+              楚汉棋战
+            </h1>
             <p className="subtitle">Warlord Chess</p>
             <div className="modes">
               <ContinueMatch openRoom={openRoom} disabled={!!stage} />

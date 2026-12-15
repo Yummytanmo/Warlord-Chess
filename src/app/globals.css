@@ -38,33 +38,23 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   display: grid;
   min-height: 100svh;
   place-items: center;
-  padding: 4svh 0 15svh;
+  padding: 4svh 0 14svh;
 }
 .menu { text-align: center; }
 .menu h1 {
-  position: relative;
   color: #251d16;
-  font-size: clamp(4rem, min(8.8vw, 16vh), 10rem);
+  font-size: clamp(4rem, min(8.6vw, 14svh), 10rem);
   letter-spacing: -.065em;
-  margin-right: .12em;
+  text-indent: -.065em;
   line-height: 1;
   text-shadow: 1px 3px 0 #5c36121a;
 }
-.menu h1 span {
-  position: absolute;
-  font-size: .175em;
-  padding: .12em .03em;
-  line-height: 1.25;
-  letter-spacing: .05em;
-  text-indent: .05em;
-  color: #fff0cf;
-  writing-mode: vertical-rl;
-  background: var(--red);
-  border: .075em solid var(--red);
-  box-shadow: inset 0 0 0 1px #ffdbac;
-  border-radius: .15em;
-  top: 16%;
-  transform: rotate(5deg);
+.brand-mark {
+  display: block;
+  width: .88em;
+  height: .88em;
+  margin: 0 auto .12em;
+  filter: drop-shadow(0 3px 3px #59341133);
 }
 .subtitle {
   font: 600 clamp(.69rem, 1vw, 1.1rem) Georgia, serif;
@@ -84,7 +74,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   background: linear-gradient(90deg, transparent, #996a39);
 }
 .subtitle::after { transform: rotate(180deg); }
-.modes { display: grid; justify-items: center; gap: clamp(10px, 1.7vh, 20px); margin: min(5.5vh, 54px) auto min(3vh, 32px); }
+.modes { display: grid; justify-items: center; gap: clamp(10px, 1.7vh, 20px); margin: min(4.5vh, 48px) auto min(2vh, 28px); }
 .banner {
   position: relative;
   display: flex;
@@ -154,19 +144,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .guide svg { width: 18px; }
 .guide button:hover, a:hover { color: var(--red); }
 @media (max-aspect-ratio: 11/10) {
-  .cover { background-image: url('/art/river-mobile.webp'); padding: 33svh 0 17svh; }
+  .cover { background-image: url('/art/river-mobile.webp'); padding: 23svh 0 14svh; }
   .menu h1 { font-size: min(17vw, 12vh); }
   .modes { margin: min(4vh, 36px) 0 min(2vh, 22px); }
-  .banner { width: clamp(244px, 62vw, 304px); height: clamp(66px, 8.4vh, 78px); }
+  .banner { width: clamp(244px, 62vw, 304px); height: clamp(66px, 8.4vh, 78px); gap: .3em; }
+  .banner small { letter-spacing: .025em; text-indent: 0; }
 }
 @media (orientation: portrait) and (max-height: 640px) {
-  .cover { padding-block: 31svh 14svh; }
+  .cover { padding-block: 20svh 7svh; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .cover:has(.continue-match) { padding-block: 3svh; }
   .continue-match { font-size: 14px; padding-block: 4px; }
   .continue-match small { display: none; }
-  .menu h1 { font-size: 14vh; }
+  .menu h1 { display: flex; align-items: center; justify-content: center; gap: .16em; font-size: 14vh; }
+  .brand-mark { margin: 0; }
   .modes { margin: 4vh 0 1vh; }
   .banner { height: 13vh; min-height: 36px; width: 204px; font-size: 21px; }
   .banner small { display: none; }
@@ -330,6 +322,17 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 }
 .game-head a, .game-head > button { display: flex; align-items: center; color: var(--muted-ink); font-size: 14px; }
 .game-head .brush { font-size: 30px; }
+@media (min-width: 420px) {
+  .game-head h1::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -.13em;
+    margin-right: .22em;
+    background: url('/art/logo.svg') center / contain no-repeat;
+  }
+}
 .game-head .guide button { font-size: 14px; }
 .game-head .guide button:last-child { padding-right: 0; }
 .battle > .game-head { display: grid; grid-template-columns: 1fr auto 1fr; }
