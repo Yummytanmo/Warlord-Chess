@@ -1,7 +1,8 @@
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, type GameState, type PlayerColor } from '@/types/game';
 import type { Cue } from './clips';
-import { installPlayer, playCue, setTrack } from './player';
+import { installPlayer, playCue, playVoice, setTrack } from './player';
+import { skillVoice } from './skillVoice';
 
 type Sound = [cue: Cue, delay?: number];
 
@@ -49,16 +50,30 @@ export function installGameAudio() {
   }
   document.addEventListener('click', click, true);
 
+  let joining = false;
   const unsubscribe = useGameStore.subscribe((next, prev) => {
+    if (next.roomId !== prev.roomId) joining = !!next.roomId;
     const state = next.gameState;
     if (state === prev.gameState) {
       if (next.selectedPiece && next.selectedPiece !== prev.selectedPiece) playCue('pick');
       return;
     }
     setTrack(state && state.gamePhase !== GamePhase.HERO_SELECTION ? 'match' : 'menu');
+    if (joining) {
+      joining = false;
+      return;
+    }
     if (state && prev.gameState) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       for (const [cue, delay] of gameSounds(prev.gameState, state, next.playerColor, reduced)) playCue(cue, delay);
+      // Wait for both choices to lock so a preview or pending selection stays private.
+      if (prev.gameState.gamePhase === GamePhase.HERO_SELECTION && state.gamePhase === GamePhase.PLAYING &&
+          state.roundId === prev.gameState.roundId && !state.actionCount) {
+        const [red, black] = state.players;
+        playVoice(red.hero.id, { nextHero: black.hero.id });
+      }
+      const line = skillVoice(prev.gameState, state);
+      if (line) playVoice(line[0], { skill: true, take: line[1] });
     }
   });
 

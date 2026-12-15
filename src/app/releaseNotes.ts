@@ -12,7 +12,7 @@ export const release = {
     description: '可在被吃棋子的初始空位上种花。将帅被吃时以兵抵命，无兵即败。',
   },
   updates: [
-    { icon: AudioLines, title: '声音设置', text: '音乐和音效可分别调节，支持一键静音。' },
+    { icon: AudioLines, title: '声音设置', text: '出场与技能语音自动播放，音量可调。' },
     { icon: Timer, title: '联机对弈', text: '可选红黑方和用时，支持取消准备。' },
     { icon: RotateCcw, title: '断线续局', text: '可从首页续局，也能召回对手。' },
   ],

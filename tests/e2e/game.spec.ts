@@ -483,7 +483,8 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await openHome(page);
   await button(page, '武将图鉴').click();
   await button(page, '韩信').click();
-  await expect(page.getByText('益善')).toBeVisible();
+  await expect(page.locator('.skill-list').getByText('益善')).toBeVisible();
+  await expect(button(page, '试听益善')).toBeVisible();
   await expect(page.getByRole('dialog').locator('img')).toHaveCount(7);
   await expect.poll(() => page.locator('.hero-grid img').evaluateAll(imgs =>
     imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);

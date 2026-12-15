@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, ChevronRight, Pencil, ScrollText, Users, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Pencil, Play, ScrollText, Users, Volume2, X } from 'lucide-react';
+import { useSpeaking } from '@/audio/dialogue';
+import { playVoice, useSound } from '@/audio/player';
+import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { SkillType } from '@/types/game';
@@ -91,6 +94,29 @@ export function HeroSelection() {
   );
 }
 
+function VoiceSamples({ hero }: { hero: HeroClass }) {
+  const line = useSpeaking(state => state.line);
+  const disabled = useSound(state => state.muted || !state.voice);
+  const samples = [{ id: hero.id, name: '出场' }, ...hero.skills];
+  const playing = line && samples.some(s => s.id === line.key);
+  return (
+    <section className="voice-samples" aria-label="武将语音" data-audio-controls>
+      <div>
+        {samples.map(({ id, name }) => {
+          const active = line?.key === id;
+          return (
+            <button key={id} disabled={disabled} aria-label={'试听' + name} data-playing={active} onClick={() => playVoice(id)}>
+              {active ? <Volume2 size={14} /> : <Play size={13} />}{name}
+            </button>
+          );
+        })}
+      </div>
+      <p aria-live="polite">{disabled ? '武将语音已关闭，可在声音设置中开启' :
+        playing ? '「' + lines[line.key][line.take] + '」' : '点击试听武将语音，再点一次切换台词'}</p>
+    </section>
+  );
+}
+
 export function Guide() {
   const heroes = getAllHeroes();
   const [hero, setHero] = useState(heroes[0]);
@@ -103,6 +129,7 @@ export function Guide() {
             {heroes.map(h => <HeroCard key={h.id} hero={h} onSelect={setHero} isSelected={h === hero} />)}
           </div>
           <HeroDetails hero={hero} />
+          <VoiceSamples hero={hero} />
         </Sheet>
       </Dialog.Root>
       <Dialog.Root>

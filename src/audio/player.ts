@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { clips, type Cue } from './clips';
+import { createDialogue, type VoiceOptions } from './dialogue';
 
 type Track = 'menu' | 'match';
-export const defaults = { music: 32, effects: 68, muted: false };
+export const defaults = { music: 32, effects: 68, voice: 82, muted: false };
 const storageKey = 'warlord-chess.audio';
 
 function readSettings() {
@@ -13,6 +14,7 @@ function readSettings() {
     return {
       music: volume(saved?.music, defaults.music),
       effects: volume(saved?.effects, defaults.effects),
+      voice: volume(saved?.voice, defaults.voice),
       muted: saved?.muted === true,
     };
   } catch { return defaults; }
@@ -25,8 +27,9 @@ function createPlayer() {
   const context = new AudioContext({ latencyHint: 'interactive' });
   const music = context.createGain();
   const effects = context.createGain();
-  music.connect(context.destination);
-  effects.connect(context.destination);
+  const dialogue = createDialogue(context, decode);
+  music.connect(dialogue.backing);
+  effects.connect(dialogue.backing);
   const voices = new Set<AudioBufferSourceNode>();
   let samples: Promise<AudioBuffer | undefined> | undefined;
   let generation = 0;
@@ -83,6 +86,7 @@ function createPlayer() {
     const now = context.currentTime;
     const musicVolume = settings.muted ? 0 : settings.music / 100;
     const effectVolume = settings.muted ? 0 : settings.effects / 100;
+    dialogue.volume(settings.muted ? 0 : settings.voice / 100);
     music.gain.setTargetAtTime(musicVolume, now, .035);
     effects.gain.setTargetAtTime(effectVolume, now, .012);
     if (effectVolume) {
@@ -111,25 +115,35 @@ function createPlayer() {
   function visibility() {
     if (document.hidden) {
       stopEffects();
+      dialogue.reset();
       void context.suspend().catch(() => {});
     } else if (context.state !== 'running') {
       void context.resume().catch(() => {});
     }
   }
 
-  return { sync, play, stopEffects, visibility, close: () => context.close() };
+  return { sync, play, dialogue, stopEffects, visibility, close: () => context.close() };
 }
 
 let player: ReturnType<typeof createPlayer> | undefined;
 let track: Track = 'menu';
 
 export function playCue(cue: Cue, delay = 0) {
-  if (cue === 'undo' || cue === 'start') player?.stopEffects();
+  if (cue === 'undo' || cue === 'start') {
+    player?.stopEffects();
+    player?.dialogue.reset();
+  }
   player?.play(cue, delay);
+}
+
+export function playVoice(key: string, options?: VoiceOptions) {
+  const { muted, voice } = useSound.getState();
+  if (!muted && voice) void player?.dialogue.play(key, options);
 }
 
 export function setTrack(next: Track) {
   if (track === next) return;
+  player?.dialogue.reset();
   track = next;
   player?.sync(track);
 }
@@ -155,6 +169,7 @@ export function installPlayer() {
     unsubscribe();
     for (const event of gestures) document.removeEventListener(event, unlock, true);
     document.removeEventListener('visibilitychange', visibility);
+    player?.dialogue.reset();
     void player?.close();
     player = undefined;
   };
