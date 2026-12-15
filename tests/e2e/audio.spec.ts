@@ -67,17 +67,19 @@ test('手机点按只触发一次落子，两端同步音效，刷新不重播',
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
   await button(red, '项羽').tap();
+  await expect.poll(() => redCount('voice')).toBe(1);
   await button(black, '刘邦').click();
+  await expect.poll(() => blackCount('voice')).toBe(1);
   await expect.poll(() => redCount('music')).toBe(1);
   await expect.poll(() => blackCount('music')).toBe(1);
   await button(red, '确认选择').tap();
   await expect(black.getByText('对手已就绪')).toBeVisible();
-  expect(await redCount('voice')).toBe(0);
-  expect(await blackCount('voice')).toBe(0);
+  expect(await redCount('voice')).toBe(1);
+  expect(await blackCount('voice')).toBe(1);
   await button(black, '确认选择').click();
   await expect.poll(() => redCount('music')).toBe(2);
-  await expect.poll(() => redCount('voice'), { timeout: 8000 }).toBe(2);
-  await expect.poll(() => blackCount('voice')).toBe(2);
+  await expect.poll(() => redCount('voice'), { timeout: 8000 }).toBe(3);
+  await expect.poll(() => blackCount('voice')).toBe(3);
   const board = red.getByTestId('chess-board');
   await expect(board.locator('canvas').first()).toBeVisible();
   const scale = (await board.boundingBox())!.width / BOARD_WIDTH;
@@ -86,8 +88,8 @@ test('手机点按只触发一次落子，两端同步音效，刷新不重播',
     await board.tap({ position: { x: x * scale, y: y * scale } });
   }
   await expect.poll(() => blackCount('move')).toBe(1);
-  await expect.poll(() => redCount('voice')).toBe(3);
-  await expect.poll(() => blackCount('voice')).toBe(3);
+  await expect.poll(() => redCount('voice')).toBe(4);
+  await expect.poll(() => blackCount('voice')).toBe(4);
   expect(await redCount('pick')).toBe(1);
   expect(await redCount('move')).toBe(1);
   await expect(red.getByText('不是您的回合！')).toHaveCount(0);
@@ -118,15 +120,17 @@ test('图鉴支持切换台词，悬停和关闭语音不加载配音', async ({
   await openHome(page);
   await button(page, '武将图鉴').click();
   await button(page, '虞姬').hover();
+  await button(page, '虞姬').focus();
   expect(loaded).toEqual([]);
-  await button(page, '虞姬').click();
-  await button(page, '试听出场').click();
+  await page.keyboard.press('Enter');
   await expect(page.getByText('「' + lines.yuji[0] + '」')).toBeVisible();
+  await button(page, '虞姬').click();
+  await expect(page.getByText('「' + lines.yuji[1] + '」')).toBeVisible();
   for (const text of lines.yuji_huahun) {
     await button(page, '试听花魂').click();
     await expect(page.getByText('「' + text + '」')).toBeVisible();
   }
-  expect(loaded).toEqual(['yuji-1.mp3', 'yuji_huahun-1.mp3', 'yuji_huahun-2.mp3']);
+  expect(loaded).toEqual(['yuji-1.mp3', 'yuji-2.mp3', 'yuji_huahun-1.mp3', 'yuji_huahun-2.mp3']);
   await button(page, '关闭').click();
   await button(page, '声音设置').click();
   await page.getByRole('slider', { name: '武将语音' }).fill('0');
@@ -139,11 +143,11 @@ test('图鉴支持切换台词，悬停和关闭语音不加载配音', async ({
   await button(page, '虞姬').click();
   await button(page, '开始游戏').click();
   await expect(page.getByTestId('chess-board')).toBeVisible();
-  expect(await count('voice')).toBe(3);
-  expect(loaded).toHaveLength(3);
+  expect(await count('voice')).toBe(4);
+  expect(loaded).toHaveLength(4);
 });
 
-test('同屏仅预览不说话，确认阵容后红黑双方依次自动出场', async ({ page }) => {
+test('同屏点选和换将时立即说话，开局时双方依次播放下一句', async ({ page }) => {
   const count = await recordSounds(page);
   const requests: string[] = [];
   page.on('request', req => {
@@ -152,13 +156,39 @@ test('同屏仅预览不说话，确认阵容后红黑双方依次自动出场',
   await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '刘邦').click();
+  await expect.poll(() => count('voice')).toBe(1);
   await button(page, '虞姬').click();
+  await expect.poll(() => count('voice')).toBe(2);
   await button(page, '红方 · 刘邦').click();
   await button(page, '韩信').click();
-  expect(requests).toEqual([]);
+  await expect.poll(() => count('voice')).toBe(3);
+  expect(requests).toEqual(['liubang-1.mp3', 'yuji-1.mp3', 'hanxin-1.mp3']);
   await button(page, '开始游戏').click();
-  await expect.poll(() => count('voice'), { timeout: 8000 }).toBe(2);
-  expect(requests).toEqual(['hanxin-1.mp3', 'yuji-1.mp3']);
+  await expect.poll(() => count('voice'), { timeout: 8000 }).toBe(5);
+  expect(requests.slice(3)).toEqual(['hanxin-2.mp3', 'yuji-2.mp3']);
+});
+
+test('快速切换武将时，较晚加载的上一位武将不会打断当前语音', async ({ page }) => {
+  const count = await recordSounds(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const first = '**/audio/voices/xiangyu-1.mp3';
+  await page.route(first, async route => {
+    await gate;
+    await route.continue();
+  });
+  await openHome(page);
+  await button(page, '武将图鉴').click();
+  const pending = page.waitForRequest(first);
+  await button(page, '项羽').click();
+  await pending;
+  await button(page, '张良').click();
+  await expect(page.getByText('「' + lines.zhangliang[0] + '」')).toBeVisible();
+  const finished = page.waitForResponse(first);
+  release();
+  await (await finished).finished();
+  await expect(button(page, '试听出场')).toHaveAttribute('data-playing', 'false');
+  expect(await count('voice')).toBe(1);
 });
 
 test('所有武将与技能的两条台词均可在浏览器里解码', async ({ page }) => {
