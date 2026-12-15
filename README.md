@@ -36,6 +36,7 @@
 - **走棋**　点选棋子后，绿点可走，绿圈可吃。键盘用方向键移动光标，回车选子或落子，Esc 取消。
 - **发动技能**　按提示点「发动」并选择目标。技能里的「移动」只能走空位，「行动」也能吃子。被将军时可以反将，详见[反将与吃子判例](docs/hero-skills.md#反将与吃子)。
 - **声音**　联机预选时只有自己能听到台词。开局后双方依次出场，技能生效时自动播放语音。右上角可分别调节配乐、音效和语音。
+- **动效**　技能生效时，棋盘会标出落点，河界短暂显示武将和技能名。点击右上角的声音图标可以关闭「首页与技能特效」。系统开启减少动态效果时会自动关闭。
 
 <details>
 <summary><strong>联机用时、掉线和换设备续局</strong></summary>
@@ -88,7 +89,7 @@ npm run dev
 | 页面与棋盘 | [React 入口](src/main.tsx) · [首页和房间](src/app) · [Konva 棋盘](src/components/game/board) |
 | 共享棋规 | [回合与胜负](src/lib/gameManager.ts) · [走法校验](src/lib/moveValidator.ts) · [武将定义](src/lib/heroes.ts) · [技能结算](src/lib/skillEngine.ts) |
 | 双人联机 | [客户端状态](src/store/gameStore.ts) · [请求协议](src/lib/multiplayer/protocol.ts) · [服务端校验](server/actions.ts) · [房间存储](server/roomStore.ts) |
-| 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [语音触发](src/audio/skillVoice.ts) · [音频文件](public/audio) |
+| 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [技能音画触发](src/effects/skillCue.ts) · [音频文件](public/audio) |
 
 <details>
 <summary><strong>部署到 Vercel 或自建服务器</strong></summary>

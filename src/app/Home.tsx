@@ -9,6 +9,8 @@ import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { RoomSetup } from './RoomSetup';
 import { Announcement } from './Announcement';
+import { RiverScene } from './RiverScene';
+import { useEffects } from '@/effects/preferences';
 
 function useLastMatch(enabled: boolean) {
   // undefined while checking, null once there is no game to resume.
@@ -39,6 +41,7 @@ function useLastMatch(enabled: boolean) {
 }
 
 export default function Home({ openRoom }: { openRoom(id: string): void }) {
+  const { active } = useEffects();
   const phase = useGameStore(state => state.gameState?.gamePhase);
   const match = useLastMatch(phase === GamePhase.HERO_SELECTION);
   const initializeGame = useGameStore(state => state.initializeGame);
@@ -84,7 +87,8 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
   return (
     <main data-testid="game-container">
       {phase === GamePhase.HERO_SELECTION ? (
-        <section className="cover">
+        <section className="cover" data-motion={active}>
+          {active && <RiverScene />}
           <div className="cover-tools">
             <Announcement canAutoOpen={match === null} />
             <SoundSettings />

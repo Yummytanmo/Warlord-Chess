@@ -6,6 +6,7 @@ import { GamePhase, PlayerColor, type Position } from '@/types/game';
 import { BackgroundLayer } from './BackgroundLayer';
 import { HighlightLayer } from './HighlightLayer';
 import { PieceLayer } from './PieceLayer';
+import { SkillEffects } from './SkillEffects';
 import { BOARD_WIDTH, BOARD_HEIGHT, getDisplayPos, isValidGridPosition, pieceText, pixelToGrid } from './constants';
 
 const arrows: Record<string, [number, number]> = {
@@ -97,6 +98,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
         </Stage>
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}
           selectedPieceId={active?.id} flipBoard={flipBoard} />
+        <SkillEffects game={gameState} flip={flipBoard} />
       </>}
     </div>
   );

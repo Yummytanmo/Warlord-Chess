@@ -42,7 +42,7 @@ npm run dev
 | 调整技能目标、触发时机或吃子效果 | [目标与提示](src/lib/skillTargets.ts) · [技能结算](src/lib/skillEngine.ts) · [棋子离场与复原](src/lib/pieceEffects.ts) |
 | 改进选将、技能面板或棋盘交互 | [界面组件](src/components/game) · [棋盘](src/components/game/board) · [本地状态](src/store/gameStore.ts) |
 | 修改房间操作、计时或重连 | [消息类型](src/types/multiplayer.ts) · [协议校验](src/lib/multiplayer/protocol.ts) · [棋钟](src/lib/multiplayer/clock.ts) · [房间服务](server/roomService.ts) |
-| 修改音效、武将语音或公告 | [音频播放](src/audio/player.ts) · [技能语音](src/audio/skillVoice.ts) · [公告与群信息](src/app/releaseNotes.ts) |
+| 修改音效、武将语音或公告 | [音频播放](src/audio/player.ts) · [技能音画触发](src/effects/skillCue.ts) · [公告与群信息](src/app/releaseNotes.ts) |
 
 发布新公告时更新 `release.id`，读过上期公告的玩家就会看到新弹窗。仅修改错别字时可以沿用原 ID。
 

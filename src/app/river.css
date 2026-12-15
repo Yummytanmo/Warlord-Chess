@@ -1,0 +1,133 @@
+/* Paint only inside the landscape. The menu and controls stay on their own plane. */
+.cover { position: relative; isolation: isolate; }
+.river-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.valley-mist {
+  position: absolute;
+  width: 65%;
+  height: 17%;
+  top: 65%;
+  left: -13%;
+  background:
+    radial-gradient(ellipse 43% 16% at 44% 51%, #fff5d8b8, transparent),
+    radial-gradient(ellipse 32% 29% at 68% 65%, #ffeac68f, transparent),
+    radial-gradient(ellipse 30% 32% at 35% 44%, #fff5da99, transparent);
+  animation: valley-breeze 14s ease-in-out infinite alternate;
+}
+.valley-mist.east { left: 50%; top: 62%; animation-duration: 19s; animation-delay: -12s; }
+.river-light {
+  position: absolute;
+  bottom: -1%;
+  left: 44%;
+  width: 13%;
+  height: 9%;
+  background: radial-gradient(ellipse at center, #fff5a686, transparent 69%);
+  animation: water-glow 4.7s ease-in-out infinite alternate;
+}
+.river-light i {
+  position: absolute;
+  width: 17%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffffef, transparent);
+  box-shadow: 0 0 4px #ffd383;
+  animation: river-glint linear infinite;
+}
+.wild-geese {
+  position: absolute;
+  width: clamp(90px, 10vw, 170px);
+  height: 7%;
+  top: 71%;
+  fill: #51362b;
+  animation: cross-valley 32s -11s linear infinite;
+}
+.wild-geese svg {
+  position: absolute;
+  animation: wing-beat 1.85s ease-in-out infinite;
+}
+.gold-dust, .wind-leaf {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 55% 15%;
+  background: #ffe693;
+  box-shadow: 0 0 5px 1px #f7aa37;
+  animation: ember-rise var(--flight) var(--offset) linear infinite;
+}
+.wind-leaf {
+  width: clamp(16px, 1.7vw, 32px);
+  height: auto;
+  aspect-ratio: 1.9;
+  border-radius: 98% 0 96% 5%;
+  background: linear-gradient(155deg, #c45529 43%, #ed9347 48%, #97301c 54%, #b3381e);
+  box-shadow: inset -2px 0 2px #8e2516;
+  animation-name: leaf-fall;
+}
+.river-scene :nth-child(8n + 1).wind-leaf { width: clamp(10px, 1vw, 18px); }
+body:has(.sheet-shade) .river-scene * { animation-play-state: paused; }
+
+.cover[data-motion=true] .menu h1 { animation: ink-title .74s cubic-bezier(.16,.7,.23,1) backwards; }
+.cover[data-motion=true] .brand-mark { animation: emblem-in .57s cubic-bezier(.2,.7,.25,1) backwards; }
+.cover[data-motion=true] .subtitle { animation: inscription .8s .12s ease-out backwards; }
+.cover[data-motion=true] .banner span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 29%, #fff2bd17 39%, #ffefae59 47%, transparent 60%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.cover[data-motion=true] .banner:is(:hover,:focus-visible) span::after {
+  animation: gold-leaf .65s ease-out;
+}
+.cover[data-motion=true] .banner svg:last-child { transition: transform .25s; }
+.cover[data-motion=true] .banner:is(:hover,:focus-visible) svg:last-child { transform: translateX(4px); }
+
+@media (max-aspect-ratio: 11/10) {
+  .valley-mist { top: 25%; height: 14%; width: 94%; left: -30%; }
+  .valley-mist.east { top: 26%; left: 30%; }
+  .wild-geese { top: 33%; width: 22%; }
+  .river-light { height: 5%; width: 22%; left: 40%; }
+  .gold-dust:nth-child(3n) { display: none; }
+}
+@keyframes valley-breeze {
+  from { transform: translate(-11%, 12%) scale(.9); opacity: .32; }
+  to { transform: translate(17%, -6%) scale(1.25); opacity: .9; }
+}
+@keyframes water-glow { from { opacity: .43; } }
+@keyframes river-glint {
+  0%, 100% { opacity: 0; transform: scaleX(.1); }
+  40% { opacity: .9; transform: translateX(28%) scaleX(1.45); }
+}
+@keyframes cross-valley {
+  0% { transform: translate(8vw, 0) scale(.6); opacity: 0; }
+  25% { opacity: .8; }
+  58% { transform: translate(51vw, -1.6vh); opacity: .74; }
+  100% { transform: translate(85vw, -6vh) scale(.68); opacity: 0; }
+}
+@keyframes wing-beat {
+  0%, 62%, 100% { transform: scaleY(.86); }
+  28% { transform: translateY(-10%) scaleY(-.66); }
+}
+@keyframes leaf-fall {
+  0% { transform: translate(-5vw, -6vh) rotate(15deg); opacity: 0; }
+  18% { opacity: .9; }
+  27% { transform: translate(var(--gust), 24vh) scale(var(--size)) rotate(136deg) rotateX(62deg); }
+  48% { transform: translate(-3vw, 48vh) rotate(45deg) rotateX(160deg); }
+  72% { transform: translate(var(--gust), 76vh) scale(var(--size)) rotate(235deg) rotateX(245deg); opacity: .8; }
+  100% { transform: translate(0, 105vh) rotate(142deg) rotateX(360deg); opacity: 0; }
+}
+@keyframes ember-rise {
+  0% { transform: translate(0, 104vh); opacity: 0; }
+  22%, 60% { opacity: .87; }
+  50% { transform: translate(var(--gust), 57vh) scale(var(--size)) rotate(135deg); }
+  100% { transform: translate(-5vw, 2vh) scale(.35) rotate(320deg); opacity: 0; }
+}
+@keyframes ink-title { from { opacity: 0; transform: translateY(-6px) scale(1.08); } }
+@keyframes emblem-in { from { transform: rotate(-38deg) scale(.4); } }
+@keyframes inscription { from { opacity: 0; transform: scaleX(.52); } }
+@keyframes gold-leaf { to { transform: translateX(105%); } }

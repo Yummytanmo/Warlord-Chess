@@ -372,6 +372,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .sound-level span { color: var(--red); font-size: 14px; font-variant-numeric: tabular-nums; }
 .sound-level input { grid-column: 1 / -1; cursor: pointer; width: 100%; height: 28px; accent-color: var(--red); }
 .sound-sheet footer { justify-content: space-between; }
+.motion-switch {
+  display: flex; width: 100%; justify-content: space-between; align-items: center;
+  min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600;
+}
+.motion-switch:disabled { color: var(--muted-ink); }
+.motion-switch span { width: 40px; padding: 3px; border-radius: 16px; background: #867b6c; }
+.motion-switch span::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: white; }
+.motion-switch[aria-checked=true] span { background: #236453; }
+.motion-switch[aria-checked=true] span::before { transform: translateX(18px); }
 .sound-samples { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .sound-sheet footer .primary { flex-shrink: 0; padding-inline: 12px; }
 .sound-sheet .plain { display: flex; gap: 6px; align-items: center; padding-inline: 0; }

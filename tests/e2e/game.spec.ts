@@ -142,6 +142,28 @@ test('跳炮吃马时棋子在两格之间滑行，悔棋可直接打断动画',
   await expect(board.locator('.impact')).toHaveCount(0);
 });
 
+test('手机上关闭特效后刷新仍生效，系统减少动效时优先遵循系统设置', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHome(page);
+  const scene = page.locator('.river-scene');
+  const toggle = page.getByRole('switch', { name: '首页与技能特效' });
+  await expect(scene).toBeVisible();
+  await button(page, '声音设置').click();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.reload();
+  await button(page, '声音设置').click();
+  await expect(scene).toHaveCount(0);
+  await toggle.click();
+  await expect(scene).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(toggle).toBeDisabled();
+  await expect(scene).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(toggle).toBeChecked();
+  await expect(scene).toBeVisible();
+});
+
 test('减少动态效果时直接落子，棋盘不启动过渡动画', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startLocal(page);
@@ -151,6 +173,10 @@ test('减少动态效果时直接落子，棋盘不启动过渡动画', async ({
   await expect(page.getByText('(1 步)')).toBeVisible();
   expect(await board.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(board.locator('.stone:visible')).toHaveCount(31);
+  await square(page, 2, 3);
+  await square(page, 2, 5);
+  await expect(page.getByText('(2 步)')).toBeVisible();
+  await expect(board.locator('.skill-fx')).toHaveCount(0);
 });
 
 test('无效房间可返回首页', async ({ page }) => {
@@ -174,6 +200,30 @@ async function startOnline(red: Page, black: Page, redHero = '张良') {
   await expect(red.getByText('您的回合 · 红方')).toBeVisible();
   await expect(black.getByText('对手回合 · 红方')).toBeVisible();
 }
+
+test('联机技能特效随棋盘翻转，两端都能在动画结束前继续下棋', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  await startOnline(red, black, '项羽');
+  for (const player of [red, black]) {
+    await player.addStyleTag({ content: '.skill-fx { animation-play-state: paused !important; }' });
+  }
+  await square(red, 2, 6);
+  await square(red, 2, 4);
+  for (const [player, x, y] of [[red, 2, 4], [black, 6, 5]] as const) {
+    const effect = player.locator('.skill-fx[data-skill="xiangyu_beishui"]');
+    const point = gridToPixel(x, y);
+    await expect(effect.locator('.skill-seal')).toHaveText('红');
+    await expect(effect.locator('.shockwave.inner').locator('..'))
+      .toHaveAttribute('transform', `translate(${point.x} ${point.y})`);
+    await expect(effect).toHaveCSS('pointer-events', 'none');
+  }
+  await square(black, 0, 6);
+  await square(black, 0, 5);
+  await expect(red.getByText('您的回合 · 红方')).toBeVisible();
+  await expect(red.locator('.skill-fx')).toHaveCount(0);
+  await expect(black.locator('.skill-fx')).toHaveCount(0);
+  await black.close();
+});
 
 test('建房选黑方和超快棋，手机开局可见双钟，换手加秒且刷新不重置', async ({ page: black, browser }) => {
   await black.setViewportSize({ width: 375, height: 780 });

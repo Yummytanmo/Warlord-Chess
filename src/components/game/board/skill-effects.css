@@ -1,0 +1,116 @@
+.skill-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  container-type: inline-size;
+  color: #bc3c17;
+  animation: skill-fade 1080ms ease-out both;
+}
+.skill-fx.liubang { color: #b47710; }
+.skill-fx.hanxin { color: #127565; }
+.skill-fx.xiaohe { color: #426891; }
+.skill-fx.zhangliang { color: #544086; }
+.skill-fx.fankuai { color: #b63223; }
+.skill-fx.yuji { color: #bd295d; }
+.skill-field, .skill-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+.skill-trail path { stroke-dasharray: 1; animation: trace-move 430ms ease-out both; }
+.shockwave { animation: skill-wave 600ms 60ms ease-out both; }
+.shockwave.inner { animation-delay: 106ms; }
+.gold-spark { animation: skill-spark 550ms 95ms cubic-bezier(.15,.62,.32,1) both; }
+.petal { animation: scatter 780ms ease-out both; }
+.blossom { animation: orbit 940ms ease-out both; }
+.orbit, .moon { animation: orbit 820ms 55ms cubic-bezier(.19,.81,.18,1) both; }
+.array, .guard { animation: imprint 770ms ease-out both; }
+.slashes { animation: imprint 480ms ease-out both; }
+.wings { animation: flare 650ms 65ms ease-out both; }
+
+/* The banner is centred on the free part of the river in either orientation. */
+.skill-title {
+  position: absolute;
+  width: 68%;
+  height: 10.4%;
+  left: 16%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8cqw;
+  animation: brush-stroke 300ms cubic-bezier(.22,.76,.36,1) both;
+}
+.skill-title .portrait {
+  width: 8.7cqw;
+  border-radius: 50%;
+  box-shadow: 0 0 0 .32cqw #efd194, 0 0 0 .65cqw #4a3620;
+}
+.skill-title .brush {
+  position: relative;
+  line-height: 1;
+  color: #ffe1a1;
+  font-size: 7.6cqw;
+  letter-spacing: .05em;
+  text-shadow: 0 .35cqw #73320c;
+  animation: reveal-name .32s .08s ease-out backwards;
+}
+.skill-title .caster {
+  font-size: 4.75cqw;
+  color: #fff4cd;
+  padding-right: 1.7cqw;
+  border-right: 1px solid #c09759;
+}
+.skill-seal {
+  background: #aa2716;
+  font: 400 3.7cqw/1 Brush, KaiTi, serif;
+  color: #fff0d2;
+  border: 1px solid currentColor;
+  padding: .34cqw;
+  border-radius: .45cqw;
+  box-shadow: 0 0 0 1px #8a2514;
+  transform: rotate(8deg);
+  animation: imprint-side 280ms 190ms ease-out backwards;
+}
+.skill-seal.black { background: #234540; box-shadow: 0 0 0 1px #3c6463; }
+@keyframes skill-fade { 0%, 80% { opacity: 1; } to { opacity: 0; } }
+@keyframes brush-stroke {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-5%); }
+  to { clip-path: inset(0); transform: none; }
+}
+@keyframes reveal-name { from { transform: scale(1.35); opacity: 0; } }
+@keyframes imprint-side { from { transform: rotate(-15deg) scale(2); opacity: 0; } }
+@keyframes trace-move {
+  0% { stroke-dashoffset: 1; }
+  45% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes skill-wave {
+  from { transform: scale(.4); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: scale(1.88); opacity: 0; }
+}
+@keyframes skill-spark {
+  from { transform: scale(.65); opacity: 0; }
+  12% { opacity: 1; }
+  to { transform: translateY(-57px) scaleY(.58); opacity: 0; }
+}
+@keyframes scatter {
+  from { transform: scale(.5); }
+  to { transform: translate(15px,-68px) rotate(36deg) scale(.65); opacity: 0; }
+}
+@keyframes orbit {
+  from { transform: scale(.55) rotate(-110deg); opacity: 0; }
+  28%, 53% { opacity: 1; }
+  to { transform: scale(1.24) rotate(90deg); opacity: 0; }
+}
+@keyframes imprint {
+  from { transform: scale(1.75); opacity: 0; }
+  22% { transform: scale(.95); opacity: 1; }
+  55% { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.2); opacity: 0; }
+}
+@keyframes flare {
+  from { transform: scale(.38,.58); opacity: 0; }
+  25% { transform: scale(1.06); opacity: 1; }
+  55% { opacity: 1; }
+  to { transform: translateY(-22px) scale(1.5,.55); opacity: 0; }
+}
