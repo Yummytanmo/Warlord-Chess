@@ -17,6 +17,8 @@ npm run dev
 
 打开 [本地游戏](http://localhost:3000)。开发和生产都使用同源的 `/api/room`，可通过环境变量 `PORT` 修改默认端口 3000。
 
+首页公告、更新日志和反馈群信息在 [releaseNotes.ts](src/app/releaseNotes.ts) 中维护。每次发布新公告时更新 `release.id`，已读过旧公告的玩家就能再次看到弹窗。
+
 | 命令 | 用途 |
 | --- | --- |
 | `npm test` | 运行 Vitest 单元、属性和集成测试，联机用例自动分配本机端口 |

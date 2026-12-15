@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHome } from './home';
 import { BOARD_WIDTH, gridToPixel } from '../../src/components/game/board/constants';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -12,7 +13,7 @@ async function square(page: Page, x: number, y: number) {
 }
 
 async function startLocal(page: Page) {
-  await page.goto('/');
+  await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '刘邦').click();
   await button(page, '项羽').click();
@@ -41,7 +42,7 @@ test('同屏对战可以落子、悔棋、认输、再开和重选', async ({ pa
 });
 
 test('双方可单独换将，重新开局前可取消并保留棋谱', async ({ page }) => {
-  await page.goto('/');
+  await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '张良').click();
   await button(page, '项羽').click();
@@ -156,11 +157,12 @@ test('无效房间可返回首页', async ({ page }) => {
   await page.goto('/room/missing');
   await expect(page.getByRole('alert')).toHaveText('房间不存在或已过期');
   await page.getByRole('link', { name: '返回首页' }).click();
+  await button(page, '知道了').click();
   await expect(button(page, '联机对弈')).toBeVisible();
 });
 
 async function startOnline(red: Page, black: Page, redHero = '张良') {
-  await red.goto('/');
+  await openHome(red);
   await button(red, '联机对弈').click();
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
@@ -175,7 +177,7 @@ async function startOnline(red: Page, black: Page, redHero = '张良') {
 
 test('建房选黑方和超快棋，手机开局可见双钟，换手加秒且刷新不重置', async ({ page: black, browser }) => {
   await black.setViewportSize({ width: 375, height: 780 });
-  await black.goto('/');
+  await openHome(black);
   await button(black, '联机对弈').click();
   await expect(black.getByRole('button', { name: /^快棋/ })).toHaveAttribute('aria-pressed', 'true');
   await button(black, '黑方后手').click();
@@ -225,6 +227,7 @@ test('首页续局和跨设备召回都保留原来的执方、兵符和棋谱',
   await expect(invite).toBeVisible();
   await expect(button(red, '继续未完成的对局')).toContainText('红方 · 韩信 · 1 步');
   const nextTab = await red.context().newPage();
+  await red.evaluate(() => localStorage.removeItem('warlord-chess.announcement'));
   await red.close();
   await nextTab.goto('/');
   await button(nextTab, '继续未完成的对局').click();
@@ -281,7 +284,7 @@ test('网络恢复后自动补齐离线期间的棋谱和回合，结束后清�
 
 test('换设备时即使续局响应丢失，也能找回已准备的座位', async ({ page: red, browser }) => {
   const black = await browser.newPage();
-  await red.goto('/');
+  await openHome(red);
   await button(red, '联机对弈').click();
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
@@ -312,7 +315,7 @@ test('换设备时即使续局响应丢失，也能找回已准备的座位', as
 
 test('选将时撤回再同意换边，保留已准备的武将并按新视角行棋', async ({ page: host, browser }) => {
   const guest = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
-  await host.goto('/');
+  await openHome(host);
   await button(host, '联机对弈').click();
   await button(host, '创建房间').click();
   await expect(host.getByText('等待对手加入')).toBeVisible();
@@ -349,7 +352,7 @@ test('选将时撤回再同意换边，保留已准备的武将并按新视角�
 
 test('刷新后可以取消准备再换将，双方看到的就绪状态同步', async ({ page: red, browser }) => {
   const black = await browser.newPage({ viewport: { width: 320, height: 600 }, hasTouch: true });
-  await red.goto('/');
+  await openHome(red);
   await button(red, '联机对弈').click();
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
@@ -417,7 +420,7 @@ test('房间满员后拒绝第三人，提和须经对方同意', async ({ page:
 });
 
 test('技能标签支持悬停和键盘查看，Esc 只收起解释', async ({ page }) => {
-  await page.goto('/');
+  await openHome(page);
   await button(page, '武将图鉴').click();
   await button(page, '樊哙').click();
   const tip = page.getByRole('tooltip');
@@ -446,7 +449,7 @@ test.describe('触屏技能标签', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 660 } });
 
   test('查看可用和禁用技能不发动技能，也不中断选点', async ({ page }) => {
-    await page.goto('/');
+    await openHome(page);
     await button(page, '同屏对弈').tap();
     await button(page, '韩信').tap();
     const locked = button(page, '锁定技能说明');
@@ -477,7 +480,7 @@ test.describe('触屏技能标签', () => {
 
 test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.goto('/');
+  await openHome(page);
   await button(page, '武将图鉴').click();
   await button(page, '韩信').click();
   await expect(page.getByText('益善')).toBeVisible();
@@ -520,7 +523,7 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
 
 test('联机连走与选择目标在双方同步，黑方刷新后保留技能消耗', async ({ page: red, browser }) => {
   const black = await browser.newPage();
-  await red.goto('/');
+  await openHome(red);
   await button(red, '联机对弈').click();
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
@@ -548,7 +551,7 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
 });
 
 test('决胜开局即可发动，额外走将与运筹后仍能正常行动', async ({ page }) => {
-  await page.goto('/');
+  await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '张良').click();
   await button(page, '韩信').click();
@@ -567,7 +570,7 @@ test('决胜开局即可发动，额外走将与运筹后仍能正常行动', as
 });
 
 test('虞姬失马选择同名子，被吃子原位已有进攻棋子时不种花', async ({ page }) => {
-  await page.goto('/');
+  await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '刘邦').click();
   await button(page, '虞姬').click();
@@ -590,7 +593,7 @@ test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => 
 
 test('虞姬吃卒后在原位种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.goto('/');
+  await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '虞姬').click();
   await button(page, '刘邦').click();

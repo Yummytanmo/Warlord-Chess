@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHome } from './home';
 
 async function launch(page: Page) {
   await page.getByRole('button', { name: '联机对弈', exact: true }).click();
@@ -11,7 +12,7 @@ test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入
   const guest = await browser.newPage();
   for (const client of [page, guest]) {
     await client.routeWebSocket(/.*/, route => route.close());
-    await client.goto('/');
+    await openHome(client);
   }
   await launch(page);
   await expect(waiting(page)).toBeVisible();
@@ -36,7 +37,7 @@ test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入
 test('连接失败会重试，连续失败时提示服务问题，恢复后能再次建房', async ({ page }) => {
   let attempts = 0;
   await page.route(path, route => ++attempts <= 2 ? route.abort() : route.continue());
-  await page.goto('/');
+  await openHome(page);
   await launch(page);
   await expect(page.getByText('重连中…')).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('联机服务暂不可用');
@@ -51,7 +52,7 @@ test('取消连接不会留下排队的建房请求', async ({ page }) => {
     if (route.request().postDataJSON().op === 'create' && ++attempts === 1) return;
     return route.continue();
   });
-  await page.goto('/');
+  await openHome(page);
   await launch(page);
   await expect.poll(() => attempts).toBe(1);
   await page.getByRole('button', { name: '取消连接' }).click();
@@ -69,7 +70,7 @@ test('服务端已建房但首个响应丢失，重试仍返回同一房间', as
     if (rooms.length === 1) return route.abort();
     return route.fulfill({ response });
   });
-  await page.goto('/');
+  await openHome(page);
   await launch(page);
   await expect(waiting(page)).toBeVisible();
   expect(rooms).toEqual([rooms[0], rooms[0]]);
@@ -77,7 +78,7 @@ test('服务端已建房但首个响应丢失，重试仍返回同一房间', as
 });
 
 test('离线给出提示，恢复网络后自动同步对手加入', async ({ page, context, browser }) => {
-  await page.goto('/');
+  await openHome(page);
   await page.evaluate(() => {
     sessionStorage.setItem('chess_session_id', 'x'.repeat(160));
     sessionStorage.setItem('display_name', 'y'.repeat(70));
@@ -123,7 +124,7 @@ test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将'
       drop = () => void ws.close();
     });
   });
-  await page.goto('/');
+  await openHome(page);
   await launch(page);
   await expect(waiting(page)).toBeVisible();
   await expect.poll(() => !!notify && syncs > 0).toBe(true);

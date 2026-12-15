@@ -350,15 +350,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   border-radius: 50%;
   color: #502e19;
 }
-.cover > .sound-toggle {
+.cover-tools {
   position: absolute;
   top: max(18px, env(safe-area-inset-top));
   right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cover-tools button {
   background: #fff4dccc;
   border: 1px solid #7e522671;
   box-shadow: inset 0 0 0 3px #fff4dd, inset 0 0 0 4px #bd965e6b, 0 3px 12px #482c1824;
 }
-.sound-toggle:hover { color: var(--red); background-color: var(--paper); }
+.sound-toggle:hover, .cover-tools button:hover { color: var(--red); background-color: var(--paper); }
 .sound-shade { z-index: 20; }
 .sound-sheet { z-index: 21; width: min(90vw, 360px); padding: 24px; overflow: auto; }
 .sound-sheet > header { padding-bottom: 3px; }

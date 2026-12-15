@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHome } from './home';
 import { clips } from '../../src/audio/clips';
 import { BOARD_WIDTH, gridToPixel } from '../../src/components/game/board/constants';
 
@@ -26,7 +27,7 @@ test('声音设置独立调节，刷新保留静音，解除静音才加载声�
   const count = await recordSounds(page);
   const loaded: string[] = [];
   page.on('request', request => { if (request.url().endsWith('.mp3')) loaded.push(request.url()); });
-  await page.goto('/');
+  await openHome(page);
   await button(page, '声音设置').click();
   await expect.poll(() => count('music')).toBe(1);
   await button(page, '试听落子').click();
@@ -53,7 +54,7 @@ test('手机点按只触发一次落子，两端同步音效，刷新不重播',
   const black = await browser.newPage();
   const redCount = await recordSounds(red);
   const blackCount = await recordSounds(black);
-  await red.goto('/');
+  await openHome(red);
   await button(red, '联机对弈').tap();
   await button(red, '创建房间').tap();
   await expect(red.getByText('等待对手加入')).toBeVisible();

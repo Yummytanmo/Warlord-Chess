@@ -8,17 +8,20 @@ import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { RoomSetup } from './RoomSetup';
+import { Announcement } from './Announcement';
 
-function ContinueMatch({ openRoom, disabled }: { openRoom(id: string): void; disabled: boolean }) {
-  const [match, setMatch] = useState<Awaited<ReturnType<typeof lastMatch>>>();
+function useLastMatch(enabled: boolean) {
+  // undefined while checking, null once there is no game to resume.
+  const [match, setMatch] = useState<Awaited<ReturnType<typeof lastMatch>> | null>();
   useEffect(() => {
+    if (!enabled) return;
     let lookup: AbortController;
     function refresh() {
       lookup?.abort();
       lookup = new AbortController();
       const { signal } = lookup;
       void lastMatch(signal).then(next => {
-        if (!signal.aborted) setMatch(next);
+        if (!signal.aborted) setMatch(next ?? null);
       }).catch(() => { /* Retry when the connection or tab returns. */ });
     }
     refresh();
@@ -31,20 +34,13 @@ function ContinueMatch({ openRoom, disabled }: { openRoom(id: string): void; dis
       window.removeEventListener('focus', refresh);
       window.removeEventListener('storage', refresh);
     };
-  }, []);
-  if (!match) return null;
-  return (
-    <button type="button" className="continue-match" aria-label="继续未完成的对局" disabled={disabled}
-      onClick={() => openRoom(match.roomId)}>
-      <Play size={18} aria-hidden />
-      <span>继续未完成的对局<small>{match.color === PlayerColor.RED ? '红方' : '黑方'} · {match.hero} · {match.moves} 步</small></span>
-      <ChevronRight size={18} aria-hidden />
-    </button>
-  );
+  }, [enabled]);
+  return match;
 }
 
 export default function Home({ openRoom }: { openRoom(id: string): void }) {
   const phase = useGameStore(state => state.gameState?.gamePhase);
+  const match = useLastMatch(phase === GamePhase.HERO_SELECTION);
   const initializeGame = useGameStore(state => state.initializeGame);
   const choosingHeroes = useGameStore(state => state.isHeroSelectionOpen);
   const attempt = useRef<AbortController | null>(null);
@@ -89,7 +85,10 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
     <main data-testid="game-container">
       {phase === GamePhase.HERO_SELECTION ? (
         <section className="cover">
-          <SoundSettings />
+          <div className="cover-tools">
+            <Announcement canAutoOpen={match === null} />
+            <SoundSettings />
+          </div>
           <div className="menu">
             <h1 className="brush">
               <img src="/art/logo.svg" className="brand-mark" width="112" height="112" alt="" />
@@ -97,7 +96,14 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
             </h1>
             <p className="subtitle">Warlord Chess</p>
             <div className="modes">
-              <ContinueMatch openRoom={openRoom} disabled={!!stage} />
+              {match && (
+                <button type="button" className="continue-match" aria-label="继续未完成的对局" disabled={!!stage}
+                  onClick={() => openRoom(match.roomId)}>
+                  <Play size={18} aria-hidden />
+                  <span>继续未完成的对局<small>{match.color === PlayerColor.RED ? '红方' : '黑方'} · {match.hero} · {match.moves} 步</small></span>
+                  <ChevronRight size={18} aria-hidden />
+                </button>
+              )}
               <HeroSelection />
               <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
