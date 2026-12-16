@@ -5,11 +5,13 @@ import { cleanName, heroStages, allStages, type Ranking } from '@/lib/ai/campaig
 import { getAllHeroes } from '@/lib/heroes';
 import { loadRanking, renamePlayer, syncPlayer, usePlayer } from '@/store/playerStore';
 import { Portrait } from '@/components/game/Portrait';
+import { PlayerAccess } from './PlayerAccess';
 import './campaign.css';
 
-function Profile() {
+function Profile({ manage }: { manage: boolean }) {
   const { name, persistent, syncing, pending, error, progress } = usePlayer();
-  const [draft, setDraft] = useState(name);
+  const [edited, setDraft] = useState<string>();
+  const draft = edited ?? name;
   const [saved, setSaved] = useState(false);
   const total = allStages().length;
   const cleared = Object.keys(progress).length;
@@ -17,7 +19,7 @@ function Profile() {
     <form className="profile-edit" onSubmit={event => {
       event.preventDefault();
       renamePlayer(draft);
-      setDraft(cleanName(draft));
+      setDraft(undefined);
       setSaved(true);
     }}>
       <label htmlFor="player-name">公开昵称</label>
@@ -26,6 +28,7 @@ function Profile() {
       <button className="primary" disabled={!cleanName(draft) || name === draft}>保存</button>
     </form>
     <p className="profile-note" role="status">{saved ? '昵称已保存。' : ''}最多 12 个字，在联机房间和闯关榜展示。</p>
+    {manage && <PlayerAccess unsaved={draft !== name} />}
     <div className="profile-total">
       <div><b>闯关进度</b><span>{cleared} / {total} 关</span></div>
       <progress aria-label="闯关进度" max={total} value={cleared} />
@@ -39,7 +42,7 @@ function Profile() {
         </div>;
       })}
     </div>
-    <p className="profile-note">{persistent ? '免注册，身份保存在当前浏览器。清除网站数据或更换设备会生成新身份。' : '当前浏览器无法保存身份，关闭页面后进度可能丢失。'}</p>
+    <p className="profile-note">{persistent ? '游客身份保存在当前浏览器。换设备前请保存恢复码，已绑定微信的玩家也可用微信登录。' : '当前浏览器无法保存身份，关闭页面后进度可能丢失。'}</p>
     {syncing ? <p role="status">正在同步…</p> : (pending.length > 0 || error) &&
       <button className="sync-retry" onClick={() => void syncPlayer()}><RefreshCw size={15} />有记录待同步，点击重试</button>}
   </>;
@@ -93,6 +96,7 @@ function Leaderboard() {
 
 export function PlayerPanel({ profile = false }: { profile?: boolean }) {
   const name = usePlayer(state => state.name);
+  const identity = usePlayer(state => state.key);
   const [showProfile, setShowProfile] = useState(profile);
   return (
     <Dialog.Root onOpenChange={open => { if (open) setShowProfile(profile); }}>
@@ -111,7 +115,7 @@ export function PlayerPanel({ profile = false }: { profile?: boolean }) {
             <button aria-pressed={showProfile} onClick={() => setShowProfile(true)}><UserRound size={16} />我的档案</button>
             <button aria-pressed={!showProfile} onClick={() => setShowProfile(false)}><Trophy size={16} />排行榜</button>
           </div>
-          <div className="sheet-body" key={String(showProfile)}>{showProfile ? <Profile /> : <Leaderboard />}</div>
+          <div className="sheet-body" key={String(showProfile)}>{showProfile ? <Profile key={identity} manage={profile} /> : <Leaderboard />}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

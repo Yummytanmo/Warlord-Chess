@@ -3,6 +3,7 @@ import { databaseUrl } from './database.js';
 import { PostgresBoard } from './boardStore.js';
 import { leaderboard, MemoryBoard, type BoardStore } from './leaderboard.js';
 import { readBody } from './readBody.js';
+import { wechatLogin } from './wechat.js';
 
 function configure() {
   const url = databaseUrl();
@@ -22,7 +23,7 @@ export function createBoardHandler(store?: BoardStore) {
     const body = await readBody(req, 192 * 1024).catch(() => null);
     try {
       store ??= configure();
-      const result = await leaderboard(store, body);
+      const result = await leaderboard(store, body, wechatLogin(req.headers.origin, req.headers['user-agent']));
       send('error' in result ? 400 : 200, result);
     } catch (error) {
       console.error('Leaderboard unavailable', (error as NodeJS.ErrnoException).code || 'database unavailable');

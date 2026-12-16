@@ -87,3 +87,59 @@ for (const store of boards) {
     expect(await board(other, 'yuji')).toMatchObject({ total: 0, rows: [] });
   });
 }
+
+for (const store of boards) {
+  it(store.constructor.name + ' 零通关也能恢复，多设备共享最佳步数，换码不退出其他设备', async () => {
+    const first = key();
+    const command = (op: string, token: string, args = {}) => leaderboard(store, { op, key: token, ...args });
+    const issue = async (token: string) => {
+      const result = await command('backup', token, { name: '云游客' });
+      if (!('code' in result) || !result.code) throw Error('未生成恢复码');
+      return result.code;
+    };
+    const code = await issue(first);
+    expect(code).toMatch(/^([A-Z2-9]{4}-){5}[A-Z2-9]{4}$/);
+    const login = await command('recover', key(), { code: code.toLowerCase().replaceAll('-', ' ') });
+    expect(login).toMatchObject({ name: '云游客', progress: {}, backedUp: true });
+    if (!('key' in login)) throw Error('未返回设备身份');
+    expect(login.key).not.toBe(first);
+    expect(await command('board', first)).not.toHaveProperty('me.rank');
+    await command('rename', login.key, { name: '同一个人' });
+    await leaderboard(store, { ...win, key: first });
+    expect(await command('profile', login.key)).toMatchObject({ name: '同一个人', progress: { [win.stage]: 5 } });
+    const next = await issue(login.key);
+    expect(await command('recover', key(), { code })).toHaveProperty('error');
+    const second = await command('recover', key(), { code: next });
+    if (!('key' in second)) throw Error('恢复失败');
+    expect(second).toMatchObject({ name: '同一个人', progress: { [win.stage]: 5 } });
+    const board = await command('board', second.key);
+    expect(board).toMatchObject({ me: { name: '同一个人', count: 1 } });
+    for (const secret of [first, login.key, second.key, code, next]) expect(JSON.stringify(board)).not.toContain(secret);
+    await command('logout', login.key);
+    expect(await command('profile', login.key)).toHaveProperty('error');
+    expect(await command('profile', second.key)).toMatchObject({ name: '同一个人' });
+  });
+
+  it(store.constructor.name + ' 微信首次绑定沿用游客成绩，网页和微信内登录共用账号，不信任客户端的身份声明', async () => {
+    const original = key();
+    await leaderboard(store, { ...win, key: original });
+    const union = key(), web = key(), mobile = key();
+    const login = (token: string, claims: string[]) =>
+      leaderboard(store, { op: 'wechatFinish', name: '临时游客', key: token, code: 'unit', state: 'test' },
+        { mode: 'qr', finish: async () => claims });
+    expect(await leaderboard(store, { op: 'wechatFinish', key: key(), name: '甲', state: 's', code: 'c', openid: web })).toHaveProperty('error');
+    expect(await login(original, [web, union])).toMatchObject({ wechat: true, name: win.name, progress: { [win.stage]: 5 } });
+    const second = await login(key(), [mobile, union]);
+    expect(second).toMatchObject({ name: win.name, wechat: true, progress: { [win.stage]: 5 } });
+    if (!('key' in second)) throw Error('登录失败');
+    expect(await login(second.key, [key()])).toHaveProperty('error');
+    const same = key();
+    const results = await Promise.all([login(key(), [same]), login(key(), [same])]);
+    for (const entry of results) if (!('key' in entry)) throw Error('登录失败');
+    expect(results[0]).toMatchObject({ wechat: true });
+    const [one, two] = results.filter(entry => 'key' in entry);
+    await leaderboard(store, { op: 'rename', key: one.key, name: '并发登录' });
+    expect(await leaderboard(store, { op: 'profile', key: two.key })).toMatchObject({ name: '并发登录' });
+    expect(await login(key(), [same, union])).toHaveProperty('error');
+  });
+}

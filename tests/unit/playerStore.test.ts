@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { recordVictory, syncPlayer, usePlayer } from '@/store/playerStore';
+import { recordVictory, recoverPlayer, refreshProfile, syncPlayer, usePlayer } from '@/store/playerStore';
 import type { Victory } from '@/lib/ai/campaign';
 
 const victory = (stage: string): Victory => ({ stage, actions: [] });
@@ -10,6 +10,28 @@ const other = victory('yuji/yuji/normal');
 afterEach(() => {
   usePlayer.setState(usePlayer.getInitialState(), true);
   vi.unstubAllGlobals();
+});
+
+it('离线成绩未上传时不切换档案，保留当前身份和待同步棋谱', async () => {
+  const send = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', send);
+  const { key } = usePlayer.getState();
+  usePlayer.setState({ pending: [normal], progress: { [normal.stage]: 11 } });
+  await expect(recoverPlayer('ABCD-2345-EFGH-6789-JKLM-NPQR')).rejects.toThrow('待同步');
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(usePlayer.getState()).toMatchObject({ key, pending: [normal], progress: { [normal.stage]: 11 } });
+});
+
+it('从其他设备同步改名和新关卡，同时保留本地更短的棋谱', async () => {
+  usePlayer.setState({ progress: { [normal.stage]: 9 } });
+  vi.stubGlobal('fetch', async () => Response.json({
+    name: '江上客', wechat: true, backedUp: true, mode: 'qr',
+    progress: { [normal.stage]: 11, [hard.stage]: 21 },
+  }));
+  await refreshProfile();
+  expect(usePlayer.getState()).toMatchObject({
+    name: '江上客', wechat: true, backedUp: true, progress: { [normal.stage]: 9, [hard.stage]: 21 },
+  });
 });
 
 it('按解锁顺序补传，单条棋谱校验失败不阻塞其他路线', async () => {

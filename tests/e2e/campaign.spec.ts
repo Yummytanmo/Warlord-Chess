@@ -87,7 +87,7 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   const other = await browser.newPage();
   await openHome(other);
   await button(other, '闯关榜').click();
-  await expect(other.locator('.rank-table tr[data-mine=false]')).toContainText('楚江客');
+  await expect(other.locator('.rank-table tr[data-mine=false]').filter({ hasText: '楚江客' })).toHaveCount(1);
   await expect(other.locator('.rank-table tr[data-mine=true]')).toHaveCount(0);
   await other.close();
 });
