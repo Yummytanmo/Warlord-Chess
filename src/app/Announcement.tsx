@@ -12,7 +12,7 @@ const release = import.meta.env.VITE_VERCEL_ENV === 'preview' ? {
   feature: {
     tag: '测试版',
     title: 'AI 对战',
-    image: '/art/logo.svg',
+    image: '/art/logo.svg?v=2',
     description: '挑战项羽、刘邦、虞姬，每位都有四档难度。联机请和好友使用同一个测试网址，房间与正式版互不相通。',
   },
 } : stable;

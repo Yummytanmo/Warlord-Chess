@@ -97,7 +97,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
           </div>
           <div className="menu">
             <h1 className="brush">
-              <img src="/art/logo.svg" className="brand-mark" width="112" height="112" alt="" />
+              <img src="/art/logo.svg?v=2" className="brand-mark" width="112" height="112" alt="" />
               楚汉棋战
             </h1>
             <p className="subtitle">Warlord Chess</p>

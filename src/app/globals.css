@@ -361,7 +361,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
     height: 1em;
     vertical-align: -.13em;
     margin-right: .22em;
-    background: url('/art/logo.svg') center / contain no-repeat;
+    background: url('/art/logo.svg?v=2') center / contain no-repeat;
   }
 }
 .game-head .guide button { font-size: 14px; }
