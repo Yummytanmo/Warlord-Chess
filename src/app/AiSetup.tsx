@@ -8,7 +8,7 @@ import { bosses, levels, type AiSettings, type Difficulty } from '@/lib/ai/setti
 import { getAllHeroes, getHeroById } from '@/lib/heroes';
 import { useGameStore } from '@/store/gameStore';
 import { PlayerColor } from '@/types/game';
-import { currentStage, heroStages, nextStage, unlocked } from '@/lib/ai/campaign';
+import { campaignUndoLimit, currentStage, heroStages, nextStage, unlocked } from '@/lib/ai/campaign';
 import { usePlayer } from '@/store/playerStore';
 import { Campaign } from './Campaign';
 import './ai.css';
@@ -56,7 +56,7 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
         <Dialog.Content className="paper sheet ai-setup">
           <header>
             <Dialog.Title className="brush">AI 对战</Dialog.Title>
-            <Dialog.Description>{campaign ? '红方先手 · 不能悔棋' : '本地练习 · 不限时 · 可悔棋'}</Dialog.Description>
+            <Dialog.Description>{campaign ? '红方先手 · 可悔棋' + campaignUndoLimit + '次' : '本地练习 · 不限时 · 可悔棋'}</Dialog.Description>
             <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
           </header>
           <div className="sheet-body">

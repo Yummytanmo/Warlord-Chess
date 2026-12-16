@@ -40,10 +40,19 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await expect(page.getByRole('button', { name: /未解锁/ })).toHaveCount(6);
   await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
   await button(page, '开始闯关').click();
-  await expect(button(page, '悔棋')).toHaveCount(0);
+  const undo = (left: number) => button(page, '悔棋（剩' + left + '次）');
+  await expect(undo(2)).toBeDisabled();
+  for (const left of [2, 1]) {
+    await square(page, 8, 6);
+    await square(page, 8, 5);
+    await expect(page.getByText('(2 步)')).toBeVisible();
+    await undo(left).click();
+    await expect(page.getByText('(0 步)')).toBeVisible();
+  }
   await square(page, 1, 7);
   await square(page, 4, 7);
   await expect(page.getByText('(2 步)')).toBeVisible();
+  await expect(undo(0)).toBeDisabled();
   await square(page, 4, 7);
   await square(page, 4, 3);
   await expect(page.getByText('(4 步)')).toBeVisible();
@@ -56,6 +65,7 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await expect(page.getByText('最佳 5 步 · 已同步')).toBeVisible();
   await button(page, '下一关 · 项羽 · 困难').click();
   await expect(page.getByRole('heading', { name: '闯关 · 困难', level: 1 })).toBeVisible();
+  await expect(undo(2)).toBeDisabled();
   await button(page, '认输').click();
   await button(page, '确认认输').click();
   await expect(page.getByText('挑战未果')).toBeVisible();
@@ -65,6 +75,9 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await button(page, '虞姬').click();
   await expect(button(page, '项羽 · 困难 未解锁')).toBeDisabled();
   await page.reload();
+  await button(page, '玩家档案').click();
+  await expect(page.getByLabel('公开昵称')).toHaveValue('楚江客');
+  await button(page, '关闭').click();
   await openCampaign(page);
   await expect(button(page, '项羽 · 普通 已通关')).toBeEnabled();
   await button(page, '闯关榜').click();

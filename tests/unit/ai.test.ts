@@ -160,12 +160,28 @@ describe('本地 AI 对战', () => {
     expect(store().ai).toEqual(campaign);
   });
 
-  it('闯关记录双方的合法操作，禁止悔棋，重开后不带入上一局棋谱', () => {
+  it('每局闯关只允许两次有效悔棋，重开恢复次数并清空棋谱', () => {
     store().startAiGame({ ...settings, campaign: true });
+    const opening = board();
+    store().request('undo');
+    expect(store().campaignUndosLeft).toBe(2);
     const red = move(0, 6, 0, 5);
     const black = move(0, 3, 0, 4);
     expect(store().play(red)).toBe(true);
+    const thinking = board();
+    store().undoLastMove();
+    expect(board()).toBe(opening);
+    expect(store().campaignUndosLeft).toBe(1);
+    expect(store().playAi(thinking, black)).toBe(false);
+    expect(store().play(red)).toBe(true);
     expect(store().play(black)).toBe(false);
+    expect(store().playAi(board(), black)).toBe(true);
+    expect(store().canUndoMove()).toBe(true);
+    store().request('undo');
+    expect(board()).toBe(opening);
+    expect(store().campaignLog).toEqual([]);
+    expect(store().campaignUndosLeft).toBe(0);
+    expect(store().play(red)).toBe(true);
     expect(store().playAi(board(), black)).toBe(true);
     const before = board();
     expect(store().canUndoMove()).toBe(false);
@@ -173,6 +189,7 @@ describe('本地 AI 对战', () => {
     expect(board()).toBe(before);
     expect(store().campaignLog).toEqual([red, black]);
     store().request('restart');
+    expect(store().campaignUndosLeft).toBe(2);
     expect(store().campaignLog).toEqual([]);
     expect(board().moveHistory).toEqual([]);
     expect(store().playAi(before, black)).toBe(false);
@@ -217,8 +234,8 @@ describe('本地 AI 对战', () => {
     expect(board().decisions).toBeUndefined();
   });
 
-  it('项羽吃马后，虞姬自动弃马、种花，再由玩家完成背水，悔棋撤销整轮', () => {
-    store().startAiGame(settings);
+  it.each([false, true])('项羽吃马后，虞姬自动弃马、种花，再由玩家完成背水，悔棋撤销整轮（闯关 %s）', campaign => {
+    store().startAiGame({ ...settings, campaign });
     expect(store().play(move(2, 6, 2, 4))).toBe(true);
     expect(store().playAi(board(), move(1, 0, 2, 2))).toBe(true);
     expect(store().play(move(2, 4, 2, 3))).toBe(true);
@@ -228,6 +245,7 @@ describe('本地 AI 对战', () => {
     expect(store().play({ type: 'skip' })).toBe(true);
     expect(store().playAi(board(), move(8, 0, 8, 1))).toBe(true);
     const before = board();
+    const log = store().campaignLog;
     expect(store().play(move(2, 3, 2, 2))).toBe(true);
     expect(board().turnOwner).toBe(RED);
     const discard = chooseAction(board(), 'novice');
@@ -245,6 +263,14 @@ describe('本地 AI 对战', () => {
     expect(store().playAi(board(), move(8, 1, 8, 0))).toBe(true);
     store().undoLastMove();
     expect(board()).toBe(before);
+    if (campaign) {
+      expect(log).toHaveLength(6);
+      expect(store().campaignLog).toEqual(log);
+      expect(store().campaignUndosLeft).toBe(1);
+      store().undoLastMove();
+      expect(store().campaignLog).toEqual(log.slice(0, 2));
+      expect(store().campaignUndosLeft).toBe(0);
+    }
   });
 
   it('玩家不能替电脑行动，思考期间悔棋或重开会丢弃迟到的结果', () => {

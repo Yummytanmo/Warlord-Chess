@@ -28,9 +28,9 @@ function formatMove({ piece, from, to }: Move) {
 }
 
 export function GameStatus({ className = '' }: { className?: string }) {
-  const { gameState, playerColor, ai, canUndoMove, request, surrender } = useGameStore(useShallow(
-    ({ gameState, playerColor, ai, canUndoMove, request, surrender }) =>
-      ({ gameState, playerColor, ai, canUndoMove, request, surrender })
+  const { gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender } = useGameStore(useShallow(
+    ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender }) =>
+      ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender })
   ));
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
@@ -67,7 +67,9 @@ export function GameStatus({ className = '' }: { className?: string }) {
       </div>
       {playing && (
         <div className="match-tools" role="group" aria-label="对局操作">
-          {!stage && <button disabled={!canUndoMove()} onClick={() => request('undo')}><Undo2 />悔棋</button>}
+          <button disabled={!canUndoMove()} onClick={() => request('undo')}>
+            <Undo2 />悔棋{stage && '（剩' + campaignUndosLeft + '次）'}
+          </button>
           {!ai && <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
             <Scale />提和
           </ConfirmAction>}

@@ -2,6 +2,7 @@ import { getAllHeroes } from '../heroes.js';
 import { bosses, type AiSettings, type BoardAction } from './settings.js';
 
 export const boardPath = '/api/leaderboard';
+export const campaignUndoLimit = 2;
 export const difficulties = ['normal', 'hard', 'master'] as const;
 function buildStages() {
   return getAllHeroes().flatMap(({ id: heroId }) =>
