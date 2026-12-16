@@ -38,9 +38,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   display: grid;
   min-height: 100svh;
   place-items: center;
-  padding: 4svh 0 14svh;
+  padding: 4svh 0 8svh;
 }
 .menu { text-align: center; }
+.preview-stamp {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  background: var(--red);
+  border: 3px double var(--paper);
+  color: var(--paper);
+  padding: 4px 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  border-radius: 4px;
+}
 .menu h1 {
   color: #251d16;
   font-size: clamp(4rem, min(8.6vw, 14svh), 10rem);
@@ -74,7 +86,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
   background: linear-gradient(90deg, transparent, #996a39);
 }
 .subtitle::after { transform: rotate(180deg); }
-.modes { display: grid; justify-items: center; gap: clamp(10px, 1.7vh, 20px); margin: min(4.5vh, 48px) auto min(2vh, 28px); }
+.modes { display: grid; justify-items: center; gap: clamp(8px, 1.35vh, 16px); margin: min(3.6vh, 40px) auto min(1.6vh, 24px); }
 .banner {
   position: relative;
   display: flex;
@@ -144,22 +156,29 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .guide svg { width: 18px; }
 .guide button:hover, a:hover { color: var(--red); }
 @media (max-aspect-ratio: 11/10) {
-  .cover { background-image: url('/art/river-mobile.webp'); padding: 23svh 0 14svh; }
+  .cover { background-image: url('/art/river-mobile.webp'); padding: 22svh 0 9svh; }
   .menu h1 { font-size: min(17vw, 12vh); }
-  .modes { margin: min(4vh, 36px) 0 min(2vh, 22px); }
+  .modes { margin: min(3vh, 30px) 0 min(1.3vh, 16px); }
   .banner { width: clamp(244px, 62vw, 304px); height: clamp(66px, 8.4vh, 78px); gap: .3em; }
   .banner small { letter-spacing: .025em; text-indent: 0; }
 }
-@media (orientation: portrait) and (max-height: 640px) {
-  .cover { padding-block: 20svh 7svh; }
+@media (orientation: portrait) and (max-height: 700px) {
+  .cover { padding-block: 20svh 4svh; }
+  .banner { height: 59px; font-size: 22px; }
+  .banner small { margin-top: 3px; }
+  .cover:has(.continue-match) .banner { height: 46px; }
+  .cover:has(.continue-match) .banner small { display: none; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
+  .cover { padding-block: 2svh; }
   .cover:has(.continue-match) { padding-block: 3svh; }
   .continue-match { font-size: 14px; padding-block: 4px; }
   .continue-match small { display: none; }
   .menu h1 { display: flex; align-items: center; justify-content: center; gap: .16em; font-size: 14vh; }
   .brand-mark { margin: 0; }
-  .modes { margin: 4vh 0 1vh; }
+  .modes { margin: 2vh 0 0; gap: 5px; }
+  .cover:has(.continue-match) .modes { grid-template-columns: 1fr 1fr; column-gap: 9px; }
+  .cover:has(.continue-match) .join-code, .cover:has(.continue-match) .code-form { grid-column: 1 / -1; }
   .banner { height: 13vh; min-height: 36px; width: 204px; font-size: 21px; }
   .banner small { display: none; }
   .guide button { font-size: 13px; padding: 4px 10px; }
@@ -217,7 +236,19 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .hero-card[aria-pressed=true] .hero-name, .chosen { background: var(--red); }
 .hero-card[data-side="黑"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
 .hero-card[data-side="黑"] .hero-name, .hero-card[data-side="黑"] .chosen { background: var(--ink); }
-.chosen { position: absolute; right: 4px; top: 4px; color: #fff6db; padding: 3px 6px; border: 1px solid #e5bd79; font-size: 14px; }
+.chosen {
+  position: absolute;
+  top: 2%;
+  right: 3%;
+  display: grid;
+  place-items: center;
+  width: clamp(18px, 25%, 26px);
+  aspect-ratio: 1;
+  color: #fff6db;
+  border: 1px solid #e5bd79;
+  font-size: 14px;
+  line-height: 1;
+}
 .hero-details h3 { display: flex; align-items: center; gap: 14px; margin: 18px 0 12px; font-size: 14px; color: var(--muted-ink); }
 .hero-details h3 strong { color: var(--red); font: 400 27px Brush, serif; }
 .skill-list { display: flex; gap: 18px; min-height: 116px; }

@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ChessMoveValidator } from '@/lib/moveValidator';
 import { ChessBoard } from '@/lib/board';
+import { createDefaultRuleContext } from '@/types/rules';
+import { getHeroById } from '@/lib/heroes';
 import { 
   GameState, 
   Move, 
@@ -45,6 +47,26 @@ describe('ChessMoveValidator', () => {
       gamePhase: GamePhase.PLAYING,
       moveHistory: []
     };
+  });
+
+  it('缩小候选范围后，各兵种在全盘任意起点的走法与逐格校验一致', () => {
+    const rules = createDefaultRuleContext();
+    for (const id of ['xiangyu', 'liubang']) {
+      for (const skill of getHeroById(id)!.skills) skill.applyRules?.(rules);
+    }
+    const squares = Array.from({ length: 90 }, (_, i) => ({ x: i % 9, y: Math.floor(i / 9) }));
+    for (const color of Object.values(PlayerColor)) {
+      for (const type of Object.values(PieceType)) {
+        for (const from of squares) {
+          const piece = { id: 'test', color, type, position: from, isAlive: true };
+          board.setPiece(from, piece);
+          const expected = squares.filter(to =>
+            validator.validateMove({ from, to, piece, timestamp: 0 }, gameState, rules).isValid);
+          expect(validator.getValidMoves(piece, gameState, rules)).toEqual(expected);
+          board.setPiece(from, null);
+        }
+      }
+    }
   });
 
   describe('King Movement', () => {

@@ -3,9 +3,10 @@ import toast from 'react-hot-toast';
 import { GamePhase, PlayerColor, type GameError, type GameState, type Piece, type Position, type Skill } from '@/types/game';
 import { decisionSkills } from '@/lib/skillTargets';
 import { skillPicker, type Picker } from './skillPicker';
-import type { GameAction, GameSnapshot, RequestKind } from '@/types/multiplayer';
+import type { GameSnapshot, RequestKind } from '@/types/multiplayer';
+import { bosses, type AiSettings, type BoardAction } from '@/lib/ai/settings';
 import { GameManager } from '@/lib/gameManager';
-import { createHeroCopy, type HeroClass } from '@/lib/heroes';
+import { createHeroCopy, getHeroById, type HeroClass } from '@/lib/heroes';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
 import { sendAction } from '@/lib/multiplayer/roomClient';
 
@@ -14,6 +15,7 @@ interface GameStore {
   selectedPiece: Piece | null;
   validMoves: Position[];
   isOnline: boolean;
+  ai: AiSettings | null;
   roomId: string | null;
   playerColor: PlayerColor | null;
   availableSkillIds: string[];
@@ -22,6 +24,8 @@ interface GameStore {
 
   initializeGame(): void;
   startNewGame(): void;
+  startAiGame(settings: AiSettings): void;
+  playAi(expected: GameState, action: BoardAction): boolean;
   selectPiece(piece: Piece | null): void;
   movePiece(from: Position, to: Position): boolean;
   undoLastMove(): void;
@@ -31,7 +35,7 @@ interface GameStore {
   useSkill(skillId: string, chosen?: string[]): void;
   pickSquare(position: Position): void;
   cancelSkill(): void;
-  play(action: Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>): boolean;
+  play(action: BoardAction): boolean;
   getAvailableSkills(): Skill[];
   connectToRoom(roomId: string, playerColor: PlayerColor): void;
   disconnectFromRoom(): void;
@@ -47,8 +51,20 @@ interface GameStore {
 }
 
 const game = new GameManager();
-const offline = { isOnline: false, roomId: null, playerColor: null, availableSkillIds: [] };
+const offline = { isOnline: false, ai: null, roomId: null, playerColor: null, availableSkillIds: [] };
 const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: null };
+
+// Find the start of the last turn the human played, including any replies and skills.
+function undoTarget(state: GameState, ai: AiSettings | null) {
+  let previous = game.undoLastMove(state);
+  if (!ai) return previous;
+  let target: GameState | null = null;
+  while (previous && (!target || target.turnNumber === previous.turnNumber)) {
+    if (previous.currentPlayer === ai.color && !previous.turnOwner) target = previous;
+    previous = game.undoLastMove(previous);
+  }
+  return target;
+}
 
 // A forced continuation has no choice of piece. Offer its destinations immediately.
 function turnSelection(gameState: GameState, playerColor: PlayerColor | null = null) {
@@ -84,6 +100,30 @@ export const useGameStore = create<GameStore>((set, get) => ({
     toast.success('新游戏开始！');
   },
 
+  startAiGame(ai) {
+    const { gameState, isOnline } = get();
+    const mine = getHeroById(ai.heroId);
+    const boss = getHeroById(ai.boss);
+    if (isOnline || !mine || !boss || mine === boss || !bosses.some(b => b.id === ai.boss)) return;
+    let state = gameState?.gamePhase === GamePhase.HERO_SELECTION ? gameState : game.createNewGame();
+    for (const p of state.players) {
+      state = game.selectHero(state, p.id, createHeroCopy(p.color === ai.color ? mine : boss));
+    }
+    set({ ...offline, ...cleared, ai, playerColor: ai.color, gameState: state, isHeroSelectionOpen: false });
+  },
+
+  playAi(expected, action) {
+    const { gameState, ai, isOnline } = get();
+    // Undo or restart can reuse an action count. Accept only the exact state we dispatched.
+    if (!ai || isOnline || gameState !== expected || expected.currentPlayer === ai.color ||
+        expected.gamePhase !== GamePhase.PLAYING) return false;
+    const result = game.playAction(expected, action);
+    if (!result.success) return false;
+    set({ ...turnSelection(result.state, ai.color), gameState: result.state });
+    if (result.reason) toast(result.reason);
+    return true;
+  },
+
   selectPiece(piece) {
     const { gameState, isCurrentPlayerTurn } = get();
     if (gameState?.decisions?.length || gameState?.turnState?.phase === 'end') return;
@@ -104,7 +144,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   play(action) {
     const { gameState, isOnline, playerColor } = get();
-    if (!gameState || (isOnline && gameState.currentPlayer !== playerColor)) return false;
+    if (!gameState || (playerColor && gameState.currentPlayer !== playerColor)) return false;
     if (isOnline) {
       void sendAction(action);
       set(cleared);
@@ -115,16 +155,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
       toast.error(result.error);
       return false;
     }
-    set({ ...turnSelection(result.state), gameState: result.state });
+    set({ ...turnSelection(result.state, playerColor), gameState: result.state });
     if (result.reason) toast(result.reason);
     return true;
   },
 
   undoLastMove() {
-    const { gameState, isOnline, canUndoMove } = get();
-    if (!gameState || isOnline || !canUndoMove()) return;
-    const previous = game.undoLastMove(gameState);
-    if (previous) set({ ...turnSelection(previous), gameState: previous });
+    const { gameState, isOnline, ai } = get();
+    if (gameState?.gamePhase !== GamePhase.PLAYING || isOnline || !gameState.canUndo) return;
+    const previous = undoTarget(gameState, ai);
+    if (previous) set({ ...turnSelection(previous, ai?.color), gameState: previous });
   },
 
   selectHero(playerId, hero) {
@@ -139,8 +179,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   useSkill(skillId, chosen = []) {
-    const { gameState, play, isOnline, playerColor } = get();
-    if (!gameState || (isOnline && gameState.currentPlayer !== playerColor)) return;
+    const { gameState, play, playerColor } = get();
+    if (!gameState || (playerColor && gameState.currentPlayer !== playerColor)) return;
     const choice = skillPicker(game, gameState, skillId, chosen);
     if (!choice) return void toast.error('技能条件未满足');
     if (!('hint' in choice)) {
@@ -169,8 +209,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   getAvailableSkills() {
-    const { gameState, isOnline, availableSkillIds } = get();
-    if (!gameState) return [];
+    const { gameState, isOnline, availableSkillIds, ai } = get();
+    if (!gameState || (ai && gameState.currentPlayer !== ai.color)) return [];
     const player = game.getCurrentPlayer(gameState);
     return isOnline
       ? player.hero.skills.filter(skill => availableSkillIds.includes(skill.id))
@@ -178,7 +218,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   connectToRoom(roomId, playerColor) {
-    set({ ...cleared, isOnline: true, roomId, playerColor });
+    set({ ...cleared, ai: null, isOnline: true, roomId, playerColor });
   },
 
   disconnectFromRoom() {
@@ -191,22 +231,31 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   request(kind) {
-    const { gameState, isOnline } = get();
+    const { gameState, isOnline, ai } = get();
     if (isOnline) return void sendAction({ type: 'request', kind });
     if (!gameState) return;
     switch (kind) {
       case 'undo': return get().undoLastMove();
       case 'restart': return set({ ...cleared, gameState: game.restartGame(gameState.players) });
-      case 'reselect': return set({ ...cleared, gameState: game.createNewGame(), isHeroSelectionOpen: true });
-      case 'draw': return set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER } });
+      case 'reselect': return set({ ...cleared, gameState: game.createNewGame(), isHeroSelectionOpen: !ai });
+      case 'swap':
+        if (ai && gameState.gamePhase === GamePhase.GAME_OVER) {
+          get().startAiGame({ ...ai, color: ai.color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED });
+        }
+        return;
+      case 'draw':
+        if (!ai) set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER } });
+        return;
     }
   },
 
   surrender() {
-    const { isOnline, gameState, getOpponentPlayer } = get();
+    const { isOnline, gameState, ai } = get();
     if (gameState?.gamePhase !== GamePhase.PLAYING) return;
     if (isOnline) return void sendAction({ type: 'surrender' });
-    set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER, winner: getOpponentPlayer()! } });
+    const loser = ai?.color ?? gameState.currentPlayer;
+    const winner = gameState.players.find(p => p.color !== loser)!.color;
+    set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER, winner } });
   },
 
   setHeroSelectionOpen: isHeroSelectionOpen => set({ isHeroSelectionOpen }),
@@ -217,11 +266,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     return gameState ? game.getOpponentPlayer(gameState).color : null;
   },
   isCurrentPlayerTurn(piece) {
-    const { gameState, isOnline, playerColor } = get();
-    return piece.color === gameState?.currentPlayer && (!isOnline || piece.color === playerColor);
+    const { gameState, playerColor } = get();
+    return piece.color === gameState?.currentPlayer && (!playerColor || piece.color === playerColor);
   },
   canUndoMove() {
-    const { gameState } = get();
-    return gameState?.gamePhase === GamePhase.PLAYING && !!gameState.canUndo;
+    const { gameState, ai } = get();
+    return gameState?.gamePhase === GamePhase.PLAYING && !!gameState.canUndo && (!ai || !!undoTarget(gameState, ai));
   },
 }));

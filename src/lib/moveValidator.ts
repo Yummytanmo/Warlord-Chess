@@ -332,18 +332,15 @@ export class ChessMoveValidator implements MoveValidator {
     const validMoves: Position[] = [];
     const { board } = gameState;
 
-    // 遍历棋盘上的所有位置
-    for (let y = 0; y < board.BOARD_SIZE.height; y++) {
-      for (let x = 0; x < board.BOARD_SIZE.width; x++) {
+    // 车、炮和兵（含背水）沿直线走，其余棋子最多跨两格。仍由 validateMove 判定合法性。
+    const from = piece.position;
+    const straight = piece.type === PieceType.CHARIOT || piece.type === PieceType.CANNON || piece.type === PieceType.PAWN;
+    const { width, height } = board.BOARD_SIZE;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (straight ? x !== from.x && y !== from.y : Math.abs(x - from.x) > 2 || Math.abs(y - from.y) > 2) continue;
         const to = { x, y };
-        const move: Move = {
-          from: piece.position,
-          to,
-          piece,
-          timestamp: Date.now()
-        };
-
-        const result = this.validateMove(move, gameState, ruleContext);
+        const result = this.validateMove({ from, to, piece, timestamp: 0 }, gameState, ruleContext);
         if (result.isValid) {
           validMoves.push(to);
         }
