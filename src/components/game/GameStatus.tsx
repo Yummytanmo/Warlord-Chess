@@ -1,10 +1,11 @@
-import { Flag, Scale, History, RotateCcw, Trophy, Undo2, Users } from 'lucide-react';
+import { ArrowLeftRight, Flag, Scale, History, RotateCcw, Trophy, Undo2, Users } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { Portrait } from './Portrait';
 import { ConfirmAction } from './RequestDialog';
 import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, type Move } from '@/types/game';
+import { levels } from '@/lib/ai/settings';
 
 const phases = {
   [GamePhase.HERO_SELECTION]: '武将选择中',
@@ -23,20 +24,20 @@ function formatMove({ piece, from, to }: Move) {
 }
 
 export function GameStatus({ className = '' }: { className?: string }) {
-  const { gameState, playerColor, canUndoMove, request, surrender } = useGameStore(useShallow(
-    ({ gameState, playerColor, canUndoMove, request, surrender }) =>
-      ({ gameState, playerColor, canUndoMove, request, surrender })
+  const { gameState, playerColor, ai, canUndoMove, request, surrender } = useGameStore(useShallow(
+    ({ gameState, playerColor, ai, canUndoMove, request, surrender }) =>
+      ({ gameState, playerColor, ai, canUndoMove, request, surrender })
   ));
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
   const playing = gamePhase === GamePhase.PLAYING;
-  const guardReset = playing && !playerColor && !!(gameState.canUndo || moveHistory.length);
+  const guardReset = playing && (!playerColor || !!ai) && !!(gameState.canUndo || moveHistory.length);
   const loser = (playerColor || currentPlayer) === PlayerColor.RED ? '红方' : '黑方';
 
   return (
     <aside className={'paper status ' + className}>
       <header>
-        <h3>游戏状态</h3>
+        <h3>{ai ? 'AI 对战 · ' + levels[ai.difficulty].name : '游戏状态'}</h3>
         <span>{phases[gamePhase]}</span>
       </header>
       {gamePhase === GamePhase.GAME_OVER && (
@@ -51,7 +52,7 @@ export function GameStatus({ className = '' }: { className?: string }) {
             <Portrait hero={hero} />
             <div>
               <strong>{color === PlayerColor.RED ? '红方' : '黑方'} - {hero.name || '未选择'}</strong>
-              <p>{playerColor && (playerColor === color ? '我方 · ' : '对手 · ')}
+              <p>{playerColor && (playerColor === color ? '我方 · ' : ai ? '擂主 · ' : '对手 · ')}
                 {playing ? currentPlayer === color ? (gameState.decisions?.length ? '选择技能目标' : '当前回合') : '等待中'
                   : winner ? winner === color ? '胜' : '负' : '和'}</p>
             </div>
@@ -61,9 +62,9 @@ export function GameStatus({ className = '' }: { className?: string }) {
       {playing && (
         <div className="match-tools" role="group" aria-label="对局操作">
           <button disabled={!canUndoMove()} onClick={() => request('undo')}><Undo2 />悔棋</button>
-          <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
+          {!ai && <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
             <Scale />提和
-          </ConfirmAction>
+          </ConfirmAction>}
           <ConfirmAction title="认输" detail={loser + '认输后，对方立即获胜，本局不能再悔棋。'} onConfirm={surrender}>
             <Flag />认输
           </ConfirmAction>
@@ -83,12 +84,15 @@ export function GameStatus({ className = '' }: { className?: string }) {
           ))}
         </div>
       </section>
-      <div className="match-tools reset-tools">
+      <div className={'match-tools reset-tools' + (ai && !playing ? ' ai-rematch' : '')}>
         <ConfirmAction title="重开" detail="清空本局棋谱，保留双方武将，由红方先行。" required={guardReset} onConfirm={() => request('restart')}>
-          <RotateCcw />重开
+          <RotateCcw />{ai && !playing ? '再来一局' : '重开'}
         </ConfirmAction>
-        <ConfirmAction title="重选武将" detail="结束当前对局，双方重新选择武将。" required={guardReset} onConfirm={() => request('reselect')}>
-          <Users />重选武将
+        {ai && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
+        <ConfirmAction title={ai ? '重选擂主' : '重选武将'}
+          detail={ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
+          required={guardReset} onConfirm={() => request('reselect')}>
+          <Users />{ai ? '重选擂主' : '重选武将'}
         </ConfirmAction>
       </div>
     </aside>

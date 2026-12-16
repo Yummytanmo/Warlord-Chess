@@ -5,6 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { marksPerWave } from '@/lib/pieceEffects';
 import { PieceSetup } from '@/lib/pieceSetup';
 import { GamePhase, PlayerColor, type Piece } from '@/types/game';
+import { AiTurn } from './AiTurn';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
 import { GameStatus } from './GameStatus';
 import { ConfirmAction } from './RequestDialog';
@@ -53,9 +54,9 @@ function ArmyMarkers() {
 }
 
 function ActionHint() {
-  const { gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play } = useGameStore(useShallow(
-    ({ gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play }) =>
-      ({ gameState, playerColor, picker, selectedPiece, validMoves, useSkill, cancelSkill, play })
+  const { gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play } = useGameStore(useShallow(
+    ({ gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play }) =>
+      ({ gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play })
   ));
   useEffect(() => {
     if (!picker && !selectedPiece) return;
@@ -89,7 +90,8 @@ function ActionHint() {
       {finished ? <b className="result-stamp">
         {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}
         {winner && gameState.endReason && gameState.endReason + ' · '}{result}
-      </b> : canAct && (choice?.kind === 'plant' || choice?.kind === 'bloom') ? <>
+      </b> : ai && !canAct ? <AiTurn key={gameState.roundId} state={gameState} ai={ai} />
+      : canAct && (choice?.kind === 'plant' || choice?.kind === 'bloom') ? <>
         <b className="target-hint">{side} · 花魂</b>
         {choice.kind === 'plant'
           ? <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun' })}>原位种花</button>
@@ -124,13 +126,14 @@ function ActionHint() {
 
 export function Match() {
   const playerColor = useGameStore(state => state.playerColor);
+  const ai = useGameStore(state => state.ai);
   const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
   const phase = useGameStore(state => state.gameState?.gamePhase);
   if (!phase) return null;
   const finished = phase === GamePhase.GAME_OVER;
   return (
     <div className="battle">
-      {!playerColor && <header className="game-head">
+      {(!playerColor || ai) && <header className="game-head">
         <ConfirmAction title="返回首页" detail="离开后，本局进度将丢失。" required={!finished}
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页

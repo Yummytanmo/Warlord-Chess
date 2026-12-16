@@ -8,6 +8,7 @@ import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { RoomSetup } from './RoomSetup';
+import { AiSetup } from './AiSetup';
 import { Announcement } from './Announcement';
 import { RiverScene } from './RiverScene';
 import { useEffects } from '@/effects/preferences';
@@ -89,6 +90,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
       {phase === GamePhase.HERO_SELECTION ? (
         <section className="cover" data-motion={active}>
           {active && <RiverScene />}
+          {import.meta.env.VITE_VERCEL_ENV === 'preview' && <span className="preview-stamp">测试版</span>}
           <div className="cover-tools">
             <Announcement canAutoOpen={match === null} />
             <SoundSettings />
@@ -109,6 +111,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
                 </button>
               )}
               <HeroSelection />
+              <AiSetup onOpen={cancel} />
               <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
                 <Globe2 /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">

@@ -48,19 +48,6 @@ function restriction(state: GameState, piece: Piece) {
   return undefined;
 }
 
-function threats(state: GameState, player: Player) {
-  const king = kingOf(player);
-  if (!king) return [];
-  const enemy = state.players.find(p => p.color !== player.color)!;
-  const rules = rulesFor(enemy);
-  return enemy.pieces.filter(piece => {
-    if (!piece.isAlive) return false;
-    const from = piece.position;
-    const to = king.position;
-    return validator.validateMove({ from, to, piece, timestamp: 0 }, state, rules).isValid;
-  });
-}
-
 export class GameManager {
   constructor(private roundId = 0) {}
   // Undo belongs to the room. Never include the chain of prior states in a network snapshot.
@@ -91,7 +78,16 @@ export class GameManager {
 
   isPlayerInCheck(state: GameState, color: PlayerColor) {
     const player = state.players.find(p => p.color === color);
-    return !!player && threats(state, player).length > 0;
+    const king = player && kingOf(player);
+    return !!king && this.isPieceThreatened(state, king);
+  }
+
+  isPieceThreatened(state: GameState, target: Piece) {
+    const enemy = state.players.find(p => p.color !== target.color)!;
+    const rules = rulesFor(enemy);
+    return enemy.pieces.some(piece => piece.isAlive && validator.validateMove({
+      from: piece.position, to: target.position, piece, timestamp: 0,
+    }, state, rules).isValid);
   }
 
   private simulate(state: GameState, piece: Piece, to: Position, timestamp: number) {

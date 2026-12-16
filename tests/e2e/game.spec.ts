@@ -21,6 +21,106 @@ async function startLocal(page: Page) {
   await expect(page.getByText('红方 - 刘邦')).toBeVisible();
 }
 
+test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换边', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Require an actual worker reply, even though the UI can recover from a worker error.
+    window.Worker = class extends Worker {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        this.addEventListener('message', e => { document.documentElement.dataset.aiReply = e.data?.type; });
+      }
+    };
+  });
+  const calls: string[] = [];
+  page.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/')) calls.push(req.url()); });
+  await openHome(page);
+  await button(page, 'AI 对战').click();
+  await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
+  for (const name of ['项羽', '刘邦', '虞姬']) {
+    await button(page, name).click();
+    await button(page, '擂主' + name).click();
+    await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(name + '镜像对战', { exact: false })).toBeVisible();
+    for (const level of ['新手', '普通', '困难', '霸王']) {
+      await button(page, level).click();
+      await expect(button(page, level)).toHaveAttribute('aria-pressed', 'true');
+    }
+  }
+  await button(page, '擂主刘邦').click();
+  await expect(button(page, '虞姬')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '项羽').click();
+  await button(page, '新手').click();
+  await button(page, '开始挑战').click();
+  await expect(page.getByText('AI 对战 · 新手')).toBeVisible();
+  await square(page, 0, 6);
+  await square(page, 0, 4);
+  await expect(page.locator('html')).toHaveAttribute('data-ai-reply', 'move');
+  await expect(page.getByText('(2 步)')).toBeVisible();
+  await expect(page.getByText('您的回合 · 红方')).toBeVisible();
+  await button(page, '悔棋').click();
+  await expect(page.getByText('(0 步)')).toBeVisible();
+  await button(page, '认输').click();
+  await button(page, '确认认输').click();
+  await expect(page.getByText('黑方获胜')).toBeVisible();
+  await button(page, '交换先后手').click();
+  await expect(page.getByText('红方 - 刘邦')).toBeVisible();
+  await expect(page.getByText('您的回合 · 黑方')).toBeVisible();
+  await expect(button(page, '悔棋')).toBeDisabled();
+  await button(page, '重选擂主').click();
+  await button(page, '确认重选擂主').click();
+  await expect(button(page, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '关闭').click();
+  await expect(button(page, '同屏对弈')).toBeVisible();
+  expect(calls).toEqual([]);
+});
+
+test('手机执黑挑战虞姬镜像局，棋盘翻转，悔棋保留擂主首手', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHome(page);
+  await button(page, 'AI 对战').click();
+  await button(page, '擂主虞姬').click();
+  await button(page, '虞姬').click();
+  await expect(page.getByText(/虞姬镜像对战/)).toBeVisible();
+  await button(page, '黑方后手').click();
+  await button(page, '新手').click();
+  await expect(button(page, '开始挑战')).toBeInViewport();
+  await button(page, '开始挑战').click();
+  const turn = page.getByText('您的回合 · 黑方');
+  const discard = page.getByText('黑方 · 忠贞 · 再移除一枚同名子');
+  await expect(turn.or(discard)).toBeVisible();
+  // 新手擂主有时首手炮吃马，黑方须先弃掉另一匹马。棋子下方的画布负责接收点击。
+  if (await discard.isVisible()) {
+    const horse = page.locator('.stone.target');
+    await expect(horse).toHaveText('马');
+    await horse.click({ force: true });
+  }
+  await expect(turn).toBeVisible();
+  await expect(page.getByText('红方 - 虞姬')).toBeVisible();
+  await expect(page.getByText('黑方 - 虞姬')).toBeVisible();
+  await expect(button(page, '悔棋')).toBeDisabled();
+  await square(page, 0, 6);
+  await square(page, 0, 5);
+  await expect(button(page, '悔棋')).toBeEnabled();
+  await button(page, '悔棋').click();
+  await expect(page.getByText('(1 步)')).toBeVisible();
+  await expect(page.getByText('您的回合 · 黑方')).toBeVisible();
+});
+
+test('虞姬擂主先结算忠贞再行动，悔棋同时恢复两匹马', async ({ page }) => {
+  await openHome(page);
+  await button(page, 'AI 对战').click();
+  await button(page, '擂主虞姬').click();
+  await button(page, '新手').click();
+  await button(page, '开始挑战').click();
+  await square(page, 1, 7);
+  await square(page, 1, 0);
+  await expect(page.getByText('您的回合 · 红方')).toBeVisible();
+  const horses = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '马' });
+  await expect.poll(() => horses.count()).toBeLessThanOrEqual(2);
+  await button(page, '悔棋').click();
+  await expect(horses).toHaveCount(4);
+});
+
 test('同屏对战可以落子、悔棋、认输、再开和重选', async ({ page }) => {
   await startLocal(page);
   await expect(button(page, '悔棋')).toBeDisabled();

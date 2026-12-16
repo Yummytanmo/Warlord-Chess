@@ -36,9 +36,9 @@ export interface RuleContext {
 }
 
 /**
- * 默认规则配置
+ * 为每次走法检查创建独立规则，避免在搜索时重复序列化。
  */
-export const DEFAULT_RULES: RuleContext = {
+export const createDefaultRuleContext = (): RuleContext => ({
     moveRules: {
         horse: { ignoreLegBlock: false },
         king: { canLeavePalace: false },
@@ -46,11 +46,6 @@ export const DEFAULT_RULES: RuleContext = {
         elephant: { ignoreHeartBlock: false, canCrossRiver: false },
         pawn: { canCrossRiverDirectly: false }
     }
-};
+});
 
-/**
- * 创建默认规则上下文的深拷贝
- */
-export const createDefaultRuleContext = (): RuleContext => {
-    return JSON.parse(JSON.stringify(DEFAULT_RULES));
-};
+export const DEFAULT_RULES = createDefaultRuleContext();
