@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://chess.yummy.wang/"><img src="public/art/logo-rounded.svg" width="96" alt="楚汉棋战双马徽记"></a>
+  <a href="https://chess.yummy.wang/"><img src="public/art/logo-rounded.svg" width="96" alt="楚汉棋战双龙徽记"></a>
 </p>
 
 <h1 align="center">楚汉棋战 · Warlord Chess</h1>

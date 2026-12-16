@@ -1,4 +1,5 @@
 import { AudioLines, Timer, RotateCcw } from 'lucide-react';
+import { getHeroById } from '../lib/heroes';
 
 // Change the id to announce a new post, even within the same game version.
 export const release = {
@@ -8,7 +9,7 @@ export const release = {
   feature: {
     tag: '新武将',
     title: '虞姬登场',
-    image: '/art/yuji.webp',
+    image: getHeroById('yuji')?.avatar,
     description: '己子被吃后，可在其初始空位种花。将帅被吃时以兵抵命，无兵即败。',
   },
   updates: [
