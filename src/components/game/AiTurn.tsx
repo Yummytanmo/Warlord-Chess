@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { actions } from '@/lib/ai/actions';
+import { fallbackAction } from '@/lib/ai/search';
 import { levels, type AiSettings, type BoardAction, type SearchRequest } from '@/lib/ai/settings';
-import { GameManager } from '@/lib/gameManager';
 import { useGameStore } from '@/store/gameStore';
 import type { GameState } from '@/types/game';
 
@@ -26,10 +25,9 @@ export function AiTurn({ state, ai }: { state: GameState; ai: AiSettings }) {
         const store = useGameStore.getState();
         if (store.gameState !== state) return;
         if (action && store.playAi(state, action)) return;
-        // Keep the match playable if the browser cannot start a worker.
-        for (const candidate of actions(new GameManager(), state)) {
-          if (store.playAi(state, candidate)) return;
-        }
+        // Even without a worker, check every immediate reply before taking material.
+        const fallback = fallbackAction(state);
+        if (fallback && store.playAi(state, fallback)) return;
         setFailed(true);
       }, Math.max(0, pause - (performance.now() - start)));
     }

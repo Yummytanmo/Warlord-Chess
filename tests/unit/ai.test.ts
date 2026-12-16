@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actions } from '@/lib/ai/actions';
-import { chooseAction } from '@/lib/ai/search';
+import { chooseAction, fallbackAction, pickMove } from '@/lib/ai/search';
 import { bosses, levels, type BoardAction, type Difficulty } from '@/lib/ai/settings';
 import { GameManager } from '@/lib/gameManager';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
@@ -12,6 +12,96 @@ import { startGame } from '../helpers/game';
 const { RED, BLACK } = PlayerColor;
 const move = (x: number, y: number, tx: number, ty: number): BoardAction =>
   ({ type: 'move', from: { x, y }, to: { x: tx, y: ty } });
+
+// 录像中 27 秒的局面。刘邦已用亲征把黑将锁在 H1，红车刚横移到 F8。
+function lockedKing() {
+  const match = startGame('liubang', 'xiangyu');
+  const play = (x: number, y: number, tx: number, ty: number) => match.move({ x, y }, { x: tx, y: ty });
+  play(4, 9, 4, 8); play(1, 0, 3, 1);
+  play(4, 8, 5, 8); play(7, 2, 4, 2);
+  play(5, 8, 6, 8); play(4, 0, 4, 1);
+  play(6, 8, 7, 8); play(4, 2, 4, 6);
+  match.skill('liubang_qinzheng');
+  play(4, 3, 4, 5);
+  play(0, 9, 0, 8); play(1, 2, 1, 9);
+  play(0, 8, 5, 8);
+  return match;
+}
+
+describe('擂主防守', () => {
+  it('即使限宽为 1，也保留不吃子的进车将军。项羽的马能跳到空位，却不能蹩腿吃车', () => {
+    const match = lockedKing();
+    const { game } = match;
+    const greedy = match.move({ x: 1, y: 9 }, { x: 3, y: 9 });
+    expect(actions(game, greedy, 1)).toContainEqual(move(5, 8, 5, 1));
+    const horse = greedy.board.getPiece({ x: 7, y: 0 })!;
+    expect(game.getValidMoves(horse, greedy)).toContainEqual({ x: 5, y: 1 });
+    const check = match.move({ x: 5, y: 8 }, { x: 5, y: 1 });
+    expect(check.inCheck).toBe(true);
+    expect(game.playAction(check, move(7, 0, 5, 1))).toMatchObject({ success: false, error: '马被拌腿' });
+    expect(actions(game, check).some(action => {
+      const reply = game.playAction(check, action);
+      return reply.success && !game.isPlayerInCheck(reply.state, BLACK);
+    })).toBe(false);
+  });
+
+  it.each([...Object.keys(levels) as Difficulty[], 'fallback'] as const)('%s 在红车进来前先布防，即使抽到次选也能化解', difficulty => {
+    const { game, state } = lockedKing();
+    const original = JSON.stringify(state);
+    const action = difficulty === 'fallback' ? fallbackAction(state) : chooseAction(state, difficulty, () => 0)!;
+    expect(JSON.stringify(state)).toBe(original);
+    const defense = game.playAction(state, action);
+    if (!defense.success) throw Error(defense.error);
+    expect(defense.state.currentPlayer).toBe(RED);
+    const attack = game.playAction(defense.state, move(5, 8, 5, 1));
+    if (!attack.success || !attack.state.inCheck) return;
+    const reply = game.playAction(attack.state, chooseAction(attack.state, 'novice', () => 0)!);
+    expect(reply.success && !game.isPlayerInCheck(reply.state, BLACK)).toBe(true);
+  });
+
+  it('对方有护主，不能靠反将取胜。计算超时或 Worker 不可用也得救帅', () => {
+    const { game, state } = startGame('xiangyu', 'fankuai');
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 1 });
+    relocate(state, state.players[1].pieces[0], { x: 4, y: 8 });
+    state.inCheck = true;
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(5000);
+    try {
+      for (const action of [fallbackAction(state), chooseAction(state, 'master')]) {
+        const result = game.playAction(state, action!);
+        expect(result.success && !game.isPlayerInCheck(result.state, RED)).toBe(true);
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([1, 2])('虞姬还剩 %i 兵时，防止被吃兵或因忠贞失去最后一兵', count => {
+    const { game, state } = startGame('yuji', 'liubang');
+    state.players[0].pieces.slice(11 + count).forEach(piece => relocate(state, piece));
+    relocate(state, state.players[1].pieces[1], { x: 2, y: 5 });
+    for (const action of [fallbackAction(state), chooseAction(state, 'novice', () => 0)]) {
+      const result = game.playAction(state, action!);
+      if (!result.success) throw Error(result.error);
+      const pawns = result.state.players[0].pieces.filter(p => p.isAlive && p.type === 'pawn');
+      expect(pawns).toHaveLength(count);
+      expect(pawns.some(p => game.isPieceThreatened(result.state, p))).toBe(false);
+    }
+  });
+});
+
+describe('难度梯度', () => {
+  const first = { action: move(1, 9, 2, 7), score: 400 };
+  const second = { action: move(7, 9, 6, 7), score: 200 };
+  it.each([
+    ['novice', 2, .5], ['normal', 2, .2], ['hard', 4, .2], ['master', 4, 0],
+  ] as const)('%s 只在分差不超过一个士时按概率选第二名', (level, depth, chance) => {
+    expect(levels[level].depth).toBe(depth);
+    expect(pickMove(first, second, level, () => chance)).toBe(first.action);
+    expect(pickMove(first, second, level, () => 0)).toBe(chance ? second.action : first.action);
+    if (chance) expect(pickMove(first, second, level, () => chance - .001)).toBe(second.action);
+    expect(pickMove(first, { ...second, score: 199 }, level, () => 0)).toBe(first.action);
+  });
+});
 
 describe('擂主选招', () => {
   for (const { id } of bosses) {
