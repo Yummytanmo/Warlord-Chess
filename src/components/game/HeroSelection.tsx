@@ -117,11 +117,12 @@ function VoiceSamples({ hero }: { hero: HeroClass }) {
   );
 }
 
-export function Guide() {
+export function Guide({ children }: { children?: ReactNode }) {
   const heroes = getAllHeroes();
   const [hero, setHero] = useState(heroes[0]);
   return (
     <nav className="guide" aria-label="游戏指南">
+      {children}
       <Dialog.Root>
         <Dialog.Trigger><ScrollText />武将图鉴</Dialog.Trigger>
         <Sheet title="武将图鉴" description="选择武将，查看技能与发动条件">
@@ -138,6 +139,8 @@ export function Guide() {
           <div className="rules">
             <h3>如何开局</h3>
             <p>同屏对弈时，双方依次选将，共用一块棋盘。联机时，房主先选执方和用时，再发链接邀请好友。选将时点另一方可申请换边，双方确认武将后开局。黑方棋盘自动翻转。</p>
+            <h3>武将闯关</h3>
+            <p>从「AI 对战」进入闯关模式。每位武将单独挑战三位擂主，击败普通后解锁困难，再挑战霸王。闯关执红，不能悔棋。闯关榜先比通关数，再比双方合计的最少步数。自由对战不计榜。</p>
             <h3>联机计时</h3>
             <p>选将完成后红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
             <h3>走棋与胜负</h3>

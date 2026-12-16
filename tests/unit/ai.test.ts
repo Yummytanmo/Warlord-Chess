@@ -144,6 +144,43 @@ const settings = { heroId: 'xiangyu', boss: 'yuji', difficulty: 'normal', color:
 describe('本地 AI 对战', () => {
   afterEach(() => store().initializeGame());
 
+  it('闯关不能越级、执黑或选新手，认输后不能换边', () => {
+    const campaign = { ...settings, campaign: true };
+    store().initializeGame();
+    for (const difficulty of ['novice', 'hard', 'master'] as const) {
+      store().startAiGame({ ...campaign, difficulty });
+      expect(store().ai).toBeNull();
+    }
+    store().startAiGame({ ...campaign, color: BLACK });
+    expect(store().ai).toBeNull();
+    store().startAiGame(campaign);
+    store().surrender();
+    store().request('swap');
+    expect(board().winner).toBe(BLACK);
+    expect(store().ai).toEqual(campaign);
+  });
+
+  it('闯关记录双方的合法操作，禁止悔棋，重开后不带入上一局棋谱', () => {
+    store().startAiGame({ ...settings, campaign: true });
+    const red = move(0, 6, 0, 5);
+    const black = move(0, 3, 0, 4);
+    expect(store().play(red)).toBe(true);
+    expect(store().play(black)).toBe(false);
+    expect(store().playAi(board(), black)).toBe(true);
+    const before = board();
+    expect(store().canUndoMove()).toBe(false);
+    store().request('undo');
+    expect(board()).toBe(before);
+    expect(store().campaignLog).toEqual([red, black]);
+    store().request('restart');
+    expect(store().campaignLog).toEqual([]);
+    expect(board().moveHistory).toEqual([]);
+    expect(store().playAi(before, black)).toBe(false);
+    store().startAiGame(settings);
+    expect(store().play(red)).toBe(true);
+    expect(store().campaignLog).toEqual([]);
+  });
+
   it.each(bosses)('$id 镜像局可以用双方视角开局，武将和技能各自独立', ({ id }) => {
     store().startAiGame({ ...settings, heroId: id, boss: id });
     expect(board().gamePhase).toBe(GamePhase.PLAYING);

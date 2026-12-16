@@ -9,6 +9,7 @@ import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { RoomSetup } from './RoomSetup';
 import { AiSetup } from './AiSetup';
+import { PlayerPanel } from './PlayerPanel';
 import { Announcement } from './Announcement';
 import { RiverScene } from './RiverScene';
 import { useEffects } from '@/effects/preferences';
@@ -92,6 +93,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
           {active && <RiverScene />}
           {import.meta.env.VITE_VERCEL_ENV === 'preview' && <span className="preview-stamp">测试版</span>}
           <div className="cover-tools">
+            <PlayerPanel profile />
             <Announcement canAutoOpen={match === null} />
             <SoundSettings />
           </div>
@@ -135,7 +137,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
               )}
               {error && <p role="alert" className="room-error">{error}</p>}
             </div>
-            <Guide />
+            <Guide><PlayerPanel /></Guide>
           </div>
         </section>
       ) : <Match />}

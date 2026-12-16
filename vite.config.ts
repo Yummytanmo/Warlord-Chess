@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { handleRoom } from './server/roomApi';
+import { handleLeaderboard } from './server/leaderboardApi';
+import { boardPath } from './src/lib/ai/campaign';
 import { ROOM_PATH } from './src/types/multiplayer';
 
 export default defineConfig({
@@ -11,6 +13,7 @@ export default defineConfig({
       name: 'warlord-multiplayer',
       configureServer({ middlewares }) {
         middlewares.use(ROOM_PATH, handleRoom);
+        middlewares.use(boardPath, handleLeaderboard);
       },
     },
   ],

@@ -16,6 +16,7 @@ export const levels = {
 
 export type Difficulty = keyof typeof levels;
 export interface AiSettings {
+  campaign?: boolean;
   boss: typeof bosses[number]['id'];
   difficulty: Difficulty;
   heroId: string;
