@@ -44,7 +44,7 @@ npm run dev
 | 修改房间操作、计时或重连 | [消息类型](src/types/multiplayer.ts) · [协议校验](src/lib/multiplayer/protocol.ts) · [棋钟](src/lib/multiplayer/clock.ts) · [房间服务](server/roomService.ts) |
 | 修改音效、武将语音或公告 | [音频播放](src/audio/player.ts) · [技能音画触发](src/effects/skillCue.ts) · [公告与群信息](src/app/releaseNotes.ts) |
 
-发布新公告时更新 `release.id`，读过上期公告的玩家就会看到新弹窗。仅修改错别字时可以沿用原 ID。
+发布公告时，把新一期放在 `releaseNotes.ts` 的公告列表首位，使用新的 `id`。首页只自动弹出未读的最新一期，其余条目保留在「历史公告」。修正错别字时沿用原 ID。
 
 ### 示例一　调整「背水」
 

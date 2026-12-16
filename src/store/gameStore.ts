@@ -104,7 +104,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { gameState, isOnline } = get();
     const mine = getHeroById(ai.heroId);
     const boss = getHeroById(ai.boss);
-    if (isOnline || !mine || !boss || mine === boss || !bosses.some(b => b.id === ai.boss)) return;
+    if (isOnline || !mine || !boss || !bosses.some(b => b.id === ai.boss)) return;
     let state = gameState?.gamePhase === GamePhase.HERO_SELECTION ? gameState : game.createNewGame();
     for (const p of state.players) {
       state = game.selectHero(state, p.id, createHeroCopy(p.color === ai.color ? mine : boss));

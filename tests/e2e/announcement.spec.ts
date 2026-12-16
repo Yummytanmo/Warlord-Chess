@@ -16,8 +16,7 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   await page.goto('/');
   const dialog = page.getByRole('dialog', { name: '游戏公告' });
   await expect(dialog.getByText('v' + release.version)).toBeVisible();
-  const title = process.env.VITE_VERCEL_ENV === 'preview' ? 'AI 对战' : release.feature.title;
-  await expect(dialog.getByText(title)).toBeVisible();
+  await expect(dialog.getByText(release.feature.title)).toBeVisible();
   for (const update of release.updates) await expect(dialog.getByText(update.title)).toBeVisible();
   await expect(dialog.getByRole('link', { name: '加入 QQ 群' })).toHaveAttribute('href', feedbackGroup.url);
   await expect(dialog.getByLabel('QQ 群号')).toHaveValue(feedbackGroup.number);
@@ -39,6 +38,32 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   await expect(dialog).toBeHidden();
 });
 
+test('读过旧公告仍能看到 v0.2，回看历史不改变最新公告的已读状态', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', 'beta-ai-1'));
+  await page.reload();
+  const latest = page.getByRole('dialog', { name: '游戏公告' });
+  const history = page.getByRole('dialog', { name: '历史公告' });
+  await expect(latest.getByText('v0.2')).toBeVisible();
+  await expect(latest.getByText('镜像对战')).toBeVisible();
+  await latest.getByRole('button', { name: '历史公告' }).click();
+  await history.getByText('AI 对战（测试版）').click();
+  await expect(history.getByText(/挑战项羽、刘邦、虞姬/)).toBeVisible();
+  await history.locator('summary').filter({ hasText: '虞姬登场' }).click();
+  await expect(history.getByText(/己子被吃后/)).toBeVisible();
+  expect(await history.locator('.sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await history.getByRole('button', { name: '返回最新公告' }).click();
+  await expect(latest.getByText('v0.2')).toBeInViewport();
+  await latest.getByRole('button', { name: '历史公告' }).click();
+  await history.getByRole('button', { name: '知道了' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: '公告与反馈' }).click();
+  await expect(latest.getByText('v0.2')).toBeVisible();
+});
+
 test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
@@ -46,7 +71,7 @@ test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ pa
   const dialog = page.getByRole('dialog', { name: '游戏公告' });
   await expect(dialog.getByRole('button', { name: '知道了' })).toBeInViewport({ ratio: 1 });
   const qr = dialog.locator('.feedback-group > svg');
-  await qr.scrollIntoViewIfNeeded();
+  await dialog.locator('.feedback-group').scrollIntoViewIfNeeded();
   await expect(qr).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: '复制群号' }).click();
   await expect(dialog.getByText('请手动复制')).toBeVisible();

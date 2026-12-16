@@ -18,7 +18,7 @@
 }
 .sheet.bulletin > header { gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .bulletin header .brush { font-size: 30px; }
-.bulletin time, .bulletin footer span { font-size: 13px; color: var(--muted-ink); }
+.bulletin time { font-size: 13px; color: var(--muted-ink); white-space: nowrap; }
 .release-version, .release-feature h3 span {
   border: 1px solid currentColor;
   padding: 2px 6px;
@@ -48,6 +48,15 @@
   object-position: 50% 24%;
   mask-image: linear-gradient(100deg, transparent 13%, #000 49%);
 }
+.release-feature img[src*="/logo.svg"] {
+  width: 30%;
+  right: 3%;
+  top: 9%;
+  height: 82%;
+  object-fit: contain;
+  object-position: center;
+  mask-image: none;
+}
 .release-feature > div { width: 67%; padding: 20px 0 20px 18px; }
 .release-feature h3 { display: flex; align-items: center; gap: 10px; color: #76211a; }
 .release-feature h3 span { background: var(--red); color: var(--paper); border-color: var(--red); }
@@ -66,6 +75,24 @@
 }
 .release-changes svg { align-self: start; margin-top: 3px; color: var(--red); }
 .release-changes span { color: var(--muted-ink); text-wrap: balance; }
+.preview-notice { margin-top: 12px; color: var(--red); font-size: 13px; }
+.history-toggle, .past-release summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.history-toggle:hover, .past-release summary:hover { color: var(--red); }
+.past-release + .past-release { border-top: 1px solid var(--line); }
+.past-release summary { padding-block: 10px; list-style: none; }
+.past-release summary::-webkit-details-marker { display: none; }
+.past-release summary strong { color: var(--ink); }
+.past-release time { margin-left: auto; }
+.past-release[open] summary svg { transform: rotate(180deg); }
+.past-release[open] { padding-bottom: 14px; }
 .feedback-group {
   display: flex;
   justify-content: space-between;
@@ -94,7 +121,8 @@
 @media (max-width: 520px) {
   .sheet.bulletin > header { gap: 7px; padding-bottom: 8px; }
   .bulletin header .brush { font-size: 25px; }
-  .bulletin time, .bulletin footer span { font-size: 12px; }
+  .bulletin time { font-size: 12px; }
+  .past-release summary { font-size: 13px; gap: 5px; }
   .bulletin .sheet-body { padding-top: 10px; }
   .release-feature > div { width: 65%; padding: 14px 0 14px 12px; }
   .release-feature h3 { gap: 6px; }

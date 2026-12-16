@@ -55,7 +55,6 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
                   return (
                     <button key={id} className="hero-card" aria-pressed={boss === id} aria-label={'擂主' + hero.name}
                       onClick={() => {
-                        if (id === heroId) setHeroId(boss);
                         setBoss(id);
                         playVoice(id);
                       }}>
@@ -80,7 +79,7 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
             <section aria-label="我的武将">
               <h3>我的武将<small>{mine.skills.map(s => s.name).join(' · ')}</small></h3>
               <div className="ai-lineup">
-                {getAllHeroes().filter(h => h.id !== boss).map(hero => (
+                {getAllHeroes().map(hero => (
                   <HeroCard key={hero.id} hero={hero} isSelected={hero.id === heroId} onSelect={h => setHeroId(h.id)} />
                 ))}
               </div>
@@ -97,7 +96,9 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
             </section>
           </div>
           <footer>
-            <span aria-live="polite">{mine.name} 对 {rival.name} · {levels[level].name}</span>
+            <span aria-live="polite">
+              {heroId === boss ? mine.name + '镜像对战' : mine.name + ' 对 ' + rival.name} · {levels[level].name}
+            </span>
             <button className="primary" onClick={start}>开始挑战<ChevronRight size={17} /></button>
           </footer>
         </Dialog.Content>

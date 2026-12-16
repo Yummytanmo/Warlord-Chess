@@ -35,15 +35,19 @@ test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换�
   page.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/')) calls.push(req.url()); });
   await openHome(page);
   await button(page, 'AI 对战').click();
+  await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
   for (const name of ['项羽', '刘邦', '虞姬']) {
+    await button(page, name).click();
     await button(page, '擂主' + name).click();
-    await expect(button(page, name)).toHaveCount(0);
+    await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(name + '镜像对战', { exact: false })).toBeVisible();
     for (const level of ['新手', '普通', '困难', '霸王']) {
       await button(page, level).click();
       await expect(button(page, level)).toHaveAttribute('aria-pressed', 'true');
     }
   }
   await button(page, '擂主刘邦').click();
+  await expect(button(page, '虞姬')).toHaveAttribute('aria-pressed', 'true');
   await button(page, '项羽').click();
   await button(page, '新手').click();
   await button(page, '开始挑战').click();
@@ -70,17 +74,29 @@ test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换�
   expect(calls).toEqual([]);
 });
 
-test('手机上执黑挑战，棋盘翻转，悔棋保留擂主首手', async ({ page }) => {
+test('手机执黑挑战虞姬镜像局，棋盘翻转，悔棋保留擂主首手', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHome(page);
   await button(page, 'AI 对战').click();
   await button(page, '擂主虞姬').click();
+  await button(page, '虞姬').click();
+  await expect(page.getByText(/虞姬镜像对战/)).toBeVisible();
   await button(page, '黑方后手').click();
   await button(page, '新手').click();
   await expect(button(page, '开始挑战')).toBeInViewport();
   await button(page, '开始挑战').click();
-  await expect(page.getByText('您的回合 · 黑方')).toBeVisible();
+  const turn = page.getByText('您的回合 · 黑方');
+  const discard = page.getByText('黑方 · 忠贞 · 再移除一枚同名子');
+  await expect(turn.or(discard)).toBeVisible();
+  // 新手擂主有时首手炮吃马，黑方须先弃掉另一匹马。棋子下方的画布负责接收点击。
+  if (await discard.isVisible()) {
+    const horse = page.locator('.stone.target');
+    await expect(horse).toHaveText('马');
+    await horse.click({ force: true });
+  }
+  await expect(turn).toBeVisible();
   await expect(page.getByText('红方 - 虞姬')).toBeVisible();
+  await expect(page.getByText('黑方 - 虞姬')).toBeVisible();
   await expect(button(page, '悔棋')).toBeDisabled();
   await square(page, 0, 6);
   await square(page, 0, 5);

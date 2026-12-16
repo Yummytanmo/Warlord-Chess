@@ -38,7 +38,7 @@
 .ai-options [aria-pressed=true] span { color: #ffda93; }
 .ai-options [aria-pressed=true][data-side=red] { background: var(--red); }
 .ai-options [aria-pressed=true][data-side=black] { background: var(--ink); }
-.ai-lineup { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ai-lineup { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .ai-lineup .hero-name { padding: 3px; font-size: 20px; letter-spacing: .08em; }
 .ai-sides { display: flex; align-items: center; gap: 20px; }
 .ai-sides .ai-options { flex: 1; }
@@ -59,10 +59,10 @@
   .ai-options { gap: 6px; }
   .ai-options button { font-size: 14px; gap: 3px; }
   .ai-options button:has(span) { flex-direction: column; gap: 0; padding-bottom: 2px; }
-  .ai-lineup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ai-lineup .hero-card { display: flex; align-items: center; }
+  .ai-lineup { display: flex; flex-wrap: wrap; justify-content: center; }
+  .ai-lineup .hero-card { flex: 0 0 calc(25% - 7px); min-height: 44px; display: flex; align-items: center; }
   .ai-lineup .portrait { width: 46%; }
-  .ai-lineup .hero-name { flex: 1; font-size: 17px; letter-spacing: 0; padding: 0; }
+  .ai-lineup .hero-name { flex: 1; font-size: clamp(14px, 4.1vw, 17px); letter-spacing: 0; padding: 0; }
   .ai-lineup .hero-card[aria-pressed=true] { background: var(--red); }
   .ai-lineup .chosen { display: none; }
   .ai-sides { display: block; }

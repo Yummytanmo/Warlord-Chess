@@ -54,6 +54,42 @@ const settings = { heroId: 'xiangyu', boss: 'yuji', difficulty: 'normal', color:
 describe('本地 AI 对战', () => {
   afterEach(() => store().initializeGame());
 
+  it.each(bosses)('$id 镜像局可以用双方视角开局，武将和技能各自独立', ({ id }) => {
+    store().startAiGame({ ...settings, heroId: id, boss: id });
+    expect(board().gamePhase).toBe(GamePhase.PLAYING);
+    const [red, black] = board().players;
+    expect([red.hero.id, black.hero.id]).toEqual([id, id]);
+    expect(red.hero).not.toBe(black.hero);
+    expect(red.hero.skills[0]).not.toBe(black.hero.skills[0]);
+    store().surrender();
+    store().request('swap');
+    expect(store().ai).toMatchObject({ color: BLACK, heroId: id, boss: id });
+    expect(store().playAi(board(), move(0, 6, 0, 5))).toBe(true);
+    expect(board().currentPlayer).toBe(BLACK);
+  });
+
+  it('刘邦镜像局中，红方亲征不会消耗黑方的限定技', () => {
+    store().startAiGame({ ...settings, heroId: 'liubang', boss: 'liubang' });
+    relocate(board(), board().players[0].pieces[4], { x: 2, y: 8 });
+    expect(store().play({ type: 'skill', skillId: 'liubang_qinzheng' })).toBe(true);
+    expect(board().players.map(p => p.hero.skills.find(s => s.id === 'liubang_qinzheng')?.isUsed)).toEqual([true, false]);
+    expect(board().players[1].kingLocked).toBe(true);
+  });
+
+  it('虞姬镜像局中，仅失子的黑方结算忠贞和花魂', () => {
+    store().startAiGame({ ...settings, heroId: 'yuji' });
+    expect(store().play(move(0, 6, 0, 5))).toBe(true);
+    expect(store().playAi(board(), move(0, 3, 0, 4))).toBe(true);
+    expect(store().play(move(0, 5, 0, 4))).toBe(true);
+    expect(board().decisions).toMatchObject([{ kind: 'discard', color: BLACK }, { kind: 'plant', color: BLACK }]);
+    expect(store().playAi(board(), {
+      type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-15'] },
+    })).toBe(true);
+    expect(store().playAi(board(), { type: 'skill', skillId: 'yuji_huahun' })).toBe(true);
+    expect(board().flowers).toMatchObject([{ color: BLACK, position: { x: 0, y: 3 } }]);
+    expect(board().decisions).toBeUndefined();
+  });
+
   it('项羽吃马后，虞姬自动弃马、种花，再由玩家完成背水，悔棋撤销整轮', () => {
     store().startAiGame(settings);
     expect(store().play(move(2, 6, 2, 4))).toBe(true);

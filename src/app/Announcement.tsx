@@ -1,21 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowUpRight, Check, Copy, Megaphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, History, Megaphone, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { feedbackGroup as group, release as stable } from './releaseNotes';
+import { feedbackGroup as group, pastReleases, release } from './releaseNotes';
 import './announcement.css';
-
-const release = import.meta.env.VITE_VERCEL_ENV === 'preview' ? {
-  ...stable,
-  id: 'beta-ai-1',
-  date: '2026-12-16',
-  feature: {
-    tag: '测试版',
-    title: 'AI 对战',
-    image: '/art/logo.svg?v=2',
-    description: '挑战项羽、刘邦、虞姬，每位都有四档难度。联机请和好友使用同一个测试网址，房间与正式版互不相通。',
-  },
-} : stable;
 
 const readKey = 'warlord-chess.announcement';
 let dismissedInMemory = false;
@@ -61,17 +49,59 @@ function FeedbackGroup() {
   );
 }
 
+function ReleaseContent({ post }: { post: typeof release }) {
+  const { feature, updates } = post;
+  return (
+    <>
+      <section className="release-feature">
+        <img src={feature.image} alt="" />
+        <div>
+          <h3><span>{feature.tag}</span><strong className="brush">{feature.title}</strong></h3>
+          <p>{feature.description}</p>
+        </div>
+      </section>
+      <h3 className="release-heading">更新日志</h3>
+      <ul className="release-changes">
+        {updates.map(({ icon: Icon, title, text }) => (
+          <li key={title}>
+            <Icon size={17} aria-hidden />
+            <strong>{title}</strong>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ReleaseHistory() {
+  return pastReleases.map(post => (
+    <details key={post.id} className="past-release">
+      <summary>
+        <span className="release-version">v{post.version}</span>
+        <strong>{post.feature.title}{post.feature.tag === '测试版' && '（测试版）'}</strong>
+        <time dateTime={post.date}>{post.date.replaceAll('-', '.')}</time>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
+      <ReleaseContent post={post} />
+    </details>
+  ));
+}
+
 export function Announcement({ canAutoOpen }: { canAutoOpen: boolean }) {
   const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState(false);
   useEffect(() => {
     // A slow room check must not cover a menu the player has already opened.
     if (canAutoOpen && document.activeElement === document.body && isUnread()) setOpen(true);
   }, [canAutoOpen]);
 
-  const { feature } = release;
   function changeOpen(next: boolean) {
     setOpen(next);
-    if (next) return;
+    if (next) {
+      setHistory(false);
+      return;
+    }
     dismissedInMemory = true;
     try { localStorage.setItem(readKey, release.id); } catch { /* Storage is optional. */ }
   }
@@ -85,34 +115,26 @@ export function Announcement({ canAutoOpen }: { canAutoOpen: boolean }) {
         <Dialog.Overlay className="sheet-shade" />
         <Dialog.Content className="paper sheet bulletin">
           <header>
-            <Dialog.Title className="brush">游戏公告</Dialog.Title>
-            <span className="release-version">v{release.version}</span>
-            <time dateTime={release.date}>{release.date.replaceAll('-', '.')}</time>
+            <Dialog.Title className="brush">{history ? '历史公告' : '游戏公告'}</Dialog.Title>
+            {!history && <>
+              <span className="release-version">v{release.version}</span>
+              <time dateTime={release.date}>{release.date.replaceAll('-', '.')}</time>
+            </>}
             <Dialog.Close aria-label="关闭公告"><X size={21} /></Dialog.Close>
           </header>
-          <Dialog.Description className="sr-only">本次更新内容与 QQ 群反馈方式</Dialog.Description>
-          <div className="sheet-body">
-            <section className="release-feature">
-              <img src={feature.image} alt="" />
-              <div>
-                <h3><span>{feature.tag}</span><strong className="brush">{feature.title}</strong></h3>
-                <p>{feature.description}</p>
-              </div>
-            </section>
-            <h3 className="release-heading">更新日志</h3>
-            <ul className="release-changes">
-              {release.updates.map(({ icon: Icon, title, text }) => (
-                <li key={title}>
-                  <Icon size={17} aria-hidden />
-                  <strong>{title}</strong>
-                  <span>{text}</span>
-                </li>
-              ))}
-            </ul>
-            <FeedbackGroup />
+          <Dialog.Description className="sr-only">{history ? '展开查看往期公告' : '本次更新内容与 QQ 群反馈方式'}</Dialog.Description>
+          <div className="sheet-body" key={history ? 'history' : 'latest'}>
+            {history ? <ReleaseHistory /> : <>
+              <ReleaseContent post={release} />
+              {import.meta.env.VITE_VERCEL_ENV === 'preview' &&
+                <p className="preview-notice">测试版与正式版的联机房间互不相通。</p>}
+              <FeedbackGroup />
+            </>}
           </div>
           <footer>
-            <span>可在首页「公告」中再次查看</span>
+            <button className="history-toggle" onClick={() => setHistory(!history)}>
+              {history ? <><ArrowLeft size={16} />返回最新公告</> : <><History size={16} />历史公告</>}
+            </button>
             <Dialog.Close className="primary">知道了</Dialog.Close>
           </footer>
         </Dialog.Content>
