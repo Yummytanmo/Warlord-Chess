@@ -9,7 +9,7 @@ export const release = {
     tag: '新武将',
     title: '虞姬登场',
     image: '/art/yuji.webp',
-    description: '可在被吃棋子的初始空位上种花。将帅被吃时以兵抵命，无兵即败。',
+    description: '己子被吃后，可在其初始空位种花。将帅被吃时以兵抵命，无兵即败。',
   },
   updates: [
     { icon: AudioLines, title: '声音设置', text: '出场与技能语音自动播放，音量可调。' },

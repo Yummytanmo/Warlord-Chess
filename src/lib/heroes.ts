@@ -92,7 +92,7 @@ export const AVAILABLE_HEROES = [
   ], '/art/heroes.webp', '舞阳侯 · 舍身护主'),
   new HeroClass('yuji', '虞姬', [
     skill('yuji_zhongzhen', '忠贞', T.LOCKED, '己方棋子被吃后，若还有同名子，须再移除一枚。己方添子时，在新子一步可移动的空位复制一枚。'),
-    skill('yuji_huahun', '花魂', T.ACTIVE, '任一子被吃后，可在其初始空位种花。对方下回合结束时，花仍在且该格无人，可换成己方兵或原棋种。'),
+    skill('yuji_huahun', '花魂', T.ACTIVE, '己子被吃后，可在其初始空位种花。敌子途经或落在花上，花即消失，炮越过也算。对方下回合结束时，若花仍在且该格无人，可换成己方兵或原棋种。'),
     skill('yuji_wenbie', '刎别', T.LOCKED, '将帅被吃时，选一枚己方兵与进攻棋子一同移除，复原将帅。己方无兵立即落败。'),
   ], '/art/yuji.webp', '楚姬 · 以花续阵'),
 ];

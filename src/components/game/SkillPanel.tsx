@@ -59,7 +59,7 @@ export function SkillPanel({ playerId, viewOnly, compact }: SkillPanelProps) {
           : skill.id === 'hanxin_dianbing' ? '回合开始时'
           : skill.id === 'fankuai_cijue' && !hero.awakened ? '未解锁'
           : skill.id === 'hanxin_yongbing' ? '回合结束时'
-          : skill.id === 'yuji_huahun' ? '吃子后'
+          : skill.id === 'yuji_huahun' ? '己子被吃后'
           : skill.type === SkillType.AWAKENING && !hero.awakened ? '未觉醒'
           : automatic ? '自动' : viewOnly ? '仅查看' : '条件未满足';
         return (
