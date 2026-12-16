@@ -7,19 +7,23 @@ export function enqueue(state: GameState, choice: Decision) {
   (state.decisions ??= []).push(choice);
 }
 
-// Flowers live outside the occupancy grid. Only the path of an enemy can remove one.
+// Include the landing square. A cannon crosses the entire line, even beyond its screen.
 function trample(state: GameState, piece: Piece, to: Position, teleport = false) {
   if (!state.flowers?.length) return;
-  const from = piece.position;
-  const dx = to.x - from.x, dy = to.y - from.y;
-  state.flowers = state.flowers.filter(f => {
-    if (f.color === piece.color) return true;
-    if (sameSquare(f.position, to)) return false;
-    if (teleport || !piece.isAlive || sameSquare(from, f.position)) return true;
-    const x = f.position.x - from.x, y = f.position.y - from.y;
-    if (piece.type === P.HORSE && Math.abs(dx * dy) === 2) return x !== Math.trunc(dx / 2) || y !== Math.trunc(dy / 2);
-    return x * dy !== y * dx || x * dx + y * dy <= 0 || x * x + y * y > dx * dx + dy * dy;
-  });
+  const path = [to];
+  if (piece.isAlive && !teleport) {
+    const { x, y } = piece.position;
+    const dx = to.x - x, dy = to.y - y;
+    if (piece.type === P.HORSE) {
+      path.push({ x: x + Math.trunc(dx / 2), y: y + Math.trunc(dy / 2) });
+    } else {
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      for (let i = 1; i < steps; i++) {
+        path.push({ x: x + i * Math.sign(dx), y: y + i * Math.sign(dy) });
+      }
+    }
+  }
+  state.flowers = state.flowers.filter(f => f.color === piece.color || !path.some(p => sameSquare(p, f.position)));
 }
 
 // All effects operate on a private draft. Keep the roster and board in sync.
@@ -81,16 +85,13 @@ function deployIfReady(state: GameState) {
 }
 
 export function onCapture(state: GameState, victim: Piece) {
+  const { color, type } = victim;
+  if (type === P.KING || state.players.find(p => p.color === color)?.hero.id !== 'yuji') return;
+  enqueue(state, { kind: 'discard', color, type });
   const home = homeOf(victim);
-  for (const owner of state.players) {
-    if (owner.hero.id !== 'yuji') continue;
-    const { color } = owner;
-    if (victim.color === color) enqueue(state, { kind: 'discard', color, type: victim.type });
-    if (home && victim.type !== P.KING && !state.board.getPiece(home)) {
-      const matures = (state.turnNumber ?? 0) + (color === state.currentPlayer ? 1 : 2);
-      enqueue(state, { kind: 'plant', color, flower: { color, type: victim.type, position: home, matures } });
-    }
-  }
+  if (!home || state.board.getPiece(home)) return;
+  const matures = (state.turnNumber ?? 0) + 2;
+  enqueue(state, { kind: 'plant', color, flower: { color, type, position: home, matures } });
 }
 
 // Intercept the actual capture, not a check. A prevented capture grants no capture triggers.

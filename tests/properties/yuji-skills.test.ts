@@ -21,6 +21,16 @@ function plant() {
   return match;
 }
 
+it('虞姬吃掉已离开原位的敌子，不触发花魂', () => {
+  const { game, move } = startGame('yuji', 'liubang');
+  move({ x: 0, y: 6 }, { x: 0, y: 5 });
+  move({ x: 0, y: 3 }, { x: 0, y: 4 });
+  const next = move({ x: 0, y: 5 }, { x: 0, y: 4 });
+  expect(next.currentPlayer).toBe(C.BLACK);
+  expect(next.decisions).toBeUndefined();
+  expect(game.useSkill(next, 'player1', 'yuji_huahun').success).toBe(false);
+});
+
 it('忠贞 is mandatory, only the other matching piece is eligible, and removal never plants another flower', () => {
   const match = loseHorse();
   const { game, state, skill } = match;
@@ -82,6 +92,24 @@ it('flowers never screen a cannon, and passing through or landing destroys an en
     const next = move({ x: 1, y: 7 }, { x: 1, y: 4 });
     expect(next.flowers).toHaveLength(0);
   }
+});
+
+it.each(['横', '纵'])('炮%s向隔子吃子，清除炮架前后、炮架和落点上的敌花，保留己花和线外的花', direction => {
+  const match = startGame('liubang', 'yuji');
+  const { state, move, game } = match;
+  const at = (n: number) => direction === '横' ? { x: n, y: 7 } : { x: 1, y: n };
+  if (direction === '横') {
+    relocate(state, state.players[0].pieces[9], at(2));
+    relocate(state, state.players[1].pieces[1], at(0));
+  }
+  const flower = (position: { x: number; y: number }, color = C.BLACK) => ({ position, color, type: P.PAWN, matures: 2 });
+  const safe = [flower(at(6), C.RED), flower({ x: 2, y: 5 })];
+  state.flowers = [...safe, ...[4, 2, 1, 0].map(n => flower(at(n)))];
+  match.state = restoreGame(JSON.parse(JSON.stringify(state)));
+  const before = match.state;
+  const after = move(at(7), at(0));
+  expect(after.flowers).toEqual(safe);
+  expect(game.undoLastMove(after)?.flowers).toEqual(before.flowers);
 });
 
 it.each([1, 2])('刎别 saves the king using a chosen pawn from a pool of %i', count => {

@@ -16,7 +16,8 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   await page.goto('/');
   const dialog = page.getByRole('dialog', { name: '游戏公告' });
   await expect(dialog.getByText('v' + release.version)).toBeVisible();
-  await expect(dialog.getByText(release.feature.title)).toBeVisible();
+  const title = process.env.VITE_VERCEL_ENV === 'preview' ? 'AI 对战' : release.feature.title;
+  await expect(dialog.getByText(title)).toBeVisible();
   for (const update of release.updates) await expect(dialog.getByText(update.title)).toBeVisible();
   await expect(dialog.getByRole('link', { name: '加入 QQ 群' })).toHaveAttribute('href', feedbackGroup.url);
   await expect(dialog.getByLabel('QQ 群号')).toHaveValue(feedbackGroup.number);

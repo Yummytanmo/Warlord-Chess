@@ -726,28 +726,60 @@ test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => 
   await expect(page.getByRole('button', { name: /亲征/ })).toBeInViewport({ ratio: 1 });
 });
 
-test('虞姬吃卒后在原位种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
+test('虞姬吃掉敌卒后，直接轮到对方行棋，不能种花', async ({ page }) => {
   await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '虞姬').click();
   await button(page, '刘邦').click();
   await button(page, '开始游戏').click();
   for (const y of [6, 5, 3, 4, 5, 4]) await square(page, 0, y);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(button(page, '原位种花')).toHaveCount(0);
+});
+
+async function plantBlackFlower(page: Page) {
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '刘邦').click();
+  await button(page, '虞姬').click();
+  await button(page, '开始游戏').click();
+  // 红炮移到 A7。红兵吃掉走出 A3 的黑卒，黑方弃 I3 卒后在 A3 种花。
+  for (const [x, y] of [
+    [1, 7], [0, 7], [6, 3], [6, 4],
+    [0, 6], [0, 5], [0, 3], [0, 4],
+    [0, 5], [0, 4], [8, 3],
+  ]) await square(page, x, y);
   await button(page, '原位种花').click();
   await expect(page.getByText('黑方行棋')).toBeVisible();
-  await square(page, 8, 3);
-  await square(page, 8, 4);
+  await square(page, 4, 3);
+  await square(page, 4, 4);
+}
+
+test('虞姬失卒种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await plantBlackFlower(page);
+  await square(page, 0, 4);
+  await square(page, 1, 4);
   await button(page, '换成兵').click();
   const copy = page.getByText(/忠贞 · 选空位复制新子/);
   await expect(copy).toBeVisible();
-  await square(page, 0, 2);
-  await expect(page.getByText('红方行棋')).toBeVisible();
-  const soldiers = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '兵' });
-  await expect(soldiers).toHaveCount(7);
+  await square(page, 0, 4);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  const soldiers = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '卒' });
+  await expect(soldiers).toHaveCount(5);
   await button(page, '悔棋').click();
   await expect(copy).toBeVisible();
-  await expect(soldiers).toHaveCount(6);
+  await expect(soldiers).toHaveCount(4);
+});
+
+test('敌炮隔兵吃车经过虞姬的花，结算忠贞后不能换兵', async ({ page }) => {
+  await plantBlackFlower(page);
+  await square(page, 0, 7);
+  await square(page, 0, 0);
+  await expect(page.getByText(/忠贞 · 再移除一枚同名子/)).toBeVisible();
+  await square(page, 8, 0);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(button(page, '换成兵')).toHaveCount(0);
 });
 
 test('刘邦走出九宫，次回合亲征锁将，悔棋可还原沿途棋子', async ({ page }) => {
