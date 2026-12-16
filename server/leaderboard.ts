@@ -5,28 +5,35 @@ import { GameManager } from '../src/lib/gameManager.js';
 import { getHeroById, createHeroCopy } from '../src/lib/heroes.js';
 import { actionSchema, type GameAction } from '../src/lib/multiplayer/protocol.js';
 import { GamePhase, PlayerColor } from '../src/types/game.js';
-import { normalizeCode, playerKey, recoveryAlphabet, recoveryLength, validCode, type PlayerProfile } from '../src/lib/player.js';
-import { digest, type WeChatLogin } from './wechat.js';
+import { normalizeCode, playerKey, recoveryAlphabet, recoveryLength, validCode, minPasswordLength, maxPasswordLength, type PlayerProfile } from '../src/lib/player.js';
+import { digest, sendEmailCode, withVerifiedEmail } from './emailAuth.js';
 
 const key = z.string().regex(playerKey);
 const name = z.string().max(64).transform(cleanName).pipe(z.string().min(1));
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const code = z.string().trim().regex(/^\d{6,10}$/);
+const newPassword = z.string().min(minPasswordLength).max(maxPasswordLength).refine(p => !!p.trim());
+const proof = z.union([z.strictObject({ code }), z.strictObject({ password: z.string().min(1).max(maxPasswordLength) })]);
 const input = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('profile'), key }),
   z.strictObject({ op: z.literal('backup'), key, name }),
   z.strictObject({ op: z.literal('recover'), key, code: z.string().max(80).transform(normalizeCode).refine(validCode) }),
-  z.strictObject({ op: z.literal('wechatStart'), key }),
-  z.strictObject({ op: z.literal('wechatFinish'), key, name, state: z.string().max(128), code: z.string().min(1).max(256) }),
+  z.strictObject({ op: z.literal('emailCode'), key, email, purpose: z.enum(['bind', 'login', 'password']) }),
+  z.strictObject({ op: z.literal('bindEmail'), key, name, email, code, newPassword: newPassword.optional() }),
+  z.strictObject({ op: z.literal('emailLogin'), key, email, proof }),
+  z.strictObject({ op: z.literal('setPassword'), key, email, code, newPassword }),
   z.strictObject({ op: z.literal('logout'), key }),
   z.strictObject({ op: z.literal('board'), key, hero: z.string().max(32).optional() }),
   z.strictObject({ op: z.literal('rename'), key, name }),
   z.strictObject({ op: z.literal('win'), key, name, stage: z.string().max(64), actions: z.array(actionSchema).min(1).max(1024) }),
 ]);
 
-export type Grant = { kind: 'recovery'; claims: string[] } |
-  { kind: 'wechat'; claims: string[]; guest: string; name: string };
+export type Grant = { kind: 'recovery' | 'login'; hash: string } |
+  { kind: 'bind'; hash: string; guest: string; name: string };
 
 export interface BoardStore {
   profile(id: string): Promise<PlayerProfile>;
+  emailOwner(hash: string): Promise<string | undefined>;
   backup(id: string, name: string, hash: string): Promise<void>;
   signIn(grant: Grant, device: string): Promise<string | undefined>;
   device(hash: string): Promise<string | undefined>;
@@ -58,13 +65,25 @@ function replay(stage: Stage, actions: GameAction[]) {
 async function signIn(store: BoardStore, grant: Grant) {
   const key = 'd1_' + randomBytes(32).toString('hex');
   const player = await store.signIn(grant, digest(key));
-  if (!player) return { error: grant.kind === 'recovery' ? '恢复码无效或已被替换' : '档案绑定冲突，请先切换为游客' };
+  if (!player) return { error: {
+    recovery: '恢复码无效或已被替换',
+    bind: '邮箱或档案已经绑定。使用已有账号请点「邮箱登录」。',
+    login: '这个邮箱尚未绑定本服档案，请先绑定邮箱。',
+  }[grant.kind] };
   return { key, ...await store.profile(player) };
 }
 
-export async function leaderboard(store: BoardStore, body: unknown, wechat: WeChatLogin = { mode: 'unavailable' }) {
+type BoardResult = PlayerProfile | (PlayerProfile & { key: string; issue?: string }) | Ranking |
+  { code: string } | { ok: boolean } | { error: string };
+
+export async function leaderboard(store: BoardStore, body: unknown): Promise<BoardResult> {
   const parsed = input.safeParse(body);
-  if (!parsed.success) return { error: '无效的玩家或闯关记录' };
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === 'email') return { error: '请检查邮箱地址。' };
+    if (field === 'newPassword') return { error: '请设置 ' + minPasswordLength + ' 至 ' + maxPasswordLength + ' 位密码。' };
+    return { error: '无效的玩家或闯关记录' };
+  }
   const command = parsed.data;
   const hash = digest(command.key);
   if (command.op === 'logout') {
@@ -72,23 +91,32 @@ export async function leaderboard(store: BoardStore, body: unknown, wechat: WeCh
     return { ok: true };
   }
   if (command.op === 'recover') {
-    return signIn(store, { kind: 'recovery', claims: [digest('recovery:' + command.code)] });
+    return signIn(store, { kind: 'recovery', hash: digest('recovery:' + command.code) });
   }
   const id = command.key.startsWith('d1_') ? await store.device(hash) : hash;
   if (!id) return { error: '此设备已退出，请重新登录或恢复档案' };
-  if (command.op === 'profile') return { ...await store.profile(id), mode: wechat.mode };
+  if (command.op === 'profile') return store.profile(id);
   if (command.op === 'backup') {
     const code = Array.from({ length: recoveryLength }, () => recoveryAlphabet[randomInt(recoveryAlphabet.length)]).join('');
     await store.backup(id, command.name, digest('recovery:' + code));
     return { code: code.match(/.{4}/g)!.join('-') };
   }
-  if (command.op === 'wechatStart') {
-    return wechat.start ? { url: wechat.start(command.key) } : { error: '当前浏览器暂不支持微信登录' };
+  if (command.op === 'emailCode') return sendEmailCode(command.email, command.purpose === 'bind');
+  if (command.op === 'emailLogin') {
+    return withVerifiedEmail(command.email, command.proof, account => signIn(store, { kind: 'login', hash: account.digest }));
   }
-  if (command.op === 'wechatFinish') {
-    const claims = await wechat.finish?.(command.key, command.state, command.code);
-    if (!claims?.length) return { error: '微信授权未通过或已过期，请重新登录' };
-    return signIn(store, { kind: 'wechat', claims, guest: id, name: command.name });
+  if (command.op === 'bindEmail' || command.op === 'setPassword') {
+    return withVerifiedEmail(command.email, { code: command.code }, async account => {
+      if (command.op === 'setPassword') {
+        if (await store.emailOwner(account.digest) !== id) return { error: '请使用当前档案已绑定的邮箱。' };
+        const error = await account.setPassword(command.newPassword);
+        return error ? { error } : { ok: true };
+      }
+      const result = await signIn(store, { kind: 'bind', hash: account.digest, guest: id, name: command.name });
+      if ('error' in result || !command.newPassword) return result;
+      const issue = await account.setPassword(command.newPassword).catch(() => '密码设置失败，请在档案中重试。');
+      return { ...result, issue };
+    });
   }
   if (command.op === 'board') {
     if (command.hero !== undefined && !getHeroById(command.hero)) return { error: '未知武将' };
@@ -109,39 +137,41 @@ interface Best { steps: number; at: number }
 
 // Same contract for local development without Postgres.
 export class MemoryBoard implements BoardStore {
-  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; wechat?: boolean }>();
+  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; email?: string }>();
   private devices = new Map<string, string>();
-  private accounts = new Map<string, string>();
+  private codes = new Map<string, string>();
+  private emails = new Map<string, string>();
   private sequence = 0;
 
   async profile(id: string) {
     const player = this.players.get(id);
     const progress: Progress = {};
     player?.clears.forEach((v, k) => { progress[k] = v.steps; });
-    return { name: player?.name, progress, wechat: !!player?.wechat, backedUp: !!player?.recovery };
+    return { name: player?.name, progress, emailBound: !!player?.email, backedUp: !!player?.recovery };
   }
 
   async backup(id: string, name: string, hash: string) {
     const player = this.players.get(id);
-    if (player?.recovery) this.accounts.delete(player.recovery);
+    if (player?.recovery) this.codes.delete(player.recovery);
     this.players.set(id, { name, clears: new Map(), ...player, recovery: hash });
-    this.accounts.set(hash, id);
+    this.codes.set(hash, id);
   }
 
   async signIn(grant: Grant, device: string) {
-    const owners = new Set(grant.claims.map(c => this.accounts.get(c)).filter(Boolean));
-    if (owners.size > 1) return;
-    let [id] = owners;
-    if (!id) {
-      if (grant.kind !== 'wechat' || this.players.get(grant.guest)?.wechat) return;
+    let id = (grant.kind === 'recovery' ? this.codes : this.emails).get(grant.hash);
+    if (grant.kind === 'bind') {
+      const existing = this.players.get(grant.guest);
+      if ((id && id !== grant.guest) || (existing?.email && existing.email !== grant.hash)) return;
       id = grant.guest;
-      this.players.set(id, { name: grant.name, clears: new Map(), ...this.players.get(id), wechat: true });
+      this.players.set(id, { name: grant.name, clears: new Map(), ...existing, email: grant.hash });
+      this.emails.set(grant.hash, id);
     }
-    for (const claim of grant.claims) this.accounts.set(claim, id);
+    if (!id) return;
     this.devices.set(device, id);
     return id;
   }
 
+  async emailOwner(hash: string) { return this.emails.get(hash); }
   async device(hash: string) { return this.devices.get(hash); }
   async logout(hash: string) { this.devices.delete(hash); }
 

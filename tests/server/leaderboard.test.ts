@@ -120,26 +120,29 @@ for (const store of boards) {
     expect(await command('profile', second.key)).toMatchObject({ name: '同一个人' });
   });
 
-  it(store.constructor.name + ' 微信首次绑定沿用游客成绩，网页和微信内登录共用账号，不信任客户端的身份声明', async () => {
-    const original = key();
-    await leaderboard(store, { ...win, key: original });
-    const union = key(), web = key(), mobile = key();
-    const login = (token: string, claims: string[]) =>
-      leaderboard(store, { op: 'wechatFinish', name: '临时游客', key: token, code: 'unit', state: 'test' },
-        { mode: 'qr', finish: async () => claims });
-    expect(await leaderboard(store, { op: 'wechatFinish', key: key(), name: '甲', state: 's', code: 'c', openid: web })).toHaveProperty('error');
-    expect(await login(original, [web, union])).toMatchObject({ wechat: true, name: win.name, progress: { [win.stage]: 5 } });
-    const second = await login(key(), [mobile, union]);
-    expect(second).toMatchObject({ name: win.name, wechat: true, progress: { [win.stage]: 5 } });
-    if (!('key' in second)) throw Error('登录失败');
-    expect(await login(second.key, [key()])).toHaveProperty('error');
-    const same = key();
-    const results = await Promise.all([login(key(), [same]), login(key(), [same])]);
-    for (const entry of results) if (!('key' in entry)) throw Error('登录失败');
-    expect(results[0]).toMatchObject({ wechat: true });
-    const [one, two] = results.filter(entry => 'key' in entry);
-    await leaderboard(store, { op: 'rename', key: one.key, name: '并发登录' });
-    expect(await leaderboard(store, { op: 'profile', key: two.key })).toMatchObject({ name: '并发登录' });
-    expect(await login(key(), [same, union])).toHaveProperty('error');
+  it(store.constructor.name + ' 绑定邮箱保留原档案，一份档案只能绑定一个邮箱', async () => {
+    const hash = key(), guest = key(), device = key();
+    const bind = { kind: 'bind', hash, name: '新昵称', guest } as const;
+    expect(await store.signIn({ kind: 'login', hash }, key())).toBeUndefined();
+    await store.record(guest, '原昵称', allStages()[0], 7);
+    expect(await store.signIn(bind, device)).toBe(guest);
+    expect(await store.emailOwner(hash)).toBe(guest);
+    expect(await store.signIn({ ...bind, hash: key() }, key())).toBeUndefined();
+    const other = key();
+    expect(await store.signIn({ ...bind, guest: key() }, other)).toBeUndefined();
+    expect(await store.device(other)).toBeUndefined();
+    expect(await store.signIn({ kind: 'login', hash }, other)).toBe(guest);
+    await store.logout(device);
+    expect(await store.device(device)).toBeUndefined();
+    expect(await store.device(other)).toBe(guest);
+    expect(await store.profile(guest)).toMatchObject({ emailBound: true, name: '原昵称', progress: { [allStages()[0].key]: 7 } });
+    expect((await store.read(guest)).me).toMatchObject({ name: '原昵称', steps: 7, count: 1 });
+  });
+
+  it(store.constructor.name + ' 两个游客同时绑定同一邮箱时只有一个成功', async () => {
+    const hash = key();
+    const results = await Promise.all([key(), key()].map(guest =>
+      store.signIn({ kind: 'bind', guest, hash, name: '游客' }, key())));
+    expect(results.filter(Boolean)).toEqual([await store.emailOwner(hash)]);
   });
 }

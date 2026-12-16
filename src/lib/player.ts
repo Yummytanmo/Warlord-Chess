@@ -10,10 +10,12 @@ export function validCode(code: string) {
   return code.length === recoveryLength && [...code].every(c => recoveryAlphabet.includes(c));
 }
 
-export type LoginMode = 'qr' | 'inApp' | 'openInWeChat' | 'openInBrowser' | 'unavailable';
+export const minPasswordLength = 10;
+export const maxPasswordLength = 128;
+export type EmailAction = 'bind' | 'login' | 'password';
 export interface PlayerProfile {
   name?: string;
   progress: Progress;
-  wechat: boolean;
+  emailBound: boolean;
   backedUp: boolean;
 }

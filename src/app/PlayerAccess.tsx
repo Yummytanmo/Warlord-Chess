@@ -1,21 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, KeyRound, LogOut, MessageCircle, RotateCcw } from 'lucide-react';
+import { Check, Copy, KeyRound, LogOut, Mail, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import type { LoginMode } from '@/lib/player';
-import { createRecoveryCode, recoverPlayer, refreshProfile, startWeChat, switchToGuest, usePlayer } from '@/store/playerStore';
+import type { EmailAction } from '@/lib/player';
+import { createRecoveryCode, recoverPlayer, refreshProfile, switchToGuest, usePlayer } from '@/store/playerStore';
+import { PlayerEmail } from './PlayerEmail';
 
-type View = 'backup' | 'recover' | 'wechat' | 'logout';
-const submitLabel = { backup: '确认生成', recover: '确认恢复', wechat: '前往微信授权', logout: '确认退出' };
-const hints = {
-  unavailable: '微信登录暂未开放',
-  openInWeChat: '请在微信内打开游戏登录',
-  openInBrowser: '请用电脑浏览器扫码登录',
-};
+type View = 'backup' | 'recover' | 'logout' | EmailAction;
+const submitLabel = { backup: '确认生成', recover: '确认恢复', logout: '确认退出' };
 
-export function PlayerAccess({ unsaved }: { unsaved: boolean }) {
-  const { name, wechat, backedUp, syncing, persistent, progress } = usePlayer();
-  const [mode, setMode] = useState<LoginMode>();
-  const [view, setView] = useState<View>();
+export function PlayerAccess({ unsaved, bindOnly, startBinding }: { unsaved: boolean; bindOnly: boolean; startBinding: boolean }) {
+  const { name, emailBound, backedUp, syncing, persistent } = usePlayer();
+  const [view, setView] = useState<View | undefined>(startBinding && !emailBound ? 'bind' : undefined);
   const [input, setInput] = useState('');
   const [generated, setGenerated] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,10 +18,7 @@ export function PlayerAccess({ unsaved }: { unsaved: boolean }) {
   const [copied, setCopied] = useState(false);
   const output = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    let active = true;
-    void refreshProfile().then(next => { if (active) setMode(next); })
-      .catch(() => { if (active) setMode(undefined); });
-    return () => { active = false; };
+    void refreshProfile().catch(() => {});
   }, []);
   function open(next?: View) {
     setView(next);
@@ -45,7 +37,6 @@ export function PlayerAccess({ unsaved }: { unsaved: boolean }) {
         await recoverPlayer(input);
         toast.success('已恢复「' + usePlayer.getState().name + '」的档案');
       }
-      if (view === 'wechat') await startWeChat();
       if (view === 'logout') {
         await switchToGuest();
         toast.success('已切换为新游客');
@@ -64,21 +55,29 @@ export function PlayerAccess({ unsaved }: { unsaved: boolean }) {
       setError('已选中恢复码，请手动复制。');
     }
   }
-  const canLogin = mode === 'qr' || mode === 'inApp';
-  const label = wechat ? '微信已绑定' : backedUp ? '已设恢复码' : '游客档案';
+  const label = emailBound ? '邮箱已绑定' : backedUp ? '已设恢复码' : '游客档案';
+  if (view === 'bind' || view === 'login' || view === 'password') {
+    return <section className="player-access" aria-label="档案管理">
+      <PlayerEmail initial={view} unsaved={unsaved} bindOnly={bindOnly} close={() => open()} />
+    </section>;
+  }
   return <section className="player-access" aria-label="档案管理">
     <div className="access-summary">
       <strong>{label}</strong>
-      {!view && (wechat || backedUp ?
+      {!view && !bindOnly && (emailBound || backedUp ?
         <button onClick={() => open('logout')}><LogOut />切换游客</button> :
-        !canLogin && <small>{mode ? hints[mode] : '本机游玩'}</small>)}
+        <button onClick={() => open('login')}>邮箱登录</button>)}
     </div>
-    {!view ? <div className="access-options">
-      {!wechat && canLogin && <button className="wechat-login" onClick={() => open('wechat')}>
-        <MessageCircle />微信登录</button>}
-      <button onClick={() => open('backup')}><KeyRound />{backedUp ? '更换恢复码' : '生成恢复码'}</button>
-      <button onClick={() => open('recover')}><RotateCcw />恢复档案</button>
-    </div> : generated ? <>
+    {!view ? <>
+      <p>{emailBound ? '换设备时，用邮箱验证码或已设置的密码登录。' :
+        '游客也能上榜。绑定邮箱可跨设备找回进度和排名，也可设置登录密码。'}</p>
+      <div className="access-options">
+        {!emailBound && <button className="email-action" onClick={() => open('bind')}><Mail />绑定邮箱</button>}
+        {emailBound && !bindOnly && <button className="email-action" onClick={() => open('password')}><KeyRound />设置密码</button>}
+        <button onClick={() => open('backup')}><KeyRound />{backedUp ? '更换恢复码' : '生成恢复码'}</button>
+        {!bindOnly && <button onClick={() => open('recover')}><RotateCcw />恢复档案</button>}
+      </div>
+    </> : generated ? <>
       <p>仅本次显示。请私下保存，拿到此码的人可使用你的档案。</p>
       <input className="backup-token" ref={output} aria-label="新恢复码" readOnly value={generated}
         onFocus={event => event.target.select()} autoComplete="off" spellCheck={false} />
@@ -93,9 +92,7 @@ export function PlayerAccess({ unsaved }: { unsaved: boolean }) {
         <input type="password" aria-label="输入恢复码" placeholder="粘贴 24 位恢复码" value={input}
           maxLength={80} onChange={event => setInput(event.target.value)} required autoComplete="off" spellCheck={false} />
       </>}
-      {view === 'wechat' && <p>首次登录将绑定「{name}」。如果微信已有档案，将直接使用原档案，不合并游客成绩。
-        {!backedUp && Object.keys(progress).length > 0 && '建议先生成恢复码。'}</p>}
-      {view === 'logout' && <p>退出「{name}」并创建新游客。以后可凭{wechat ? '同一微信' : '已保存的恢复码'}找回当前档案。</p>}
+      {view === 'logout' && <p>退出「{name}」并创建新游客。以后可凭{emailBound ? '已绑定的邮箱' : '已保存的恢复码'}找回当前档案。</p>}
       {unsaved && <p role="alert">请先保存昵称。</p>}
       <div className="access-options">
         <button type="button" disabled={busy} onClick={() => open()}>取消</button>

@@ -191,10 +191,10 @@
   font-weight: 600;
   padding: 6px;
 }
-.access-options button:not(.primary,.wechat-login) { border: 1px solid #ae885855; background: #fff8e9; }
+.access-options button:not(.primary,.email-action) { border: 1px solid #ae885855; background: #fff8e9; }
 .access-options button:enabled:hover { filter: brightness(.95); }
 .access-options button:disabled { opacity: .55; }
-.wechat-login { color: white; background: #216145; }
+.email-action { color: white; background: #216145; }
 .player-access input {
   display: block;
   width: 100%;
@@ -209,7 +209,28 @@
 }
 .player-access .backup-token { font: 600 clamp(12px, 3.85vw, 17px)/1.5 monospace; }
 @media (max-width: 440px) {
-  .access-options .wechat-login { flex-basis: 100%; }
+  .access-options .email-action { flex-basis: 100%; }
   .player-access { padding: 9px; }
   .access-options button { font-size: 13px; }
 }
+.player-access .access-summary button, .email-code button, .save-prompt button {
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 32px;
+}
+.email-form input { text-align: left; padding-inline: 10px; min-width: 0; }
+.email-code { display: flex; align-items: center; gap: 8px; }
+.email-code input { margin: 0; }
+.email-code button {
+  flex: none;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  background: #fff8e9;
+  border-radius: 5px;
+}
+.email-form button:disabled { opacity: .6; }
+.save-prompt { font-size: 12px; color: var(--muted-ink); }
+.save-prompt button { text-decoration: underline; text-underline-offset: 3px; }

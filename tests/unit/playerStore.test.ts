@@ -25,12 +25,12 @@ it('离线成绩未上传时不切换档案，保留当前身份和待同步棋�
 it('从其他设备同步改名和新关卡，同时保留本地更短的棋谱', async () => {
   usePlayer.setState({ progress: { [normal.stage]: 9 } });
   vi.stubGlobal('fetch', async () => Response.json({
-    name: '江上客', wechat: true, backedUp: true, mode: 'qr',
+    name: '江上客', emailBound: true, backedUp: true,
     progress: { [normal.stage]: 11, [hard.stage]: 21 },
   }));
   await refreshProfile();
   expect(usePlayer.getState()).toMatchObject({
-    name: '江上客', wechat: true, backedUp: true, progress: { [normal.stage]: 9, [hard.stage]: 21 },
+    name: '江上客', emailBound: true, backedUp: true, progress: { [normal.stage]: 9, [hard.stage]: 21 },
   });
 });
 
@@ -57,4 +57,16 @@ it('提交途中刷新最佳步数，旧响应不会清除新棋谱，较慢的�
   await syncPlayer();
   expect(send).toHaveBeenCalledTimes(2);
   expect(usePlayer.getState()).toMatchObject({ progress: { [normal.stage]: 9 }, pending: [], error: '' });
+});
+
+it('仅首次通关触发保存提示，重玩同一关也不重复', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
+  recordVictory(normal, 10);
+  await syncPlayer();
+  expect(usePlayer.getState().firstWin).toBe(true);
+  recordVictory(normal, 12);
+  expect(usePlayer.getState().firstWin).toBe(false);
+  recordVictory(hard, 13);
+  await syncPlayer();
+  expect(usePlayer.getState().firstWin).toBe(false);
 });

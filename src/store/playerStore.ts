@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { boardPath, cleanName, allStages, type Ranking, type Progress, type Victory } from '@/lib/ai/campaign';
-import { playerKey, normalizeCode, validCode, type PlayerProfile, type LoginMode } from '@/lib/player';
+import { playerKey, normalizeCode, validCode, type PlayerProfile, type EmailAction } from '@/lib/player';
 
 const storageKey = 'warlord-chess.player.v1';
 
@@ -10,11 +10,12 @@ interface PlayerData {
   progress: Progress;
   pending: Victory[];
   rename: boolean;
-  wechat: boolean;
+  emailBound: boolean;
   backedUp: boolean;
 }
 interface PlayerStore extends PlayerData {
   persistent: boolean;
+  firstWin: boolean;
   syncing: boolean;
   error: string;
 }
@@ -31,13 +32,13 @@ function read(): PlayerData | undefined {
     }
     const pending = data.pending.filter((entry: Victory) => Object.hasOwn(progress, entry?.stage) && Array.isArray(entry?.actions));
     return { key: data.key, name: cleanName(data.name), rename: !!data.rename, progress, pending,
-      wechat: !!data.wechat, backedUp: !!data.backedUp };
+      emailBound: !!data.emailBound, backedUp: !!data.backedUp };
   } catch { return undefined; }
 }
 
-function write({ key, name, progress, pending, rename, wechat, backedUp }: PlayerData) {
+function write({ key, name, progress, pending, rename, emailBound, backedUp }: PlayerData) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ key, name, progress, pending, rename, wechat, backedUp }));
+    localStorage.setItem(storageKey, JSON.stringify({ key, name, progress, pending, rename, emailBound, backedUp }));
     return true;
   } catch { return false; }
 }
@@ -45,12 +46,12 @@ function write({ key, name, progress, pending, rename, wechat, backedUp }: Playe
 function guest(): PlayerData {
   const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
   const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString(16).padStart(4, '0');
-  return { key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, wechat: false, backedUp: false };
+  return { key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, emailBound: false, backedUp: false };
 }
 
 const initial = read() ?? guest();
 export const usePlayer = create<PlayerStore>(() => ({
-  ...initial, persistent: write(initial), syncing: false, error: '',
+  ...initial, persistent: write(initial), firstWin: false, syncing: false, error: '',
 }));
 const player = usePlayer.getState;
 
@@ -61,10 +62,10 @@ function update(changes: Partial<PlayerData>) {
 
 class InvalidRecord extends Error {}
 
-async function post(request: object) {
+async function post(request: object, timeout = 15000) {
   const { key } = player();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(boardPath, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -89,6 +90,7 @@ export function renamePlayer(raw: string) {
 // upload without the older response removing it from the queue.
 export function recordVictory(victory: Victory, steps: number) {
   const { progress, pending } = player();
+  usePlayer.setState({ firstWin: !Object.keys(progress).length });
   if (progress[victory.stage] <= steps) return;
   const queue = pending.filter(entry => entry.stage !== victory.stage);
   update({ progress: { ...progress, [victory.stage]: steps }, pending: [...queue, victory] });
@@ -158,14 +160,13 @@ function mergeProgress(remote: Progress) {
 
 export async function refreshProfile() {
   const before = player();
-  const data: PlayerProfile & { mode: LoginMode } = await post({ op: 'profile' });
+  const data: PlayerProfile = await post({ op: 'profile' });
   mergeProgress(data.progress);
-  const { name, rename, backedUp, wechat } = player();
+  const { name, rename, backedUp, emailBound } = player();
   const latest = !rename && !before.rename && before.name === name && data.name ? data.name : name;
-  if (latest !== name || (!wechat && data.wechat) || (!backedUp && data.backedUp)) {
-    update({ name: latest, wechat: wechat || data.wechat, backedUp: backedUp || data.backedUp });
+  if (latest !== name || (!emailBound && data.emailBound) || (!backedUp && data.backedUp)) {
+    update({ name: latest, emailBound: emailBound || data.emailBound, backedUp: backedUp || data.backedUp });
   }
-  return data.mode;
 }
 
 async function ensureSynced() {
@@ -183,13 +184,30 @@ export async function createRecoveryCode() {
 function switchProfile(data: PlayerData) {
   if (player().pending.length || player().rename) throw Error('当前档案有新记录，请同步后重试。');
   if (!write(data)) throw Error('无法保存新档案，请开启网站存储后重试。');
-  usePlayer.setState({ ...data, persistent: true, error: '' });
+  usePlayer.setState({ ...data, persistent: true, firstWin: false, error: '' });
 }
 
 async function signIn(request: object) {
-  const { key, name, progress, wechat, backedUp } = await post(request);
+  const { key, name, progress, emailBound, backedUp, issue } = await post(request, 25000);
   if (!playerKey.test(key) || !name || !progress) throw Error('档案读取失败，请重试。');
-  switchProfile({ key, name, progress, wechat, backedUp, pending: [], rename: false });
+  switchProfile({ key, name, progress, emailBound, backedUp, pending: [], rename: false });
+  return issue as string | undefined;
+}
+
+export async function sendEmailCode(email: string, purpose: EmailAction) {
+  await post({ op: 'emailCode', email: email.trim(), purpose });
+}
+
+export async function submitEmail(action: EmailAction, email: string, code: string, password: string) {
+  await ensureSynced();
+  if (action === 'login') {
+    return signIn({ op: 'emailLogin', email, proof: code ? { code } : { password } });
+  }
+  if (action === 'bind') {
+    return signIn({ op: 'bindEmail', email, code, name: player().name, newPassword: password || undefined });
+  }
+  await post({ op: 'setPassword', email, code, newPassword: password }, 25000);
+  return undefined;
 }
 
 export async function recoverPlayer(input: string) {
@@ -205,42 +223,17 @@ export async function switchToGuest() {
   switchProfile(guest());
 }
 
-const stateKey = 'warlord-chess.wechat.state';
-export async function startWeChat() {
-  await ensureSynced();
-  const { url } = await post({ op: 'wechatStart' });
-  const next = new URL(url);
-  const state = next.searchParams.get('state');
-  if (next.origin !== 'https://open.weixin.qq.com' || !state) throw Error('授权地址无效');
-  sessionStorage.setItem(stateKey, state);
-  location.assign(next.href);
-}
-
-export async function finishWeChat() {
-  const query = new URLSearchParams(location.search);
-  const state = query.get('state');
-  if (!state?.startsWith('wc') || location.pathname !== '/') return false;
-  history.replaceState(null, '', '/');
-  if (sessionStorage.getItem(stateKey) !== state) throw Error('请在发起微信登录的浏览器中重新授权。');
-  sessionStorage.removeItem(stateKey);
-  const code = query.get('code');
-  if (!code) throw Error('微信授权已取消');
-  await ensureSynced();
-  await signIn({ op: 'wechatFinish', name: player().name, code, state });
-  return true;
-}
-
 if (typeof window !== 'undefined') {
   const refresh = async () => {
     await syncPlayer();
-    if (player().wechat || player().backedUp) await refreshProfile().catch(() => {});
+    if (player().emailBound || player().backedUp) await refreshProfile().catch(() => {});
   };
   window.addEventListener('online', refresh);
   window.addEventListener('focus', refresh);
   window.addEventListener('storage', event => {
     if (event.key !== storageKey) return;
     const data = read();
-    if (data) usePlayer.setState(data);
+    if (data) usePlayer.setState({ ...data, firstWin: false });
   });
   void refresh();
 }

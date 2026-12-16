@@ -15,7 +15,7 @@ export function Campaign({ stage, select }: { stage: Stage; select(stage: Stage)
     <section className="campaign-map" aria-label="闯关路线">
       <h3>{getHeroById(stage.heroId)!.name} · {count} / {route.length} 关
         <small>每位擂主从普通起步</small>
-        <PlayerPanel />
+        <PlayerPanel bindOnly />
       </h3>
       <div className="campaign-paths">
         {bosses.map(boss => {

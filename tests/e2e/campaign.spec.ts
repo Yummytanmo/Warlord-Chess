@@ -61,8 +61,13 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await square(page, 4, 0);
   await expect(page.getByText('闯关成功')).toBeVisible();
   await expect(page.getByText('已存本机，待同步')).toBeVisible();
+  await expect(button(page, '绑定邮箱')).toHaveCount(0);
   await context.setOffline(false);
   await expect(page.getByText('最佳 5 步 · 已同步')).toBeVisible();
+  await button(page, '绑定邮箱').click();
+  await expect(page.getByLabel('邮箱地址')).toBeVisible();
+  await expect(button(page, '邮箱登录')).toHaveCount(0);
+  await button(page, '关闭').click();
   await button(page, '下一关 · 项羽 · 困难').click();
   await expect(page.getByRole('heading', { name: '闯关 · 困难', level: 1 })).toBeVisible();
   await expect(undo(2)).toBeDisabled();

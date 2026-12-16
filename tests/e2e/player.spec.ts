@@ -23,7 +23,7 @@ test('跨设备恢复游客、找回成绩、替换恢复码，退出只影响�
   await page.setViewportSize({ width: 320, height: 568 });
   await openHome(page);
   await button(page, '玩家档案').click();
-  await expect(page.getByText('微信登录暂未开放')).toBeVisible();
+  await expect(button(page, '绑定邮箱')).toBeVisible();
   await page.getByLabel('公开昵称').fill('赤壁客');
   await button(page, '保存').click();
   const code = await backup(page);
@@ -65,38 +65,74 @@ test('跨设备恢复游客、找回成绩、替换恢复码，退出只影响�
   await expect(page.getByText('1 / 63 关')).toBeVisible();
 });
 
-test('微信授权模拟回跳后清理地址，切回游客并保持首页可用', async ({ page }) => {
-  const state = 'wc' + 'f'.repeat(98);
-  let signedIn = false;
+test('游客可选绑邮箱，登录可用验证码或密码，失败时保留原档案', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const email = 'visitor@example.test';
+  const password = 'example-only-passphrase';
+  const code = '12345678';
+  const profile = { key: 'd1_' + 'a'.repeat(64), name: '云中客', progress: { 'liubang/xiangyu/normal': 5 },
+    backedUp: false, emailBound: true };
+  const calls: string[] = [];
   await page.route('**/api/leaderboard', async route => {
-    const request = route.request().postDataJSON();
-    const user = { name: '云端棋友', wechat: true, backedUp: false, progress: {} };
-    if (request.op === 'wechatStart') return route.fulfill({ json: { url: 'https://open.weixin.qq.com/connect/qrconnect?state=' + state } });
-    if (request.op === 'wechatFinish') {
-      expect(request.state).toBe(state);
-      expect(request.code).toBe('mocked');
-      signedIn = true;
-      return route.fulfill({ json: { ...user, key: 'd1_' + 'c'.repeat(64) } });
+    const req = route.request().postDataJSON();
+    calls.push(req.op);
+    if (req.op === 'profile') return route.fulfill({ json: req.key === profile.key ? profile :
+      { progress: {}, emailBound: false, backedUp: false } });
+    if (req.op === 'logout') return route.fulfill({ json: { ok: true } });
+    expect(req.email).toBe(email);
+    if (req.op === 'emailCode') {
+      expect(req.purpose).toBe('bind');
+      return route.fulfill({ json: { ok: true } });
     }
-    if (request.op === 'logout') signedIn = false;
-    if (request.op === 'profile') return route.fulfill({ json: { mode: 'qr', progress: {}, ...(signedIn ? user : {}) } });
-    return route.fulfill({ json: { ok: true } });
+    if (req.op === 'bindEmail') {
+      expect(req.newPassword).toBeUndefined();
+      if (req.code !== code) return route.fulfill({ status: 400, json: { error: '验证码错误或已过期。' } });
+      profile.name = req.name;
+    } else if (req.op === 'setPassword') {
+      expect(req).toMatchObject({ newPassword: password, code, key: profile.key });
+      return route.fulfill({ json: { ok: true } });
+    } else {
+      expect(req.op).toBe('emailLogin');
+      expect(req.proof).toEqual(calls.filter(op => op === 'emailLogin').length === 1 ? { password } : { code });
+    }
+    return route.fulfill({ json: profile });
   });
   await openHome(page);
-  const origin = new URL(page.url()).origin;
-  await page.route('https://open.weixin.qq.com/**', route => route.fulfill({
-    status: 302, headers: { Location: origin + '/?code=mocked&state=' + state },
-  }));
+  await expect(page.getByLabel('邮箱地址')).toHaveCount(0);
   await button(page, '玩家档案').click();
-  await button(page, '微信登录').click();
-  await button(page, '前往微信授权').click();
-  await expect(button(page, '玩家档案')).toContainText('云端棋友');
-  expect(new URL(page.url()).search).toBe('');
-  await button(page, '玩家档案').click();
-  await expect(page.getByText('微信已绑定')).toBeVisible();
-  await button(page, '切换游客').click();
-  await button(page, '确认退出').click();
-  await expect(page.getByText('游客档案')).toBeVisible();
-  await button(page, '关闭').click();
-  await expect(button(page, 'AI 对战')).toBeEnabled();
+  const name = await page.getByLabel('公开昵称').inputValue();
+  await button(page, '绑定邮箱').click();
+  const address = page.getByLabel('邮箱地址');
+  const otp = page.getByLabel('邮箱验证码');
+  await address.fill(email);
+  await button(page, '发送验证码').click();
+  await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled();
+  await otp.fill('000000');
+  await button(page, '确认绑定').click();
+  await expect(page.getByRole('alert')).toContainText('验证码错误');
+  await expect(page.getByLabel('公开昵称')).toHaveValue(name);
+  await otp.fill(code);
+  await button(page, '确认绑定').click();
+  await expect(page.getByText('邮箱已绑定', { exact: true })).toBeVisible();
+  await button(page, '设置密码').click();
+  await address.fill(email);
+  await otp.fill(code);
+  await page.getByLabel('设置登录密码').fill(password);
+  await button(page, '确认设置').click();
+  for (const byPassword of [true, false]) {
+    await button(page, '切换游客').click();
+    await button(page, '确认退出').click();
+    await button(page, '邮箱登录').click();
+    await address.fill(email);
+    if (byPassword) {
+      await button(page, '改用密码登录').click();
+      await expect(otp).toHaveCount(0);
+      await page.getByLabel('登录密码').fill(password);
+    } else await otp.fill(code);
+    await button(page, '登录').click();
+    await expect(page.getByLabel('公开昵称')).toHaveValue(name);
+    await expect(page.getByText('1 / 63 关')).toBeVisible();
+  }
+  const saved = await page.evaluate(() => localStorage.getItem('warlord-chess.player.v1'));
+  for (const secret of [password, code, email]) expect(saved).not.toContain(secret);
 });

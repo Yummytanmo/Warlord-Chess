@@ -8,7 +8,7 @@ import { Portrait } from '@/components/game/Portrait';
 import { PlayerAccess } from './PlayerAccess';
 import './campaign.css';
 
-function Profile({ manage }: { manage: boolean }) {
+function Profile({ startBinding, bindOnly }: { startBinding: boolean; bindOnly: boolean }) {
   const { name, persistent, syncing, pending, error, progress } = usePlayer();
   const [edited, setDraft] = useState<string>();
   const draft = edited ?? name;
@@ -28,7 +28,7 @@ function Profile({ manage }: { manage: boolean }) {
       <button className="primary" disabled={!cleanName(draft) || name === draft}>保存</button>
     </form>
     <p className="profile-note" role="status">{saved ? '昵称已保存。' : ''}最多 12 个字，在联机房间和闯关榜展示。</p>
-    {manage && <PlayerAccess unsaved={draft !== name} />}
+    <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startBinding={startBinding} />
     <div className="profile-total">
       <div><b>闯关进度</b><span>{cleared} / {total} 关</span></div>
       <progress aria-label="闯关进度" max={total} value={cleared} />
@@ -42,7 +42,7 @@ function Profile({ manage }: { manage: boolean }) {
         </div>;
       })}
     </div>
-    <p className="profile-note">{persistent ? '游客身份保存在当前浏览器。换设备前请保存恢复码，已绑定微信的玩家也可用微信登录。' : '当前浏览器无法保存身份，关闭页面后进度可能丢失。'}</p>
+    {!persistent && <p className="profile-note">当前浏览器无法保存身份，关闭页面后进度可能丢失。</p>}
     {syncing ? <p role="status">正在同步…</p> : (pending.length > 0 || error) &&
       <button className="sync-retry" onClick={() => void syncPlayer()}><RefreshCw size={15} />有记录待同步，点击重试</button>}
   </>;
@@ -94,15 +94,23 @@ function Leaderboard() {
   </>;
 }
 
-export function PlayerPanel({ profile = false }: { profile?: boolean }) {
+export function PlayerPanel({ profile = false, result = false, bindOnly = false }: {
+  profile?: boolean; result?: boolean; bindOnly?: boolean;
+}) {
   const name = usePlayer(state => state.name);
   const identity = usePlayer(state => state.key);
+  const suggestBinding = usePlayer(s => s.firstWin && !s.backedUp && !s.emailBound && s.persistent);
   const [showProfile, setShowProfile] = useState(profile);
+  const [startBinding, setStartBinding] = useState(false);
   return (
-    <Dialog.Root onOpenChange={open => { if (open) setShowProfile(profile); }}>
+    <Dialog.Root onOpenChange={open => { if (!open) { setShowProfile(profile); setStartBinding(false); } }}>
       {profile ? <Dialog.Trigger className="notice-toggle player-trigger" aria-label="玩家档案">
         <UserRound size={16} /><span>{name}</span>
       </Dialog.Trigger> : <Dialog.Trigger className="rank-trigger"><Trophy size={17} />闯关榜</Dialog.Trigger>}
+      {result && suggestBinding && <div className="save-prompt">
+        <Dialog.Trigger onClick={() => { setShowProfile(true); setStartBinding(true); }}>绑定邮箱</Dialog.Trigger>
+        ，换设备也能找回进度和排名
+      </div>}
       <Dialog.Portal>
         <Dialog.Overlay className="sheet-shade player-shade" />
         <Dialog.Content className="sheet paper player-sheet">
@@ -113,9 +121,10 @@ export function PlayerPanel({ profile = false }: { profile?: boolean }) {
           </header>
           <div className="mode-tabs">
             <button aria-pressed={showProfile} onClick={() => setShowProfile(true)}><UserRound size={16} />我的档案</button>
-            <button aria-pressed={!showProfile} onClick={() => setShowProfile(false)}><Trophy size={16} />排行榜</button>
+            <button aria-pressed={!showProfile} onClick={() => { setShowProfile(false); setStartBinding(false); }}><Trophy size={16} />排行榜</button>
           </div>
-          <div className="sheet-body" key={String(showProfile)}>{showProfile ? <Profile key={identity} manage={profile} /> : <Leaderboard />}</div>
+          <div className="sheet-body" key={String(showProfile)}>{showProfile ?
+            <Profile key={identity} startBinding={startBinding} bindOnly={bindOnly} /> : <Leaderboard />}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

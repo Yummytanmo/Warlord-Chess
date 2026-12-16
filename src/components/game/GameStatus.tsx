@@ -122,6 +122,6 @@ function CampaignResult({ won, draw, steps }: { won: boolean; draw: boolean; ste
     {won && next && <button className="primary" onClick={() => useGameStore.getState().startAiGame({
       ...ai, boss: next.boss, difficulty: next.difficulty,
     })}>下一关 · {getHeroById(next.boss)!.name} · {levels[next.difficulty].name}</button>}
-    <PlayerPanel />
+    <PlayerPanel bindOnly result={won && !waiting} />
   </section>;
 }

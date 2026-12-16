@@ -25,6 +25,8 @@ export class PostgresBoard implements BoardStore {
       await sql`create table if not exists ${this.players} (
         id text primary key, name text not null
       )`;
+      await sql`alter table ${this.players} add column if not exists email_identity text`;
+      await sql`create unique index if not exists player_email on ${this.players} (email_identity)`;
       await sql`create table if not exists ${this.clears} (
         player text not null references ${this.players}(id), stage text not null, hero text not null,
         steps integer not null check (steps > 0), achieved timestamptz not null default now(),
@@ -33,7 +35,7 @@ export class PostgresBoard implements BoardStore {
       await sql`create index if not exists hero_clears on ${this.clears} (hero, player)`;
       await sql`create table if not exists ${this.access} (
         digest text primary key, player text not null references ${this.players}(id) on delete cascade,
-        kind text not null check (kind in ('recovery', 'wechat', 'device'))
+        kind text not null check (kind in ('recovery', 'device'))
       )`;
       await sql`create index if not exists access_by_player on ${this.access} (player, kind)`;
       await sql`create unique index if not exists one_recovery on ${this.access} (player) where kind = 'recovery'`;
@@ -47,12 +49,17 @@ export class PostgresBoard implements BoardStore {
 
   async profile(id: string) {
     await this.init();
-    const [player] = await this.sql`select name,
-      exists (select 1 from ${this.access} where player = ${id} and kind = 'wechat') as wechat,
+    const [player] = await this.sql`select name, email_identity is not null as bound,
       exists (select 1 from ${this.access} where player = ${id} and kind = 'recovery') as backup
       from ${this.players} where id = ${id}`;
-    return { name: player?.name, wechat: !!player?.wechat, backedUp: !!player?.backup,
+    return { name: player?.name, emailBound: !!player?.bound, backedUp: !!player?.backup,
       progress: player ? await this.progress(id) : {} };
+  }
+
+  async emailOwner(hash: string) {
+    await this.init();
+    const [row] = await this.sql`select id from ${this.players} where email_identity = ${hash}`;
+    return row?.id as string | undefined;
   }
 
   async backup(id: string, name: string, hash: string) {
@@ -67,23 +74,25 @@ export class PostgresBoard implements BoardStore {
   async signIn(grant: Grant, device: string) {
     await this.init();
     return this.sql.begin(async sql => {
-      // Concurrent first sign-ins must claim the same profile even with distinct guest keys.
-      if (grant.kind === 'wechat') await sql`select pg_advisory_xact_lock(hashtext(${this.schema + '.wechat'}))`;
-      const owners = await sql`select player from ${this.access}
-        where kind = ${grant.kind} and digest in ${sql(grant.claims)} for update`;
-      if (owners.some(row => row.player !== owners[0].player)) return;
-      let id: string | undefined = owners[0]?.player;
-      if (!id) {
-        if (grant.kind !== 'wechat') return;
-        const bound = await sql`select 1 from ${this.access} where player = ${grant.guest} and kind = 'wechat'`;
-        if (bound.length) return;
-        id = grant.guest;
-        await sql`insert into ${this.players} (id, name) values (${id}, ${grant.name}) on conflict do nothing`;
+      let id: string | undefined;
+      if (grant.kind === 'recovery') {
+        const [row] = await sql`select player from ${this.access}
+          where kind = 'recovery' and digest = ${grant.hash} for update`;
+        id = row?.player;
+      } else {
+        if (grant.kind === 'bind') await sql`select pg_advisory_xact_lock(hashtext(${grant.hash}))`;
+        const [row] = await sql`select id from ${this.players} where email_identity = ${grant.hash}`;
+        id = row?.id;
+        if (grant.kind === 'bind') {
+          if (id && id !== grant.guest) return;
+          const [saved] = await sql`insert into ${this.players} as p (id, name, email_identity)
+            values (${grant.guest}, ${grant.name}, ${grant.hash})
+            on conflict (id) do update set email_identity = excluded.email_identity
+            where p.email_identity is null or p.email_identity = excluded.email_identity returning id`;
+          id = saved?.id;
+        }
       }
-      if (grant.kind === 'wechat') {
-        const entries = grant.claims.map(digest => ({ digest, player: id, kind: 'wechat' }));
-        await sql`insert into ${this.access} ${sql(entries)} on conflict do nothing`;
-      }
+      if (!id) return;
       await sql`insert into ${this.access} (digest, player, kind) values (${device}, ${id}, 'device')`;
       return id;
     });
