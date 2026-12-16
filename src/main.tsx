@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
+import { Analytics } from '@vercel/analytics/react';
 import Home from './app/Home';
 import Room from './app/Room';
 import { installGameAudio } from './audio/gameAudio';
@@ -28,6 +29,7 @@ function App() {
     <>
       <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
       {roomId ? <Room key={roomId} roomId={roomId} /> : <Home openRoom={openRoom} />}
+      <Analytics />
     </>
   );
 }
