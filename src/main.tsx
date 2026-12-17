@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import Home from './app/Home';
 import Room from './app/Room';
 import { installGameAudio } from './audio/gameAudio';
+import { installActivity } from './store/activity';
 import './app/globals.css';
 
 function currentRoom() {
@@ -12,6 +13,7 @@ function currentRoom() {
 
 function App() {
   useEffect(installGameAudio, []);
+  useEffect(installActivity, []);
   const [roomId, setRoomId] = useState(currentRoom);
   useEffect(() => {
     const onPopState = () => setRoomId(currentRoom());

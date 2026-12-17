@@ -7,6 +7,7 @@ import { boardPath } from './src/lib/ai/campaign';
 import { ROOM_PATH } from './src/types/multiplayer';
 
 export default defineConfig({
+  define: { 'import.meta.env.GAME_STATS': JSON.stringify(process.env.VERCEL_ENV === 'production') },
   plugins: [
     react(),
     {
