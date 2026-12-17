@@ -30,7 +30,9 @@
 | 想怎么玩 | 操作 |
 | --- | --- |
 | 两人共用一台设备 | 点「同屏对弈」，依次为红、黑双方选将，点「开始游戏」。 |
-| 单人挑战擂主 | 点「AI 对战」，挑战项羽、刘邦或虞姬。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
+| 武将闯关 | 点「AI 对战」→「闯关模式」。七位武将各有九关，胜绩可登首页「闯关榜」。[关卡和排名规则](docs/ai-battle.md#武将闯关) |
+| 保存玩家档案 | 游客可直接开局、闯关和上榜。换设备前，在「玩家档案」绑定邮箱或保存恢复码。支持验证码和密码登录。[邮箱设置与档案恢复](docs/email-login.md) |
+| 自由对战 | 点「AI 对战」，挑战项羽、刘邦或虞姬。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
 | 邀请朋友联机 | 房主选执方和用时，将邀请链接、二维码或六位房间码发给好友。双方确认武将后开局，红方先走，黑方视角自动翻转。 |
 | 先熟悉武将 | 打开「武将图鉴」点头像试听出场台词，再点一次换一句。也可以单独试听技能语音。 |
 
@@ -90,6 +92,7 @@ npm run dev
 | 页面与棋盘 | [React 入口](src/main.tsx) · [首页和房间](src/app) · [Konva 棋盘](src/components/game/board) |
 | 共享棋规 | [回合与胜负](src/lib/gameManager.ts) · [走法校验](src/lib/moveValidator.ts) · [武将定义](src/lib/heroes.ts) · [技能结算](src/lib/skillEngine.ts) |
 | 本地 AI | [擂主与难度](src/lib/ai/settings.ts) · [合法操作](src/lib/ai/actions.ts) · [搜索与评分](src/lib/ai/search.ts) · [电脑回合](src/components/game/AiTurn.tsx) |
+| 闯关与排行 | [关卡定义](src/lib/ai/campaign.ts) · [玩家档案](src/store/playerStore.ts) · [棋谱校验](server/leaderboard.ts) · [成绩存储](server/boardStore.ts) |
 | 双人联机 | [客户端状态](src/store/gameStore.ts) · [请求协议](src/lib/multiplayer/protocol.ts) · [服务端校验](server/actions.ts) · [房间存储](server/roomStore.ts) |
 | 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [技能音画触发](src/effects/skillCue.ts) · [音频文件](public/audio) |
 
@@ -98,16 +101,16 @@ npm run dev
 
 本仓库的 `main` 分支由 Vercel 自动构建，发布到 [chess.yummy.wang](https://chess.yummy.wang/) 和 [warlord-chess.vercel.app](https://warlord-chess.vercel.app/)。
 
-向 `codex/beta` 推送后，Vercel 会自动更新测试版。测试完成后再将选定的改动合入 `main`。测试版首页带有「测试版」标识，联机双方需使用同一环境。预览环境将房间写入 `warlord_chess_preview.rooms`，与正式版分表存储。
+向 `codex/beta` 推送后，Vercel 会自动更新测试版。测试完成后再将选定的改动合入 `main`。测试版首页带有「测试版」标识，联机双方需使用同一环境。预览环境将房间和排行榜写入 `warlord_chess_preview`，与正式版的 `warlord_chess` 分开存储。
 
-自行部署时，保留 [vercel.json](vercel.json) 和 [api/room.ts](api/room.ts)。Vercel 上的联机房间需要持久化存储，可在 Storage 中连接 Supabase。
+自行部署时，保留 [vercel.json](vercel.json)、[api/room.ts](api/room.ts) 和 [api/leaderboard.ts](api/leaderboard.ts)。Vercel 上的联机房间和闯关榜需要持久化存储，可在 Storage 中连接 Supabase。
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `POSTGRES_URL` | 仅在服务端设置。首次使用时自动创建 `warlord_chess.rooms` 表。 |
-| `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` | 可选，配对启用实时通知。客户端收到通知后从同源 `/api/room` 同步棋局，通知不可用时自动轮询。 |
+| `POSTGRES_URL` | 仅在服务端设置。首次使用时按需创建 `rooms`、`players`、`clears` 和 `player_access` 表。 |
+| `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` | 配对启用实时通知和邮箱验证。面向玩家发验证码还需[配置 SMTP 和邮件模板](docs/email-login.md)。缺省时仍可轮询、使用游客档案和恢复码。 |
 
-自建服务器可用 `npm run build && npm start`，或运行 `docker compose up -d --build` 启动应用和 Nginx。单进程内存房间会在服务重启后丢失。HTTPS 配置见[证书与代理说明](SSL_SETUP.md)。
+自建服务器可用 `npm run build && npm start`，或运行 `docker compose up -d --build` 启动应用和 Nginx。未配置数据库时，单进程内存中的房间和榜单会在服务重启后丢失。HTTPS 配置见[证书与代理说明](SSL_SETUP.md)。
 
 </details>
 

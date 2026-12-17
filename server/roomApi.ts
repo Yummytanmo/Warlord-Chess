@@ -1,12 +1,14 @@
+import { readBody } from './readBody.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { commandSchema } from '../src/lib/multiplayer/protocol.js';
 import type { RoomResult } from '../src/types/multiplayer.js';
 import { roomService } from './roomService.js';
+import { databaseUrl } from './database.js';
 import { MemoryStore, PostgresStore } from './roomStore.js';
 
 function configure() {
   const env = process.env;
-  const database = env.POSTGRES_URL || env.POSTGRES_PRISMA_URL || env.DATABASE_URL;
+  const database = databaseUrl();
   if (!database) {
     if (env.VERCEL) throw new Error('Missing POSTGRES_URL');
     return roomService(new MemoryStore());
@@ -15,20 +17,6 @@ function configure() {
   const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const store = new PostgresStore(database, env.VERCEL_ENV === 'preview');
   return roomService(store, url && key ? { url, key } : undefined);
-}
-
-async function readBody(req: IncomingMessage & { body?: unknown }) {
-  const limit = 4096;
-  if (Number(req.headers['content-length']) > limit) return;
-  if (req.body !== undefined) return req.body;
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) return;
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString());
 }
 
 export function createHandler(execute?: ReturnType<typeof roomService>) {

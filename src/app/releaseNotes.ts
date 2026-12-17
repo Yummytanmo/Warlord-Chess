@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, Gauge, RotateCcw, Swords, Timer } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, Gauge, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
 const logo = '/art/logo.svg?v=2';
@@ -34,6 +34,22 @@ const beta = {
 
 // Prepend new posts with a unique id. Only the first post opens automatically.
 export const [release, ...pastReleases] = [
+  {
+    id: '0.3-campaign',
+    version: '0.3',
+    date: '2026-12-17',
+    feature: {
+      tag: '新玩法',
+      title: '武将闯关',
+      image: '/art/river.webp',
+      description: '从「AI 对战」进入「闯关模式」。七位武将各有九关，共 63 关。',
+    },
+    updates: [
+      { icon: Swords, title: '挑战擂主', text: '项羽、刘邦、虞姬各守普通、困难、霸王三关。每局可悔棋两次。' },
+      { icon: Trophy, title: '闯关榜', text: '总榜和武将榜先比通关数，再比总步数。每关只计最少步数。' },
+      { icon: UserRound, title: '玩家档案', text: '游客也能上榜。换设备前记得绑定邮箱或保存恢复码。' },
+    ],
+  },
   {
     id: '0.2-ai',
     version: '0.2',

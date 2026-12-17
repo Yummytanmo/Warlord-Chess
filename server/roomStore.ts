@@ -1,5 +1,4 @@
-import postgres from 'postgres';
-import { supabaseCA } from './supabaseCA.js';
+import { connectDatabase, databaseSchema } from './database.js';
 import { expiry, type RoomData } from './roomManager.js';
 
 interface RoomRecord {
@@ -53,17 +52,10 @@ export class PostgresStore implements RoomStore {
   private ready?: Promise<unknown>;
 
   constructor(url: string, preview = false) {
-    const connection = new URL(url);
-    // Prisma's pooler options are not PostgreSQL startup parameters.
-    for (const key of ['pgbouncer', 'connection_limit', 'pool_timeout']) connection.searchParams.delete(key);
-    const pooler = connection.hostname.endsWith('.pooler.supabase.com');
-    this.sql = postgres(connection.toString(), {
-      ssl: pooler ? { ca: supabaseCA, rejectUnauthorized: true } : undefined,
-      max: 2, idle_timeout: 15, connect_timeout: 6, prepare: false, onnotice: () => {},
-    });
+    this.sql = connectDatabase(url);
     // Vercel Preview and Production can share a Supabase instance. Keep their room codes,
     // reconnect credentials and expiry cleanup in separate tables.
-    this.schema = preview ? 'warlord_chess_preview' : 'warlord_chess';
+    this.schema = databaseSchema(preview);
     this.rooms = this.sql(this.schema + '.rooms');
   }
 

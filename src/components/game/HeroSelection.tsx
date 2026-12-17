@@ -5,6 +5,7 @@ import { useSpeaking } from '@/audio/dialogue';
 import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
+import { campaignUndoLimit } from '@/lib/ai/campaign';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { SkillType } from '@/types/game';
 import { HeroCard } from './HeroCard';
@@ -117,11 +118,12 @@ function VoiceSamples({ hero }: { hero: HeroClass }) {
   );
 }
 
-export function Guide() {
+export function Guide({ children }: { children?: ReactNode }) {
   const heroes = getAllHeroes();
   const [hero, setHero] = useState(heroes[0]);
   return (
     <nav className="guide" aria-label="游戏指南">
+      {children}
       <Dialog.Root>
         <Dialog.Trigger><ScrollText />武将图鉴</Dialog.Trigger>
         <Sheet title="武将图鉴" description="选择武将，查看技能与发动条件">
@@ -138,6 +140,8 @@ export function Guide() {
           <div className="rules">
             <h3>如何开局</h3>
             <p>同屏对弈时，双方依次选将，共用一块棋盘。联机时，房主先选执方和用时，再发链接邀请好友。选将时点另一方可申请换边，双方确认武将后开局。黑方棋盘自动翻转。</p>
+            <h3>武将闯关</h3>
+            <p>从「AI 对战」进入闯关模式。每位武将单独挑战三位擂主，击败普通后解锁困难，再挑战霸王。闯关执红，每局可悔棋 {campaignUndoLimit} 次。闯关榜先比通关数，再比双方合计的最少步数。自由对战不计榜。</p>
             <h3>联机计时</h3>
             <p>选将完成后红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
             <h3>走棋与胜负</h3>
@@ -153,7 +157,7 @@ export function Guide() {
               <span>悬停或点按标签查看说明</span>
             </div>
             <h3>悔棋与重开</h3>
-            <p>悔棋撤回最近一次操作，包含走棋、发动技能或跳过。联机时悔棋、提和、重开和重选武将需对方同意。</p>
+            <p>AI 对战中，悔棋会回到自己上个回合开始时，连同擂主的应手和技能结算一起撤回。同屏和联机对弈撤回最近一次操作。联机时悔棋、提和、重开和重选武将需对方同意。</p>
             <h3>断线续局</h3>
             <p>联机断线后，可从原浏览器首页继续未结束的对局。换设备时，请对手点「邀请对手回来」，把续局链接私发给你。双方离线后房间最多保留 24 小时，计时局仍会超时。</p>
           </div>

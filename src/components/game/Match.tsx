@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
 import { marksPerWave } from '@/lib/pieceEffects';
+import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
 import { GamePhase, PlayerColor, type Piece } from '@/types/game';
 import { AiTurn } from './AiTurn';
@@ -138,7 +139,7 @@ export function Match() {
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
-        <h1 className="brush">楚汉棋战</h1>
+        <h1 className="brush">{ai?.campaign ? '闯关 · ' + levels[ai.difficulty].name : '楚汉棋战'}</h1>
         <div className="sound-nav"><Guide /><SoundSettings /></div>
       </header>}
       <section className={'match' + (finished ? ' finished' : '')}>

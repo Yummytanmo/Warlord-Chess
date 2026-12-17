@@ -1,3 +1,4 @@
+import { usePlayer } from '@/store/playerStore';
 import type { Identity } from '@/types/multiplayer';
 
 let identity: Identity | undefined;
@@ -38,17 +39,17 @@ export function roomIdentity(roomId: string): Identity {
 }
 
 export function getIdentity(): Identity {
-  if (identity) return identity;
+  const displayName = usePlayer.getState().name;
+  if (identity) return { ...identity, displayName };
   // getRandomValues also works on plain HTTP when testing on a LAN.
   const token = crypto.getRandomValues(new Uint32Array(4)).join('-');
   try {
     const saved = sessionStorage.getItem('chess_session_id');
     const sessionId = saved && saved.length <= 128 ? saved : token;
     sessionStorage.setItem('chess_session_id', sessionId);
-    const displayName = sessionStorage.getItem('display_name');
-    identity = { sessionId, displayName: displayName && displayName.length <= 64 ? displayName : undefined };
+    identity = { sessionId, displayName };
   } catch {
-    identity = { sessionId: token };
+    identity = { sessionId: token, displayName };
   }
   return identity;
 }

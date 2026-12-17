@@ -48,6 +48,7 @@
   object-position: 50% 24%;
   mask-image: linear-gradient(100deg, transparent 13%, #000 49%);
 }
+.release-feature img[src$="/river.webp"] { object-position: right center; }
 .release-feature img[src*="/logo.svg"] {
   width: 30%;
   right: 3%;

@@ -1,3 +1,5 @@
+import { campaignUndoLimit, currentStage, unlocked } from '@/lib/ai/campaign';
+import { usePlayer, recordVictory } from './playerStore';
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { GamePhase, PlayerColor, type GameError, type GameState, type Piece, type Position, type Skill } from '@/types/game';
@@ -16,6 +18,8 @@ interface GameStore {
   validMoves: Position[];
   isOnline: boolean;
   ai: AiSettings | null;
+  campaignLog: BoardAction[];
+  campaignUndosLeft: number;
   roomId: string | null;
   playerColor: PlayerColor | null;
   availableSkillIds: string[];
@@ -51,12 +55,15 @@ interface GameStore {
 }
 
 const game = new GameManager();
-const offline = { isOnline: false, ai: null, roomId: null, playerColor: null, availableSkillIds: [] };
+const freshCampaign = { campaignLog: [], campaignUndosLeft: campaignUndoLimit };
+const offline = { isOnline: false, ai: null, roomId: null, playerColor: null, availableSkillIds: [], ...freshCampaign };
 const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: null };
 
 // Find the start of the last turn the human played, including any replies and skills.
-function undoTarget(state: GameState, ai: AiSettings | null) {
-  let previous = game.undoLastMove(state);
+function undoTarget({ gameState, ai, campaignUndosLeft }: GameStore) {
+  if (gameState?.gamePhase !== GamePhase.PLAYING || !gameState.canUndo) return null;
+  if (ai?.campaign && campaignUndosLeft <= 0) return null;
+  let previous = game.undoLastMove(gameState);
   if (!ai) return previous;
   let target: GameState | null = null;
   while (previous && (!target || target.turnNumber === previous.turnNumber)) {
@@ -85,6 +92,17 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
   return selectedPiece ? { ...cleared, selectedPiece, validMoves: game.getValidMoves(selectedPiece, gameState) } : cleared;
 }
 
+function localTurn(store: GameStore, state: GameState, action: BoardAction) {
+  const changes = { ...turnSelection(state, store.playerColor), gameState: state };
+  const stage = store.ai && currentStage(store.ai);
+  if (!stage) return changes;
+  const campaignLog = [...store.campaignLog, action];
+  if (state.gamePhase === GamePhase.GAME_OVER && state.winner === PlayerColor.RED) {
+    recordVictory({ stage: stage.key, actions: campaignLog }, state.moveHistory.length);
+  }
+  return { ...changes, campaignLog };
+}
+
 export const useGameStore = create<GameStore>((set, get) => ({
   ...offline,
   ...cleared,
@@ -101,11 +119,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   startAiGame(ai) {
-    const { gameState, isOnline } = get();
+    const { isOnline } = get();
     const mine = getHeroById(ai.heroId);
     const boss = getHeroById(ai.boss);
     if (isOnline || !mine || !boss || !bosses.some(b => b.id === ai.boss)) return;
-    let state = gameState?.gamePhase === GamePhase.HERO_SELECTION ? gameState : game.createNewGame();
+    if (ai.campaign) {
+      const stage = currentStage(ai);
+      if (!stage || ai.color !== PlayerColor.RED || !unlocked(stage, usePlayer.getState().progress)) return;
+    }
+    let state = game.createNewGame();
     for (const p of state.players) {
       state = game.selectHero(state, p.id, createHeroCopy(p.color === ai.color ? mine : boss));
     }
@@ -119,7 +141,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         expected.gamePhase !== GamePhase.PLAYING) return false;
     const result = game.playAction(expected, action);
     if (!result.success) return false;
-    set({ ...turnSelection(result.state, ai.color), gameState: result.state });
+    set(localTurn(get(), result.state, action));
     if (result.reason) toast(result.reason);
     return true;
   },
@@ -155,16 +177,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
       toast.error(result.error);
       return false;
     }
-    set({ ...turnSelection(result.state, playerColor), gameState: result.state });
+    set(localTurn(get(), result.state, action));
     if (result.reason) toast(result.reason);
     return true;
   },
 
   undoLastMove() {
-    const { gameState, isOnline, ai } = get();
-    if (gameState?.gamePhase !== GamePhase.PLAYING || isOnline || !gameState.canUndo) return;
-    const previous = undoTarget(gameState, ai);
-    if (previous) set({ ...turnSelection(previous, ai?.color), gameState: previous });
+    const store = get();
+    if (store.isOnline) return;
+    const previous = undoTarget(store);
+    if (!previous) return;
+    // The replay also contains skills and skips. The allowance stays outside the restored position.
+    const campaign = store.ai?.campaign ? {
+      campaignLog: store.campaignLog.slice(0, previous.actionCount ?? 0),
+      campaignUndosLeft: store.campaignUndosLeft - 1,
+    } : {};
+    set({ ...turnSelection(previous, store.ai?.color), gameState: previous, ...campaign });
   },
 
   selectHero(playerId, hero) {
@@ -236,10 +264,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gameState) return;
     switch (kind) {
       case 'undo': return get().undoLastMove();
-      case 'restart': return set({ ...cleared, gameState: game.restartGame(gameState.players) });
-      case 'reselect': return set({ ...cleared, gameState: game.createNewGame(), isHeroSelectionOpen: !ai });
+      case 'restart': return set({ ...cleared, ...freshCampaign, gameState: game.restartGame(gameState.players) });
+      case 'reselect': return set({ ...cleared, ...freshCampaign, gameState: game.createNewGame(), isHeroSelectionOpen: !ai });
       case 'swap':
-        if (ai && gameState.gamePhase === GamePhase.GAME_OVER) {
+        if (ai && !ai.campaign && gameState.gamePhase === GamePhase.GAME_OVER) {
           get().startAiGame({ ...ai, color: ai.color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED });
         }
         return;
@@ -270,7 +298,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     return piece.color === gameState?.currentPlayer && (!playerColor || piece.color === playerColor);
   },
   canUndoMove() {
-    const { gameState, ai } = get();
-    return gameState?.gamePhase === GamePhase.PLAYING && !!gameState.canUndo && (!ai || !!undoTarget(gameState, ai));
+    const store = get();
+    if (store.ai) return !!undoTarget(store);
+    return store.gameState?.gamePhase === GamePhase.PLAYING && !!store.gameState.canUndo;
   },
 }));

@@ -83,9 +83,13 @@ export class GameManager {
   }
 
   isPieceThreatened(state: GameState, target: Piece) {
+    return !!this.findAttacker(state, target);
+  }
+
+  findAttacker(state: GameState, target: Piece) {
     const enemy = state.players.find(p => p.color !== target.color)!;
     const rules = rulesFor(enemy);
-    return enemy.pieces.some(piece => piece.isAlive && validator.validateMove({
+    return enemy.pieces.find(piece => piece.isAlive && validator.validateMove({
       from: piece.position, to: target.position, piece, timestamp: 0,
     }, state, rules).isValid);
   }

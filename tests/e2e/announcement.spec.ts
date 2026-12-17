@@ -38,32 +38,36 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   await expect(dialog).toBeHidden();
 });
 
-test('读过旧公告仍能看到 v0.2，回看历史不改变最新公告的已读状态', async ({ page }) => {
+test('读过 v0.2 仍能看到 v0.3，回看历史不改变最新公告的已读状态', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', 'beta-ai-1'));
+  await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', '0.2-ai'));
   await page.reload();
   const latest = page.getByRole('dialog', { name: '游戏公告' });
   const history = page.getByRole('dialog', { name: '历史公告' });
-  await expect(latest.getByText('v0.2')).toBeVisible();
-  await expect(latest.getByRole('heading', { name: '新增 AI 对战' })).toBeVisible();
+  await expect(latest.getByText('v0.3')).toBeVisible();
+  await expect(latest.getByRole('heading', { name: '新玩法 武将闯关' })).toBeVisible();
   await expect(latest).not.toContainText(/测试版|修复|修正|徽记|画像|立绘/);
-  await expect(latest.getByText('镜像对战')).toBeVisible();
+  await expect(latest).toContainText('63 关');
+  await expect(latest).toContainText('悔棋两次');
+  await expect(latest).toContainText('绑定邮箱');
   await latest.getByRole('button', { name: '历史公告' }).click();
+  await history.getByText('v0.2').click();
+  await expect(history.getByText('镜像对战')).toBeVisible();
   await history.getByText('AI 对战（测试版）').click();
   await expect(history.getByText(/挑战项羽、刘邦、虞姬/)).toBeVisible();
   await history.locator('summary').filter({ hasText: '虞姬登场' }).click();
   await expect(history.getByText(/己子被吃后/)).toBeVisible();
   expect(await history.locator('.sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await history.getByRole('button', { name: '返回最新公告' }).click();
-  await expect(latest.getByText('v0.2')).toBeInViewport();
+  await expect(latest.getByText('v0.3')).toBeInViewport();
   await latest.getByRole('button', { name: '历史公告' }).click();
   await history.getByRole('button', { name: '知道了' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: '公告与反馈' }).click();
-  await expect(latest.getByText('v0.2')).toBeVisible();
+  await expect(latest.getByText('v0.3')).toBeVisible();
 });
 
 test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ page }) => {
