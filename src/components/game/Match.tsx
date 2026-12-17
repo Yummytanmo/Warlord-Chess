@@ -2,10 +2,11 @@ import { lazy, Suspense, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
+import { isHanxinMirrorOpening } from '@/lib/heroes';
 import { marksPerWave } from '@/lib/pieceEffects';
 import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
-import { GamePhase, PlayerColor, type Piece } from '@/types/game';
+import { GamePhase, PieceType, PlayerColor, type Piece } from '@/types/game';
 import { AiTurn } from './AiTurn';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
 import { GameStatus } from './GameStatus';
@@ -85,6 +86,10 @@ function ActionHint() {
     const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
       : captures === validMoves.length ? '点绿圈吃子' : '绿点走，绿圈吃';
     hint = pieceText(selectedPiece.type, selectedPiece.color) + ' · ' + destinations;
+  }
+  if (isHanxinMirrorOpening(gameState)) {
+    if (!selectedPiece) hint = '双韩信 · 各留一枚中兵';
+    else if (selectedPiece.type === PieceType.KING) hint = '红方首手不能吃将';
   }
   return (
     <div className="action-hint" role="status">

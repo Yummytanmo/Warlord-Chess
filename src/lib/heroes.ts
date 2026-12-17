@@ -1,4 +1,9 @@
-import { SkillType as T, type Hero, type Skill, type GameContext, type SkillResult } from '../types/game.js';
+import { SkillType as T, type GameState, type Hero, type Skill, type GameContext, type SkillResult } from '../types/game.js';
+
+export function isHanxinMirrorOpening(state: GameState) {
+  // 点兵会增加操作次数，但首手以棋谱中的第一步走子为准。
+  return state.moveHistory.length === 0 && state.players.every(player => player.hero.id === 'hanxin');
+}
 
 function skill(id: string, name: string, type: T, description: string, applyRules?: Skill['applyRules']): Skill {
   return { id, name, type, description, isUsed: false, canUse() { return !this.isUsed; }, applyRules };
@@ -71,7 +76,7 @@ export const AVAILABLE_HEROES = [
     }),
   ], '/art/heroes.webp', '汉高祖 · 灵活布阵'),
   new HeroClass('hanxin', '韩信', [
-    skill('hanxin_dianbing', '点兵', T.LOCKED, '开局无兵，得两枚兵符。回合开始可用至多两符，各在己方半场放一兵。满五符清空两条卒林线，再任选线上五处放兵。'),
+    skill('hanxin_dianbing', '点兵', T.LOCKED, '开局无兵，得两枚兵符。双方都选韩信时各留中兵。回合开始可用至多两符，每符在己方半场放一兵。满五符清空两条卒林线，再任选线上五处放兵。'),
     skill('hanxin_yongbing', '用兵', T.LIMITED, '回合结束时，可交换己方一兵和另一枚己方棋子的位置。'),
     skill('hanxin_yishan', '益善', T.PASSIVE, '敌方兵或己方车、马、炮每离场一枚，得一枚兵符。转化兵不计。'),
   ], '/art/heroes.webp', '兵仙 · 调兵遣将'),
