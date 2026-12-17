@@ -29,6 +29,19 @@ function lockedKing() {
 }
 
 describe('擂主防守', () => {
+  it('亲征锁住黑将后，红方移炮露帅，黑将仍能飞将反吃', () => {
+    const match = lockedKing();
+    const king = { x: 7, y: 1 };
+    expect(match.state.players[1].kingLocked).toBe(true);
+    expect(match.game.getValidMoves(match.state.board.getPiece(king)!, match.state)).toEqual([]);
+    match.move({ x: 1, y: 9 }, { x: 3, y: 9 });
+    const check = match.move({ x: 7, y: 7 }, { x: 6, y: 7 });
+    expect(check.inCheck).toBe(true);
+    expect(match.game.isPlayerInCheck(check, RED)).toBe(true);
+    expect(chooseAction(check, 'novice')).toEqual(move(7, 1, 7, 8));
+    expect(match.move(king, { x: 7, y: 8 }).winner).toBe(BLACK);
+  });
+
   it('即使限宽为 1，也保留不吃子的进车将军。项羽的马能跳到空位，却不能蹩腿吃车', () => {
     const match = lockedKing();
     const { game } = match;

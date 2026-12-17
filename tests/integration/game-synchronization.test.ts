@@ -86,6 +86,18 @@ describe('Authoritative multiplayer game', () => {
     expect(joined(await black.sync()).gameState.moveHistory).toHaveLength(1);
   });
 
+  it('synchronizes an open file and ends the room only after the flying general capture', async () => {
+    const { red, black } = await pair();
+    await act(red, black, { type: 'select', heroId: 'hanxin' });
+    const open = await act(black, red, { type: 'select', heroId: 'hanxin' });
+    expect(open.status).toBe('active');
+    expect(open.gameState.inCheck).toBe(true);
+    const end = await act(red, black, { type: 'move', from: { x: 4, y: 9 }, to: { x: 4, y: 0 } });
+    expect(end.status).toBe('ended');
+    expect(end.gameState.winner).toBe(PlayerColor.RED);
+    expect(end.gameState.moveHistory[0].capturedPiece?.color).toBe(PlayerColor.BLACK);
+  });
+
   it('synchronizes limited skills and keeps them isolated between rooms', async () => {
     const { red, black } = await start('fankuai');
     const action = { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-11', 'black-pawn-11'] as string[] } } as const;

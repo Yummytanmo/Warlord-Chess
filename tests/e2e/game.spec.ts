@@ -141,6 +141,19 @@ test('同屏对战可以落子、悔棋、认输、再开和重选', async ({ pa
   await expect(button(page, '同屏对弈')).toBeVisible();
 });
 
+test('移开中兵后允许照面，黑将可点选红帅飞将取胜', async ({ page }) => {
+  await startLocal(page);
+  for (const [x, y, tx, ty] of [[4, 6, 4, 5], [4, 3, 4, 4], [4, 5, 4, 4], [0, 3, 0, 4], [4, 4, 3, 4]]) {
+    await square(page, x, y);
+    await square(page, tx, ty);
+  }
+  await expect(page.locator('.stone.checked')).toHaveText('将');
+  await square(page, 4, 0);
+  await expect(page.locator('.stone.target')).toHaveText('帅');
+  await square(page, 4, 9);
+  await expect(page.getByText('黑方获胜')).toBeVisible();
+});
+
 test('双方可单独换将，重新开局前可取消并保留棋谱', async ({ page }) => {
   await openHome(page);
   await button(page, '同屏对弈').click();
@@ -808,7 +821,7 @@ test('刘邦走出九宫，次回合亲征锁将，悔棋可还原沿途棋子',
   const pull = page.getByRole('button', { name: /亲征/ });
   await pull.click();
   await expect(page.getByText('黑方行棋')).toBeVisible();
-  await expect(page.locator('.skills').getByText('亲征 · 将帅无法行动')).toBeVisible();
+  await expect(page.locator('.skills').getByText('亲征 · 将帅只能飞将')).toBeVisible();
   const pieces = page.locator('.stone-cell:not(.impact) .stone');
   await expect(pieces).toHaveCount(30);
   await square(page, 2, 0);
@@ -816,6 +829,23 @@ test('刘邦走出九宫，次回合亲征锁将，悔棋可还原沿途棋子',
   await button(page, '悔棋').click();
   await expect(pieces).toHaveCount(32);
   await expect(pull).toBeEnabled();
+});
+
+test('亲征锁将后红方移炮露帅，黑方仍可点选飞将反吃', async ({ page }) => {
+  await startLocal(page);
+  for (const [x, y] of [
+    [4, 9], [4, 8], [7, 2], [4, 2],
+    [4, 8], [5, 8], [0, 3], [0, 4],
+    [5, 8], [6, 8], [2, 3], [2, 4],
+    [6, 8], [7, 8], [8, 3], [8, 4],
+  ]) await square(page, x, y);
+  await page.getByRole('button', { name: /亲征/ }).click();
+  await expect(page.locator('.skills').getByText('亲征 · 将帅只能飞将')).toBeVisible();
+  for (const [x, y] of [[0, 4], [0, 5], [7, 7], [6, 7]]) await square(page, x, y);
+  await square(page, 7, 0);
+  await expect(page.locator('.stone.target')).toHaveText('帅');
+  await square(page, 7, 8);
+  await expect(page.getByText('黑方获胜')).toBeVisible();
 });
 
 test('对手无需展开武将就能看到韩信兵符，点兵、失马和刷新同步更新', async ({ page: red, browser }) => {

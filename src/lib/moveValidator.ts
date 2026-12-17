@@ -69,18 +69,18 @@ export class ChessMoveValidator implements MoveValidator {
     }
   }
 
-  /**
-   * 验证将/帅的移动
-   * 只能在九宫内移动，每次只能走一格（横或竖）
-   */
-  private validateKingMove(from: Position, to: Position, piece: Piece, board: any, _player?: Player, ruleContext?: RuleContext): MoveValidationResult {
-    if (_player?.kingLocked) return { isValid: false, reason: '亲征已锁住将帅' };
-    // 只能走一格，且只能横走或竖走
+  private validateKingMove(from: Position, to: Position, piece: Piece, board: GameState['board'], player?: Player, ruleContext?: RuleContext): MoveValidationResult {
+    // 飞将不受九宫和「亲征」限制，只可吃同列、无遮挡的敌将。
+    if (from.x === to.x && board.getPiece(to)?.type === PieceType.KING && !board.isPathBlocked(from, to)) {
+      return { isValid: true };
+    }
+    if (player?.kingLocked) return { isValid: false, reason: '被亲征锁住的将帅只能飞将' };
+
     const dx = Math.abs(to.x - from.x);
     const dy = Math.abs(to.y - from.y);
 
     if (!((dx === 1 && dy === 0) || (dx === 0 && dy === 1))) {
-      return { isValid: false, reason: '将/帅只能走一格（横或竖）' };
+      return { isValid: false, reason: '除飞将外，将帅只能横走或直走一格' };
     }
 
     // 检查更衣技能：将可以出九宫
@@ -332,9 +332,10 @@ export class ChessMoveValidator implements MoveValidator {
     const validMoves: Position[] = [];
     const { board } = gameState;
 
-    // 车、炮和兵（含背水）沿直线走，其余棋子最多跨两格。仍由 validateMove 判定合法性。
+    // 将帅照面、背水和车炮都可能沿直线跨越多格，具体走法由 validateMove 判定。
     const from = piece.position;
-    const straight = piece.type === PieceType.CHARIOT || piece.type === PieceType.CANNON || piece.type === PieceType.PAWN;
+    const straight = piece.type === PieceType.KING || piece.type === PieceType.CHARIOT ||
+      piece.type === PieceType.CANNON || piece.type === PieceType.PAWN;
     const { width, height } = board.BOARD_SIZE;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
