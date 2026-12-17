@@ -27,7 +27,7 @@ export function SkillPanel({ playerId, viewOnly, compact }: SkillPanelProps) {
   function status() {
     if (gameState?.gamePhase === GamePhase.GAME_OVER) return '对局已结束';
     if (pending === 'zhangliang_shilv') return '拾履 · 请选择落点';
-    if (player?.kingLocked) return '亲征 · 将帅无法行动';
+    if (player?.kingLocked) return '亲征 · 将帅只能飞将';
     if (hero.id === 'yuji') return '在场兵力 × ' + player?.pieces.filter(p => p.type === 'pawn' && p.isAlive).length;
     if (player?.awaitingReturn) return '等待归位';
     if (hero.awakened) return '已觉醒';

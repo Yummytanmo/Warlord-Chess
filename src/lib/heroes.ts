@@ -64,7 +64,7 @@ export const AVAILABLE_HEROES = [
   ], '/art/heroes.webp', '西楚霸王 · 兵马突袭'),
   new HeroClass('liubang', '刘邦', [
     skill('liubang_genyi', '更衣', T.PASSIVE, '将帅可走出九宫。', ({ moveRules }) => { moveRules.king.canLeavePalace = true; }),
-    skill('liubang_qinzheng', '亲征', T.LIMITED, '走棋前，横拉敌将至己将同列，移除沿途棋子并结束回合。拉后照面则不能发动，拉出九宫则敌将不能再行动。'),
+    skill('liubang_qinzheng', '亲征', T.LIMITED, '走棋前，横拉敌将至己将同列，移除沿途棋子并结束回合。拉后照面则不能发动。若拉出九宫，敌将此后只能飞将。'),
     skill('liubang_hongmen', '鸿门', T.PASSIVE, '士可出九宫，不能过河。象不受塞象眼限制。', ({ moveRules }) => {
       moveRules.advisor.canLeavePalace = true;
       moveRules.elephant.ignoreHeartBlock = true;

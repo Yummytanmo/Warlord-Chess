@@ -98,7 +98,7 @@ export function activate(state: GameState, player: Player, skillId: string, targ
       relocate(state, king, to);
       if (!state.board.isInPalace(to, enemy.color)) {
         enemy.kingLocked = true;
-        state.notice = '亲征 · 敌将出宫，不能再行动';
+        state.notice = '亲征 · 敌将出宫，只能飞将';
       }
       // The king is the source of damage against enemy pieces on the path.
       for (const victim of path) if (victim.color === enemy.color) onCapture(state, victim);
