@@ -300,7 +300,7 @@ test('无效房间可返回首页', async ({ page }) => {
   await expect(button(page, '联机对弈')).toBeVisible();
 });
 
-async function startOnline(red: Page, black: Page, redHero = '张良') {
+async function startOnline(red: Page, black: Page, redHero = '张良', blackHero = '项羽') {
   await openHome(red);
   await button(red, '联机对弈').click();
   await button(red, '创建房间').click();
@@ -308,11 +308,51 @@ async function startOnline(red: Page, black: Page, redHero = '张良') {
   await expect(red.getByLabel('房间链接')).toHaveValue(red.url());
   await black.goto(red.url());
   await button(red, redHero).click();
-  await button(black, '项羽').click();
+  await button(black, blackHero).click();
   await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
   await expect(red.getByText('您的回合 · 红方')).toBeVisible();
   await expect(black.getByText('对手回合 · 红方')).toBeVisible();
 }
+
+test('双韩信各留中兵，点兵后刷新仍禁首手吃将，中路走空后可飞将', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  await startOnline(red, black, '韩信', '韩信');
+  for (const page of [red, black]) {
+    await expect(page.getByText('双韩信 · 各留一枚中兵')).toBeVisible();
+    for (const text of ['兵', '卒']) await expect(page.locator('.stone-cell').getByText(text, { exact: true })).toHaveCount(1);
+    await expect(page.locator('.stone.checked')).toHaveCount(0);
+  }
+  await red.getByRole('button', { name: /点兵/ }).click();
+  await square(red, 0, 5);
+  await expect(red.getByRole('status', { name: '双方兵符' })).toContainText('兵符 × 1');
+  await red.reload();
+  await square(red, 4, 9);
+  await expect(red.getByText('红方首手不能吃将')).toBeVisible();
+  await expect(red.locator('.stone.target')).toHaveCount(0);
+  for (const [player, side] of [[red, '红'], [black, '黑']] as const) {
+    await expect(player.getByText('您的回合 · ' + side + '方')).toBeVisible();
+    await square(player, 4, 6);
+    await square(player, 4, 5);
+    await button(player, '结束回合').click();
+  }
+  await expect(red.getByText('您的回合 · 红方')).toBeVisible();
+  await square(red, 4, 5);
+  await square(red, 4, 4);
+  await button(red, '结束回合').click();
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await square(black, 8, 9);
+  await square(black, 8, 8);
+  await expect(red.getByText('您的回合 · 红方')).toBeVisible();
+  await square(red, 4, 4);
+  await square(red, 3, 4);
+  await button(red, '结束回合').click();
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await square(black, 4, 9);
+  await expect(black.locator('.stone.target')).toHaveText('帅');
+  await square(black, 4, 0);
+  for (const page of [red, black]) await expect(page.getByText('黑方获胜')).toBeVisible();
+  await black.close();
+});
 
 test('联机技能特效随棋盘翻转，两端都能在动画结束前继续下棋', async ({ page: red, browser }) => {
   const black = await browser.newPage();

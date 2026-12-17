@@ -69,10 +69,26 @@ it('clears both ranks then allows exactly five distinct placements across them',
   expect(match.state.markers?.red).toBe(4);
 });
 
-it('does not require deploying between facing kings in a mirror match', () => {
-  const { state, game } = startGame('hanxin', 'hanxin');
-  expect(game.getSkillTargets(state, 'hanxin_dianbing')).toHaveLength(34);
-  expect(game.playMove(state, { x: 0, y: 9 }, { x: 0, y: 8 }).success).toBe(true);
+it('双韩信各留原位中兵和两枚兵符，重开后恢复相同布阵', () => {
+  const { state, game, move, skill } = startGame('hanxin', 'hanxin');
+  const end = move({ x: 4, y: 6 }, { x: 4, y: 5 });
+  const pawn = end.board.getPiece({ x: 4, y: 5 })!;
+  const swapped = skill('hanxin_yongbing', { pieceIds: [pawn.id, 'red-chariot-0'] });
+  expect(swapped.board.getPiece({ x: 0, y: 9 })?.id).toBe(pawn.id);
+  for (const opening of [state, game.restartGame(swapped.players)]) {
+    expect(opening.inCheck).toBe(false);
+    expect(opening.markers).toEqual({ red: 2, black: 2 });
+    for (const player of opening.players) {
+      const position = { x: 4, y: player.color === PlayerColor.RED ? 6 : 3 };
+      const soldiers = player.pieces.filter(p => p.type === PieceType.PAWN);
+      expect(soldiers).toHaveLength(1);
+      expect(soldiers[0]).toMatchObject({ id: player.color + '-pawn-13', position, isAlive: true });
+      expect(opening.board.getPiece(position)).toEqual(soldiers[0]);
+    }
+    const targets = game.getSkillTargets(opening, 'hanxin_dianbing');
+    expect(targets).toHaveLength(33);
+    expect(targets).not.toContainEqual({ position: { x: 4, y: 6 } });
+  }
 });
 
 it('tracks each side separately when the same pair of pieces leaves play', () => {

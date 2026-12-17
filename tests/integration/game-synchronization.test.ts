@@ -86,16 +86,30 @@ describe('Authoritative multiplayer game', () => {
     expect(joined(await black.sync()).gameState.moveHistory).toHaveLength(1);
   });
 
-  it('synchronizes an open file and ends the room only after the flying general capture', async () => {
+  it('keeps both center pawns for Han Xin mirrors and allows flying only after the file opens', async () => {
     const { red, black } = await pair();
     await act(red, black, { type: 'select', heroId: 'hanxin' });
     const open = await act(black, red, { type: 'select', heroId: 'hanxin' });
     expect(open.status).toBe('active');
-    expect(open.gameState.inCheck).toBe(true);
-    const end = await act(red, black, { type: 'move', from: { x: 4, y: 9 }, to: { x: 4, y: 0 } });
+    expect(open.gameState.inCheck).toBe(false);
+    expect(open.gameState.markers).toEqual({ red: 2, black: 2 });
+    const fly = { type: 'move', from: { x: 4, y: 9 }, to: { x: 4, y: 0 } } as const;
+    expect((await red.act(fly)).success).toBe(false);
+    expect(joined(await black.sync())).toEqual(open);
+    await act(red, black, { type: 'move', from: { x: 4, y: 6 }, to: { x: 4, y: 5 } });
+    await act(red, black, { type: 'skip' });
+    await act(black, red, { type: 'move', from: { x: 4, y: 3 }, to: { x: 4, y: 4 } });
+    await act(black, red, { type: 'skip' });
+    const capture = await act(red, black, { type: 'move', from: { x: 4, y: 5 }, to: { x: 4, y: 4 } });
+    expect(capture.gameState.markers).toEqual({ red: 3, black: 2 });
+    await act(red, black, { type: 'skip' });
+    await act(black, red, { type: 'move', from: { x: 0, y: 0 }, to: { x: 0, y: 1 } });
+    await act(red, black, { type: 'move', from: { x: 4, y: 4 }, to: { x: 3, y: 4 } });
+    await act(red, black, { type: 'skip' });
+    const end = await act(black, red, { type: 'move', from: fly.to, to: fly.from });
     expect(end.status).toBe('ended');
-    expect(end.gameState.winner).toBe(PlayerColor.RED);
-    expect(end.gameState.moveHistory[0].capturedPiece?.color).toBe(PlayerColor.BLACK);
+    expect(end.gameState.winner).toBe(PlayerColor.BLACK);
+    expect(end.gameState.moveHistory.at(-1)?.capturedPiece?.color).toBe(PlayerColor.RED);
   });
 
   it('synchronizes limited skills and keeps them isolated between rooms', async () => {

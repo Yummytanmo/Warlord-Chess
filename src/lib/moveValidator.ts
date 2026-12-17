@@ -10,7 +10,7 @@ import {
   Player
 } from '../types/game.js';
 import { RuleContext } from '../types/rules.js';
-
+import { isHanxinMirrorOpening } from './heroes.js';
 
 /**
  * 象棋移动规则验证器
@@ -43,6 +43,9 @@ export class ChessMoveValidator implements MoveValidator {
     const pieceAtTo = board.getPiece(to);
     if (pieceAtTo && pieceAtTo.color === piece.color) {
       return { isValid: false, reason: '目标位置有己方棋子' };
+    }
+    if (pieceAtTo?.type === PieceType.KING && piece.color === PlayerColor.RED && isHanxinMirrorOpening(gameState)) {
+      return { isValid: false, reason: '双韩信对局中，红方首手不能吃将' };
     }
 
     // 获取当前玩家

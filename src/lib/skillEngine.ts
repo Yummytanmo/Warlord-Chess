@@ -1,14 +1,18 @@
 import { PieceType as P, type GameState, type Move, type Player, type SkillTarget, type TurnState } from '../types/game.js';
+import { isHanxinMirrorOpening } from './heroes.js';
 import { alignment, homeOf, kingOf } from './skillTargets.js';
 import { addPiece, enqueue, onCapture, onRemoval, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
+  const keepCenterPawn = isHanxinMirrorOpening(state);
   for (const player of state.players) {
     if (player.hero.id !== 'hanxin') continue;
     (state.markers ??= {})[player.color] = 2;
-    // Han Xin never starts with these soldiers. They are not fallen pieces.
-    for (const p of player.pieces) if (p.type === P.PAWN) relocate(state, p);
-    player.pieces = player.pieces.filter(p => p.type !== P.PAWN);
+    // 未上阵的兵不算阵亡，也不触发「益善」。
+    for (const piece of player.pieces) {
+      if (piece.type === P.PAWN && !(keepCenterPawn && piece.position.x === 4)) relocate(state, piece);
+    }
+    player.pieces = player.pieces.filter(piece => piece.isAlive);
   }
 }
 
