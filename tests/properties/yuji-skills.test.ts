@@ -50,6 +50,57 @@ it('忠贞 is mandatory, only the other matching piece is eligible, and removal 
   expect(game.undoLastMove(planted)).toEqual(next);
 });
 
+it('花魂可在另一匹马的原位种花，换马和复制都以所选原位为准', () => {
+  const { game, move, skill } = loseHorse();
+  const lost = skill('yuji_zhongzhen', { pieceIds: ['black-horse-7'] });
+  const position = { x: 7, y: 0 };
+  expect(game.getSkillTargets(lost, 'yuji_huahun')).toEqual([{ position: { x: 1, y: 0 } }, { position }]);
+  for (const illegal of [{ x: 1, y: 9 }, { x: 7, y: 2 }, { x: 2, y: 2 }, { x: 4, y: 4 }]) {
+    expect(game.useSkill(lost, 'player2', 'yuji_huahun', { position: illegal }).success).toBe(false);
+  }
+  const planted = skill('yuji_huahun', { position });
+  expect(planted.flowers).toMatchObject([{ color: C.BLACK, type: P.HORSE, position }]);
+  expect(planted.currentPlayer).toBe(C.BLACK);
+  move({ x: 0, y: 3 }, { x: 0, y: 4 });
+  const ready = move({ x: 8, y: 6 }, { x: 8, y: 5 });
+  expect(ready.decisions).toMatchObject([{ kind: 'bloom', flower: { position } }]);
+  const bloom = skill('yuji_huahun', { option: 'original' });
+  expect(bloom.board.getPiece(position)?.type).toBe(P.HORSE);
+  expect(bloom.board.getPiece({ x: 1, y: 0 })).toBeNull();
+  const copy = skill('yuji_zhongzhen', { position: { x: 8, y: 2 } });
+  expect(copy.currentPlayer).toBe(C.BLACK);
+  expect(copy.turnNumber).toBe(ready.turnNumber);
+});
+
+it('卒可选已走开的同名卒原位，排除有花、有棋子、敌方和重复的原位', () => {
+  const { state, game, move, skill } = startGame('liubang', 'yuji');
+  const black = state.players[1];
+  relocate(state, black.pieces[12], { x: 2, y: 4 });
+  state.flowers = [{ position: { x: 2, y: 3 }, color: C.BLACK, type: P.PAWN, matures: 5 }];
+  relocate(state, black.pieces[13], { x: 4, y: 4 });
+  black.pieces.push({ ...black.pieces[13], id: 'black-summoned-16', origin: { x: 4, y: 3 }, isAlive: false });
+  relocate(state, state.players[0].pieces[0], { x: 0, y: 4 });
+  move({ x: 0, y: 4 }, { x: 0, y: 3 });
+  const lost = skill('yuji_zhongzhen', { pieceIds: ['black-pawn-15'] });
+  expect(game.getSkillTargets(lost, 'yuji_huahun')).toEqual([
+    { position: { x: 4, y: 3 } }, { position: { x: 8, y: 3 } },
+  ]);
+  expect(game.useSkill(lost, 'player2', 'yuji_huahun').success).toBe(false);
+  expect(game.useSkill(lost, 'player2', 'yuji_huahun', { position: { x: 2, y: 3 } }).success).toBe(false);
+  expect(skill('yuji_huahun', { position: { x: 4, y: 3 } }).flowers).toHaveLength(2);
+});
+
+it('同名子原位全被占时自动略过花魂，不占用行棋', () => {
+  const { state, move, skill } = startGame('liubang', 'yuji');
+  relocate(state, state.players[1].pieces[7], { x: 6, y: 2 });
+  relocate(state, state.players[1].pieces[8], { x: 7, y: 0 });
+  move({ x: 1, y: 7 }, { x: 1, y: 0 });
+  const next = skill('yuji_zhongzhen', { pieceIds: ['black-horse-7'] });
+  expect(next.decisions).toBeUndefined();
+  expect(next.currentPlayer).toBe(C.BLACK);
+  expect(move({ x: 0, y: 3 }, { x: 0, y: 4 }).currentPlayer).toBe(C.RED);
+});
+
 it('花魂 matures at the end of the next enemy turn, then 忠贞 copies at horse distance once', () => {
   const match = plant();
   const { game, skill, move } = match;

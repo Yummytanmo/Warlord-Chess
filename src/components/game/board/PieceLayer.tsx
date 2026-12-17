@@ -23,9 +23,10 @@ interface StoneProps extends Position {
   selected: boolean;
   target: boolean;
   checked: boolean;
+  chengye: boolean;
 }
 
-const Stone = memo(function Stone({ x, y, type, side, selected, target, checked }: StoneProps) {
+const Stone = memo(function Stone({ x, y, type, side, selected, target, checked, chengye }: StoneProps) {
   const cell = useRef<HTMLDivElement>(null);
   const previous = useRef({ x, y });
 
@@ -46,7 +47,10 @@ const Stone = memo(function Stone({ x, y, type, side, selected, target, checked 
   return (
     <div ref={cell} className="stone-cell" style={place({ x, y })}>
       <span className={'stone' + (selected ? ' selected' : '') + (target ? ' target' : '') + (checked ? ' checked' : '')}
-        style={{ color: COLORS[side] }}>{pieceText(type, side)}</span>
+        style={{ color: COLORS[side] }}>
+        {pieceText(type, side)}
+        {chengye && <span className="chengye-mark">成</span>}
+      </span>
     </div>
   );
 });
@@ -122,6 +126,7 @@ export function PieceLayer({ pieces, selectedPieceId, targets, flipBoard, game }
       {pieces.map(piece => {
         const point = getDisplayPos(piece.position.x, piece.position.y, flipBoard);
         return <Stone key={piece.id} {...point} type={piece.type} side={piece.color} target={targets.has(piece.id)}
+          chengye={game.players.some(p => p.chengyePieceId === piece.id)}
           checked={piece.type === PieceType.KING && piece.color === inCheck} selected={piece.id === selectedPieceId} />;
       })}
     </div>

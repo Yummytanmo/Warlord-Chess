@@ -1,7 +1,7 @@
 import { PieceType as P, type GameState, type Move, type Player, type SkillTarget, type TurnState } from '../types/game.js';
 import { isHanxinMirrorOpening } from './heroes.js';
-import { alignment, homeOf, kingOf } from './skillTargets.js';
-import { addPiece, enqueue, onCapture, onRemoval, relocate, resolveChoice, restore } from './pieceEffects.js';
+import { alignment, chengyeCandidates, homeOf, kingOf } from './skillTargets.js';
+import { addPiece, enqueue, onCapture, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
   const keepCenterPawn = isHanxinMirrorOpening(state);
@@ -29,8 +29,11 @@ export function returnPair(state: GameState, player: Player) {
   pair.forEach(p => relocate(state, p));
   pair.forEach(p => restore(state, p));
   player.awaitingReturn = false;
-  player.hero.awakened = true;
-  state.notice = '月下 · 两子归位，成也觉醒';
+  const eligible = chengyeCandidates(player);
+  player.hero.awakened = eligible.length > 0;
+  if (eligible.length === 2) enqueue(state, { kind: 'chengye', color: player.color });
+  else player.chengyePieceId = eligible[0]?.id;
+  state.notice = eligible.length ? '月下 · 两子归位，成也觉醒' : '月下 · 双车归位，无法发动成也';
 }
 
 export function endStage(): TurnState {
@@ -62,7 +65,7 @@ export function afterMove(state: GameState, player: Player, move: Move) {
       thenAct: turn?.sourceSkillId === 'zhangliang_juesheng' };
   } else if (king && hero.id === 'xiaohe' && turn?.sourceSkillId !== 'xiaohe_baiye') {
     state.turnState = { phase: 'force_move', sourceSkillId: 'xiaohe_baiye', remainingMoves: 1, requiredPieceId: piece.id };
-  } else if (capturedPiece && hero.awakened && player.moonPair?.includes(piece.id)) {
+  } else if (capturedPiece && player.chengyePieceId === piece.id && piece.type !== P.CHARIOT) {
     state.turnState = { phase: 'extra_move', sourceSkillId: 'xiaohe_chengye', noCapture: true,
       remainingMoves: 1, requiredPieceId: piece.id };
   } else if (hero.id === 'xiangyu' && piece.type === P.PAWN && state.board.hasRiverCrossed(move.from, color)) {
@@ -106,14 +109,12 @@ export function activate(state: GameState, player: Player, skillId: string, targ
       }
       // The king is the source of damage against enemy pieces on the path.
       for (const victim of path) if (victim.color === enemy.color) onCapture(state, victim);
-      onRemoval(state, path);
       state.turnState = endStage();
       break;
     }
     case 'xiaohe_yuexia':
       player.moonPair = [a.id, b.id];
       player.awaitingReturn = true;
-      player.hero.awakened = true;
       state.turnState = endStage();
       break;
     case 'zhangliang_juesheng':
@@ -123,7 +124,6 @@ export function activate(state: GameState, player: Player, skillId: string, targ
     case 'fankuai_wujian':
       relocate(state, a);
       relocate(state, b);
-      onRemoval(state, [a, b]);
       break;
     case 'fankuai_cijue':
       relocate(state, a, target.position!);

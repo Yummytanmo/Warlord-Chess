@@ -79,7 +79,7 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
   if (gameState.gamePhase !== GamePhase.PLAYING || (playerColor && gameState.currentPlayer !== playerColor)) return cleared;
   const choice = gameState.decisions?.[0];
   if (choice) {
-    if (choice.kind === 'plant' || choice.kind === 'bloom') return cleared;
+    if (choice.kind === 'bloom') return cleared;
     const picker = skillPicker(game, gameState, decisionSkills[choice.kind]);
     if (!picker || !('hint' in picker)) return cleared;
     if (choice.kind === 'copy') picker.hint = '忠贞 · 选空位复制新子';

@@ -49,12 +49,40 @@ it('transfers only the disconnected seat once, preserving the board, skills, his
   expect(await winner.send({ ...info, sessionId: winner.sessionId })).toMatchObject({ error: 'room_ended' });
 });
 
+it('成也待选和选定状态可重连，悔棋重放保留同一枚棋子', async () => {
+  const { red, black, id } = await pair();
+  await act(red, black, { type: 'select', heroId: 'xiaohe' });
+  await act(black, red, { type: 'select', heroId: 'liubang' });
+  await act(red, black, { type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 5 } });
+  await act(black, red, { type: 'move', from: { x: 1, y: 2 }, to: { x: 1, y: 9 } });
+  await act(red, black, {
+    type: 'skill', skillId: 'xiaohe_yuexia', target: { pieceIds: ['red-cannon-10', 'red-horse-1'] },
+  });
+  const pending = await act(black, red, { type: 'move', from: { x: 1, y: 9 }, to: { x: 1, y: 8 } });
+  expect(pending.availableSkillIds).toEqual(['xiaohe_chengye']);
+  const resumed = connect('red', 1);
+  expect(joined(await resumed.join(id)).gameState).toEqual(pending.gameState);
+  const choose = (piece: string) => ({ type: 'skill' as const, skillId: 'xiaohe_chengye', target: { pieceIds: [piece] } });
+  expect((await resumed.act(choose('red-cannon-9'))).success).toBe(false);
+  const selected = await act(resumed, black, choose('red-cannon-10'));
+  expect(selected.gameState.players[0].chengyePieceId).toBe('red-cannon-10');
+  expect(joined(await red.join(id)).gameState).toEqual(selected.gameState);
+  expect((await red.act(choose('red-horse-1'))).success).toBe(false);
+  const capture = await act(red, black, { type: 'move', from: { x: 7, y: 7 }, to: { x: 7, y: 0 } });
+  expect(capture.gameState.turnState?.requiredPieceId).toBe('red-cannon-10');
+  await act(red, black, { type: 'request', kind: 'undo' });
+  const undone = await act(black, red, { type: 'respond', kind: 'undo', accept: true });
+  expect(undone.gameState).toEqual(selected.gameState);
+});
+
 it('restores a pending 忠贞 choice on reconnect and again on undo', async () => {
   const { red, black, id } = await pair();
   await act(red, black, { type: 'select', heroId: 'liubang' });
   await act(black, red, { type: 'select', heroId: 'yuji' });
   const pending = await act(red, black, { type: 'move', from: { x: 1, y: 7 }, to: { x: 1, y: 0 } });
-  expect(pending.gameState).toMatchObject({ currentPlayer: 'black', turnOwner: 'red', decisions: [{ kind: 'discard' }] });
+  expect(pending.gameState).toMatchObject({
+    currentPlayer: 'black', turnOwner: 'red', decisions: [{ kind: 'discard' }, { kind: 'plant' }],
+  });
   const discard = { type: 'skill' as const, skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-horse-7'] } };
   expect((await red.act(discard)).success).toBe(false);
   expect((await black.act({ type: 'skip' })).success).toBe(false);
@@ -62,9 +90,19 @@ it('restores a pending 忠贞 choice on reconnect and again on undo', async () =
   expect(joined(await reconnect.join(id)).gameState).toEqual(pending.gameState);
   await red.sync();
   const resolved = await act(reconnect, red, discard);
-  expect(resolved.gameState.decisions).toBeUndefined();
+  expect(resolved.gameState.decisions).toMatchObject([{ kind: 'plant' }]);
   expect(resolved.gameState.currentPlayer).toBe('black');
-  await act(reconnect, red, { type: 'request', kind: 'undo' });
-  const undone = await act(red, reconnect, { type: 'respond', kind: 'undo', accept: true });
+  const plant = (x: number) => ({ type: 'skill' as const, skillId: 'yuji_huahun', target: { position: { x, y: 0 } } });
+  expect((await reconnect.act(plant(1))).success).toBe(false);
+  expect((await reconnect.act(plant(4))).success).toBe(false);
+  const planted = await act(reconnect, red, plant(7));
+  expect(planted.gameState.flowers).toMatchObject([{ position: { x: 7, y: 0 }, type: 'horse' }]);
+  expect(planted.gameState.currentPlayer).toBe('black');
+  expect(joined(await black.join(id)).gameState).toEqual(planted.gameState);
+  await act(black, red, { type: 'request', kind: 'undo' });
+  const reselect = await act(red, black, { type: 'respond', kind: 'undo', accept: true });
+  expect(reselect.gameState).toEqual(resolved.gameState);
+  await act(black, red, { type: 'request', kind: 'undo' });
+  const undone = await act(red, black, { type: 'respond', kind: 'undo', accept: true });
   expect(undone.gameState).toEqual(pending.gameState);
 });

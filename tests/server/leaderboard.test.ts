@@ -37,12 +37,14 @@ describe('武将闯关', () => {
     expect(await leaderboard(store, { op: 'board', key: win.key })).toMatchObject({ total: 0 });
   });
 
-  it('重放虞姬忠贞结算，不把技能操作算作额外走子', async () => {
+  it('重放虞姬忠贞、异位种花和跳过花开，不把技能操作算作额外走子', async () => {
     const store = new MemoryBoard();
     const discard = (pawn: number) => ({ type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-' + pawn] } });
     const stage = 'liubang/yuji/normal';
     expect(await leaderboard(store, { ...win, stage })).toHaveProperty('error');
-    const fight = [...actions.slice(0, 3), discard(11), actions[3], move(4, 3, 8, 3), discard(12),
+    const plant = { type: 'skill', skillId: 'yuji_huahun', target: { position: { x: 0, y: 3 } } };
+    const skip = { type: 'skip' };
+    const fight = [...actions.slice(0, 3), discard(11), plant, actions[3], move(4, 3, 8, 3), discard(12), skip, skip,
       move(6, 3, 6, 4), move(8, 3, 4, 3), move(0, 0, 0, 1), actions[4]];
     expect(await leaderboard(store, { ...win, stage, actions: fight })).toHaveProperty('error');
     const sacrifice = { type: 'skill', skillId: 'yuji_wenbie', target: { pieceIds: ['black-pawn-14'] } };

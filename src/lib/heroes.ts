@@ -78,11 +78,11 @@ export const AVAILABLE_HEROES = [
   new HeroClass('hanxin', '韩信', [
     skill('hanxin_dianbing', '点兵', T.LOCKED, '开局无兵，得两枚兵符。双方都选韩信时各留中兵。回合开始可用至多两符，每符在己方半场放一兵。满五符清空两条卒林线，再任选线上五处放兵。'),
     skill('hanxin_yongbing', '用兵', T.LIMITED, '回合结束时，可交换己方一兵和另一枚己方棋子的位置。'),
-    skill('hanxin_yishan', '益善', T.PASSIVE, '敌方兵或己方车、马、炮每离场一枚，得一枚兵符。转化兵不计。'),
+    skill('hanxin_yishan', '益善', T.PASSIVE, '每吃一枚敌方兵卒，或己方车、马、炮每被吃一枚，得一枚兵符。转化兵和直接移除的棋子不计。'),
   ], '/art/heroes.webp', '兵仙 · 调兵遣将'),
   new HeroClass('xiaohe', '萧何', [
     skill('xiaohe_yuexia', '月下', T.LIMITED, '回合开始时，选己方在场、离场各一子，结束回合。下回合开始时，两子回到各自开局位置。'),
-    skill('xiaohe_chengye', '成也', T.AWAKENING, '发动月下后，所选两子中任一子吃子后，可再移动一步。'),
+    skill('xiaohe_chengye', '成也', T.AWAKENING, '「月下」两子归位时，从中选定一枚非车棋子，本局不可改选。该子每次吃子后可再移动一步。'),
     skill('xiaohe_baiye', '败也', T.LOCKED, '将帅行动后，必须再行动一次将帅。'),
   ], '/art/heroes.webp', '汉相 · 召回旧部'),
   new HeroClass('zhangliang', '张良', [
@@ -97,7 +97,7 @@ export const AVAILABLE_HEROES = [
   ], '/art/heroes.webp', '舞阳侯 · 舍身护主'),
   new HeroClass('yuji', '虞姬', [
     skill('yuji_zhongzhen', '忠贞', T.LOCKED, '己方棋子被吃后，若还有同名子，须再移除一枚。己方添子时，在新子一步可移动的空位复制一枚。'),
-    skill('yuji_huahun', '花魂', T.ACTIVE, '己子被吃后，可在其初始空位种花。敌子途经或落在花上，花即消失，炮越过也算。对方下回合结束时，若花仍在且该格无人，可换成己方兵或原棋种。'),
+    skill('yuji_huahun', '花魂', T.ACTIVE, '己子被吃后，可在己方任一同名棋子的原位种花，须无子、无花。敌子经过或落在花上，花即消失，炮越过也算。对方下回合结束时，若花仍在且该格无人，可换成己方兵或原棋种。'),
     skill('yuji_wenbie', '刎别', T.LOCKED, '将帅被吃时，选一枚己方兵与进攻棋子一同移除，复原将帅。己方无兵立即落败。'),
   ], '/art/yuji.webp?v=2', '楚姬 · 以花续阵'),
 ];

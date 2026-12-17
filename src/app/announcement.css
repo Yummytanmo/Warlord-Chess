@@ -75,7 +75,7 @@
 }
 .release-changes svg { align-self: start; margin-top: 3px; color: var(--red); }
 .release-changes span { color: var(--muted-ink); text-wrap: balance; }
-.history-toggle, .past-release summary {
+.history-toggle, .bulletin summary {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -84,14 +84,23 @@
   font-size: 14px;
   cursor: pointer;
 }
-.history-toggle:hover, .past-release summary:hover { color: var(--red); }
+.history-toggle:hover, .bulletin summary:hover { color: var(--red); }
 .past-release + .past-release { border-top: 1px solid var(--line); }
-.past-release summary { padding-block: 10px; list-style: none; }
-.past-release summary::-webkit-details-marker { display: none; }
-.past-release summary strong { color: var(--ink); }
-.past-release time { margin-left: auto; }
-.past-release[open] summary svg { transform: rotate(180deg); }
+.bulletin summary { padding-block: 10px; list-style: none; }
+.bulletin summary::-webkit-details-marker { display: none; }
+.bulletin summary strong { color: var(--ink); }
+.bulletin summary time { margin-left: auto; }
+.bulletin details[open] > summary svg { transform: rotate(180deg); }
 .past-release[open] { padding-bottom: 14px; }
+.release-log {
+  margin-top: 14px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #b8823610;
+}
+.release-log summary strong, .release-log summary svg { color: var(--red); }
+.release-log .release-changes { border-top: 1px solid var(--line); padding-block: 12px; }
 .feedback-group {
   display: flex;
   justify-content: space-between;
@@ -121,7 +130,7 @@
   .sheet.bulletin > header { gap: 7px; padding-bottom: 8px; }
   .bulletin header .brush { font-size: 25px; }
   .bulletin time { font-size: 12px; }
-  .past-release summary { font-size: 13px; gap: 5px; }
+  .bulletin summary { font-size: 13px; gap: 5px; }
   .bulletin .sheet-body { padding-top: 10px; }
   .release-feature > div { width: 65%; padding: 14px 0 14px 12px; }
   .release-feature h3 { gap: 6px; }
