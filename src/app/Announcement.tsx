@@ -49,8 +49,22 @@ function FeedbackGroup() {
   );
 }
 
+function ReleaseChanges({ items }: { items: typeof release.updates }) {
+  return (
+    <ul className="release-changes">
+      {items.map(({ icon: Icon, title, text }) => (
+        <li key={title}>
+          <Icon size={17} aria-hidden />
+          <strong>{title}</strong>
+          <span>{text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ReleaseContent({ post }: { post: typeof release }) {
-  const { feature, updates } = post;
+  const { feature, updates, changelog } = post;
   return (
     <>
       <section className="release-feature">
@@ -60,16 +74,19 @@ function ReleaseContent({ post }: { post: typeof release }) {
           <p>{feature.description}</p>
         </div>
       </section>
-      <h3 className="release-heading">更新日志</h3>
-      <ul className="release-changes">
-        {updates.map(({ icon: Icon, title, text }) => (
-          <li key={title}>
-            <Icon size={17} aria-hidden />
-            <strong>{title}</strong>
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
+      <h3 className="release-heading">版本亮点</h3>
+      <ReleaseChanges items={updates} />
+      {changelog?.map(entry => (
+        <details key={entry.date} className="release-log">
+          <summary>
+            <strong>更新日志</strong>
+            <span>{entry.title}</span>
+            <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time>
+            <ChevronDown size={16} aria-hidden />
+          </summary>
+          <ReleaseChanges items={entry.items} />
+        </details>
+      ))}
     </>
   );
 }

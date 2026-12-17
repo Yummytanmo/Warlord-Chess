@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { PieceType, PlayerColor } from '@/types/game';
-import { onRemoval, relocate } from '@/lib/pieceEffects';
+import { onCapture, relocate } from '@/lib/pieceEffects';
 import { startGame } from '../helpers/game';
 
 it('deploys up to two soldiers at home, then swaps only during the end stage', () => {
@@ -33,14 +33,39 @@ it('deploys up to two soldiers at home, then swaps only during the end stage', (
 it('earns marks only from friendly heavy pieces and enemy non-converted pawns', () => {
   const { state } = startGame('hanxin');
   const [red, black] = state.players;
-  onRemoval(state, [
+  for (const piece of [
     ...black.pieces.filter(p => p.type !== PieceType.PAWN),
     ...red.pieces.filter(p => [PieceType.ADVISOR, PieceType.ELEPHANT].includes(p.type)),
     { ...black.pieces[11], converted: true }, { ...black.pieces[11], color: red.color },
-  ]);
+  ]) onCapture(state, piece);
   expect(state.markers?.red).toBe(2);
-  onRemoval(state, [red.pieces[0], black.pieces[11]]);
+  onCapture(state, red.pieces[0]);
+  onCapture(state, black.pieces[11]);
   expect(state.markers?.red).toBe(4);
+});
+
+it('舞剑直接移除韩信的马不加符，亲征吃掉韩信的马仍加符', () => {
+  const duel = startGame('fankuai', 'hanxin');
+  const cut = duel.skill('fankuai_wujian', { pieceIds: ['red-horse-1', 'black-horse-1'] });
+  expect(cut.markers?.black).toBe(2);
+  const march = startGame('liubang', 'hanxin');
+  relocate(march.state, march.state.players[0].pieces[4], { x: 1, y: 8 });
+  expect(march.skill('liubang_qinzheng').markers?.black).toBe(3);
+});
+
+it('韩信吃卒得一符，虞姬忠贞再弃卒不加符', () => {
+  const { move, skill } = startGame('hanxin', 'yuji');
+  const hit = move({ x: 0, y: 9 }, { x: 0, y: 3 });
+  expect(hit.markers?.red).toBe(3);
+  const discard = skill('yuji_zhongzhen', { pieceIds: ['black-pawn-15'] });
+  expect(discard.markers?.red).toBe(3);
+});
+
+it('刎别移除进攻的车和抵命的卒，两者都不加符', () => {
+  const { state, move, skill } = startGame('hanxin', 'yuji');
+  relocate(state, state.players[0].pieces[0], { x: 4, y: 1 });
+  expect(move({ x: 4, y: 1 }, { x: 4, y: 0 }).markers?.red).toBe(2);
+  expect(skill('yuji_wenbie', { pieceIds: ['black-pawn-11'] }).markers?.red).toBe(2);
 });
 
 it('clears both ranks then allows exactly five distinct placements across them', () => {
@@ -66,7 +91,7 @@ it('clears both ranks then allows exactly five distinct placements across them',
   }
   expect(match.state.board.getPiecesByColor(PlayerColor.RED).filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
   expect(match.state.decisions).toBeUndefined();
-  expect(match.state.markers?.red).toBe(4);
+  expect(match.state.markers?.red).toBe(0);
 });
 
 it('双韩信各留原位中兵和两枚兵符，重开后恢复相同布阵', () => {
@@ -91,25 +116,25 @@ it('双韩信各留原位中兵和两枚兵符，重开后恢复相同布阵', (
   }
 });
 
-it('tracks each side separately when the same pair of pieces leaves play', () => {
+it('双韩信各自只结算己方被吃的车马炮', () => {
   const { state } = startGame('hanxin', 'hanxin');
-  onRemoval(state, [state.players[0].pieces[1], state.players[1].pieces[0]]);
+  onCapture(state, state.players[0].pieces[1]);
+  expect(state.markers).toEqual({ red: 3, black: 2 });
+  onCapture(state, state.players[1].pieces[0]);
   expect(state.markers).toEqual({ red: 3, black: 3 });
 });
 
-it('resolves a second five-mark sweep after the first placements, without stacking ten soldiers', () => {
+it('满五符清线，移除己方车和四枚敌卒均不返符，也不会连触发第二轮', () => {
   const match = startGame('hanxin');
   const { state, move, skill } = match;
   state.markers!.red = 4;
   const rook = state.players[0].pieces[0];
   relocate(state, rook, { x: 0, y: 4 });
   move(rook.position, { x: 0, y: 3 });
-  expect(match.state.markers?.red).toBe(5);
-  for (const y of [3, 6]) {
-    expect(match.state.decisions).toMatchObject([{ kind: 'deploy', left: 5 }]);
-    expect(match.state.board.getAllPieces().some(p => p.type === PieceType.PAWN)).toBe(false);
-    for (let x = 0; x < 5; x++) skill('hanxin_dianbing', { position: { x, y } });
-  }
+  expect(match.state.markers?.red).toBe(0);
+  expect(match.state.decisions).toMatchObject([{ kind: 'deploy', left: 5 }]);
+  expect(match.state.board.getAllPieces().some(p => p.type === PieceType.PAWN)).toBe(false);
+  for (let x = 0; x < 5; x++) skill('hanxin_dianbing', { position: { x, y: 6 } });
   expect(match.state.markers?.red).toBe(0);
   expect(match.state.decisions).toBeUndefined();
   expect(match.state.board.getAllPieces().filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
@@ -117,20 +142,25 @@ it('resolves a second five-mark sweep after the first placements, without stacki
 
 it('two starting marks plus five enemy pawns and six friendly heavy pieces pay for two waves and leave three, with no hard cap', () => {
   const match = startGame('hanxin', 'fankuai');
-  function loseHeavyPieces(indices: number[]) {
-    const pieces = indices.map(i => match.state.players[0].pieces[i]);
-    for (const piece of pieces) relocate(match.state, piece);
-    onRemoval(match.state, pieces);
+  function capture(side: number, indices: number[]) {
+    for (const i of indices) {
+      const piece = match.state.players[side].pieces[i];
+      expect(piece.isAlive).toBe(true);
+      relocate(match.state, piece);
+      onCapture(match.state, piece);
+    }
   }
-  // Losing a rook, horse and cannon reaches five. Sweeping the five enemy pawns earns the next five.
-  loseHeavyPieces([0, 1, 9]);
+  // Keep the enemy pawns off the swept ranks so they can actually be captured later.
+  for (const p of match.state.players[1].pieces.slice(11)) relocate(match.state, p, { x: p.position.x, y: 4 });
+  capture(0, [0, 1, 9]);
   for (const y of [3, 6]) {
+    if (y === 6) capture(1, [11, 12, 13, 14, 15]);
     expect(match.state.decisions).toMatchObject([{ kind: 'deploy', left: 5 }]);
     for (let x = 0; x < 5; x++) match.skill('hanxin_dianbing', { position: { x, y } });
   }
   expect(match.state.decisions).toBeUndefined();
   expect(match.state.markers?.red).toBe(0);
-  loseHeavyPieces([7, 8, 10]);
+  capture(0, [7, 8, 10]);
   expect(match.state.markers?.red).toBe(3);
 
   // 赐爵 can put a fallen red horse back in the path of the black cannon.

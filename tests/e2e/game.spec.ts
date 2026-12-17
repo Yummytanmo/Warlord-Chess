@@ -773,7 +773,39 @@ test('决胜开局即可发动，额外走将与运筹后仍能正常行动', as
   await expect(page.getByText('黑方行棋')).toBeVisible();
 });
 
-test('虞姬失马选择同名子，被吃子原位已有进攻棋子时不种花', async ({ page }) => {
+test('萧何归位后选定一子，成也标记跟随吃子和追加移动', async ({ page }) => {
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '萧何').click();
+  await button(page, '刘邦').click();
+  await button(page, '开始游戏').click();
+  // 黑炮吃掉红马。红方选另一侧的炮与阵亡的马，黑炮随后让出马的原位。
+  for (const [x, y] of [[0, 6], [0, 5], [1, 2], [1, 9]]) await square(page, x, y);
+  await page.getByRole('button', { name: /月下/ }).click();
+  await square(page, 7, 7);
+  await button(page, '红马 · 8路').click();
+  await square(page, 1, 9);
+  await square(page, 1, 8);
+  const choice = page.getByText(/成也 · 从归位两子中选定一子/);
+  await expect(choice).toBeVisible();
+  await expect(page.locator('.stone.target')).toHaveCount(2);
+  await square(page, 7, 7);
+  await expect(page.getByText('红方行棋')).toBeVisible();
+  const marked = page.locator('.stone:has(.chengye-mark)');
+  await expect(marked).toHaveText('炮成');
+  await button(page, '悔棋').click();
+  await expect(choice).toBeVisible();
+  await expect(marked).toHaveCount(0);
+  await square(page, 7, 7);
+  await square(page, 7, 7);
+  await square(page, 7, 0);
+  await expect(page.getByText(/成也 · 可再走一步/)).toBeVisible();
+  await square(page, 7, 1);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(marked).toHaveText('炮成');
+});
+
+test('虞姬失马，原位被占时可在忠贞弃掉的另一匹马的原位种花', async ({ page }) => {
   await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '刘邦').click();
@@ -783,9 +815,12 @@ test('虞姬失马选择同名子，被吃子原位已有进攻棋子时不种�
   await square(page, 1, 0);
   await expect(page.getByText(/忠贞 · 再移除一枚同名子/)).toBeVisible();
   await square(page, 7, 0);
+  await expect(page.getByText(/花魂 · 选同名棋子原位种花/)).toBeVisible();
+  await square(page, 7, 0);
   await expect(page.getByText('黑方行棋')).toBeVisible();
-  await expect(button(page, '原位种花')).toHaveCount(0);
   await expect(page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '马' })).toHaveCount(2);
+  for (const [x, y] of [[4, 3], [4, 4], [4, 6], [4, 5]]) await square(page, x, y);
+  await expect(button(page, '换成马')).toBeVisible();
 });
 
 test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => {
@@ -803,7 +838,7 @@ test('虞姬吃掉敌卒后，直接轮到对方行棋，不能种花', async ({
   await button(page, '开始游戏').click();
   for (const y of [6, 5, 3, 4, 5, 4]) await square(page, 0, y);
   await expect(page.getByText('黑方行棋')).toBeVisible();
-  await expect(button(page, '原位种花')).toHaveCount(0);
+  await expect(page.getByText(/花魂 · 选同名棋子原位种花/)).toHaveCount(0);
 });
 
 async function plantBlackFlower(page: Page) {
@@ -818,7 +853,8 @@ async function plantBlackFlower(page: Page) {
     [0, 6], [0, 5], [0, 3], [0, 4],
     [0, 5], [0, 4], [8, 3],
   ]) await square(page, x, y);
-  await button(page, '原位种花').click();
+  await expect(page.getByText(/花魂 · 选同名棋子原位种花/)).toBeVisible();
+  await square(page, 0, 3);
   await expect(page.getByText('黑方行棋')).toBeVisible();
   await square(page, 4, 3);
   await square(page, 4, 4);
@@ -847,6 +883,8 @@ test('敌炮隔兵吃车经过虞姬的花，结算忠贞后不能换兵', async
   await square(page, 0, 0);
   await expect(page.getByText(/忠贞 · 再移除一枚同名子/)).toBeVisible();
   await square(page, 8, 0);
+  await expect(page.getByText(/花魂 · 选同名棋子原位种花/)).toBeVisible();
+  await button(page, '跳过').click();
   await expect(page.getByText('黑方行棋')).toBeVisible();
   await expect(button(page, '换成兵')).toHaveCount(0);
 });

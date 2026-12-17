@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '@/store/gameStore';
 import { isHanxinMirrorOpening } from '@/lib/heroes';
 import { marksPerWave } from '@/lib/pieceEffects';
+import { optionalChoice } from '@/lib/skillTargets';
 import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
 import { GamePhase, PieceType, PlayerColor, type Piece } from '@/types/game';
@@ -97,16 +98,12 @@ function ActionHint() {
         {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}
         {winner && gameState.endReason && gameState.endReason + ' · '}{result}
       </b> : ai && !canAct ? <AiTurn key={gameState.roundId} state={gameState} ai={ai} />
-      : canAct && (choice?.kind === 'plant' || choice?.kind === 'bloom') ? <>
+      : canAct && choice?.kind === 'bloom' ? <>
         <b className="target-hint">{side} · 花魂</b>
-        {choice.kind === 'plant'
-          ? <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun' })}>原位种花</button>
-          : <>
-            <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'pawn' } })}>换成兵</button>
-            {choice.flower.type !== 'pawn' && <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'original' } })}>
-              换成{pieceText(choice.flower.type, currentPlayer)}
-            </button>}
-          </>}
+        <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'pawn' } })}>换成兵</button>
+        {choice.flower.type !== 'pawn' && <button onClick={() => play({ type: 'skill', skillId: 'yuji_huahun', target: { option: 'original' } })}>
+          换成{pieceText(choice.flower.type, currentPlayer)}
+        </button>}
         <button onClick={() => play({ type: 'skip' })}>跳过</button>
       </> : picker ? <>
         <b className="target-hint">{choice && side + ' · '}{picker.hint}</b>
@@ -117,7 +114,7 @@ function ActionHint() {
         ))}
         {picker.chosen.length > 0 &&
           <button onClick={() => useSkill(picker.id, picker.chosen.slice(0, -1))}>上一步</button>}
-        {choice?.kind === 'trophy' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
+        {choice && optionalChoice(choice) && <button onClick={() => play({ type: 'skip' })}>跳过</button>}
         {!choice && <button onClick={cancelSkill}>取消选择</button>}
       </> : <>
         <b key={currentPlayer} className={'turn ' + currentPlayer}>{turn}</b>

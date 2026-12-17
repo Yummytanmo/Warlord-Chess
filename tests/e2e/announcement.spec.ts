@@ -70,6 +70,26 @@ test('读过 v0.2 仍能看到 v0.3，回看历史不改变最新公告的已读
   await expect(latest.getByText('v0.3')).toBeVisible();
 });
 
+test('v0.3 已读玩家可在公告内展开武将更新日志，版本和已读标记保持不变', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem('warlord-chess.announcement', '0.3-campaign'));
+  await page.goto('/');
+  await page.getByRole('button', { name: '公告与反馈' }).click();
+  const dialog = page.getByRole('dialog', { name: '游戏公告' });
+  await expect(dialog.getByText('v0.3')).toBeVisible();
+  const toggle = dialog.locator('summary').filter({ hasText: '更新日志' });
+  await expect(dialog.getByText('韩信 · 益善')).toBeHidden();
+  await toggle.click();
+  for (const skill of ['韩信 · 益善', '虞姬 · 花魂', '萧何 · 成也']) {
+    await expect(dialog.getByText(skill)).toBeVisible();
+  }
+  await expect(dialog.locator('.sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
+  await toggle.click();
+  await expect(dialog.getByText('虞姬 · 花魂')).toBeHidden();
+  await dialog.getByRole('button', { name: '知道了' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('warlord-chess.announcement'))).toBe('0.3-campaign');
+});
+
 test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));

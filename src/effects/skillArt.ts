@@ -9,7 +9,10 @@ interface Strike {
 
 function strikes(id: string, owner: Player, before: GameState, after: GameState): Strike[] {
   const choice = before.decisions?.[0];
-  if (id === 'yuji_huahun' && choice && 'flower' in choice) return [{ at: choice.flower.position }];
+  if (id === 'yuji_huahun') {
+    const at = choice?.kind === 'bloom' ? choice.flower.position : after.flowers?.at(-1)?.position;
+    return at ? [{ at }] : [];
+  }
   if (id === 'zhangliang_juesheng') return [{ at: kingOf(owner)!.position }];
   if (id === 'xiaohe_yuexia') {
     return owner.pieces.flatMap(p => {

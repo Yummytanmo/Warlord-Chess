@@ -57,18 +57,6 @@ export function restore(state: GameState, piece: Piece) {
   piece.awaitingHome = undefined;
 }
 
-export function onRemoval(state: GameState, pieces: Piece[]) {
-  if (!state.markers) return;
-  for (const player of state.players) {
-    if (player.hero.id !== 'hanxin') continue;
-    const count = pieces.filter(p => p.color === player.color
-      ? [P.CHARIOT, P.HORSE, P.CANNON].includes(p.type) : p.type === P.PAWN && !p.converted).length;
-    state.markers[player.color] += count;
-  }
-  deployIfReady(state);
-}
-
-// A new wave earned during a sweep resolves after the five placements.
 function deployIfReady(state: GameState) {
   if (!state.markers) return;
   const ready = state.players.filter(player => player.hero.id === 'hanxin' &&
@@ -80,18 +68,28 @@ function deployIfReady(state: GameState) {
     state.markers[color] -= marksPerWave;
     enqueue(state, { kind: 'deploy', left: marksPerWave, color });
   }
-  // The sweep is removal, not capture. It can earn marks, but never plants flowers.
-  if (swept.length) onRemoval(state, swept);
 }
 
 export function onCapture(state: GameState, victim: Piece) {
   const { color, type } = victim;
-  if (type === P.KING || state.players.find(p => p.color === color)?.hero.id !== 'yuji') return;
-  enqueue(state, { kind: 'discard', color, type });
-  const home = homeOf(victim);
-  if (!home || state.board.getPiece(home)) return;
-  const matures = (state.turnNumber ?? 0) + 2;
-  enqueue(state, { kind: 'plant', color, flower: { color, type, position: home, matures } });
+  if (type === P.KING) return;
+  if (state.players.find(p => p.color === color)?.hero.id === 'yuji') {
+    enqueue(state, { kind: 'discard', color, type });
+    // 忠贞 can free a different home. Validate the available squares when 花魂 resolves.
+    const home = homeOf(victim);
+    if (home) enqueue(state, { kind: 'plant', color, flower: {
+      color, type, position: home, matures: (state.turnNumber ?? 0) + 2,
+    } });
+  }
+  if (!state.markers) return;
+  for (const player of state.players) {
+    if (player.hero.id !== 'hanxin') continue;
+    const earnsMark = color === player.color
+      ? [P.CHARIOT, P.HORSE, P.CANNON].includes(type)
+      : type === P.PAWN && !victim.converted;
+    if (earnsMark) state.markers[player.color]++;
+  }
+  deployIfReady(state);
 }
 
 // Intercept the actual capture, not a check. A prevented capture grants no capture triggers.
@@ -111,7 +109,6 @@ export function protectKing(state: GameState, attacker: Piece, king: Piece) {
     relocate(state, attacker);
     restore(state, king);
     enqueue(state, { kind: 'sacrifice', color: king.color });
-    onRemoval(state, [attacker]);
     state.notice = '刎别 · 选择一枚兵';
     return true;
   }
@@ -120,13 +117,15 @@ export function protectKing(state: GameState, attacker: Piece, king: Piece) {
 
 export function resolveChoice(state: GameState, player: Player, choice: Decision, piece?: Piece, position?: Position, original = false) {
   switch (choice.kind) {
+    case 'chengye':
+      player.chengyePieceId = piece!.id;
+      break;
     case 'sacrifice':
     case 'discard':
       relocate(state, piece!);
-      onRemoval(state, [piece!]);
       break;
     case 'plant':
-      (state.flowers ??= []).push(choice.flower);
+      (state.flowers ??= []).push({ ...choice.flower, position: position! });
       break;
     case 'bloom':
       state.flowers = state.flowers?.filter(f => !sameSquare(f.position, choice.flower.position));
@@ -147,6 +146,6 @@ export function resolveChoice(state: GameState, player: Player, choice: Decision
       player.hero.skills.find(s => s.id === 'zhangliang_shilv')!.isUsed = true;
       break;
   }
-  state.notice = ({ sacrifice: '刎别 · 将帅复原', discard: '忠贞 · 移除同名子', plant: '花魂 · 种花',
+  state.notice = ({ chengye: '成也 · 已选定，可正常行棋', sacrifice: '刎别 · 将帅复原', discard: '忠贞 · 移除同名子', plant: '花魂 · 种花',
     bloom: '花魂 · 花开成子', copy: '忠贞 · 添子', deploy: '点兵 · 卒林布兵', trophy: '拾履 · 九宫添子' })[choice.kind];
 }

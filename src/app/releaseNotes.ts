@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, Gauge, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
 const logo = '/art/logo.svg?v=2';
@@ -32,8 +32,12 @@ const beta = {
   },
 };
 
-// Prepend new posts with a unique id. Only the first post opens automatically.
-export const [release, ...pastReleases] = [
+type Release = typeof debut & {
+  changelog?: { date: string; title: string; items: typeof debut.updates }[];
+};
+
+// Prepend a new release to open it automatically. In-version changes go in its changelog.
+export const [release, ...pastReleases]: Release[] = [
   {
     id: '0.3-campaign',
     version: '0.3',
@@ -49,6 +53,15 @@ export const [release, ...pastReleases] = [
       { icon: Trophy, title: '闯关榜', text: '总榜和武将榜先比通关数，再比总步数。每关只计最少步数。' },
       { icon: UserRound, title: '玩家档案', text: '游客也能上榜。换设备前记得绑定邮箱或保存恢复码。' },
     ],
+    changelog: [{
+      date: '2026-12-17',
+      title: '武将调整',
+      items: [
+        { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃时，每枚得一符。清线、弃子等移除不再给兵符。' },
+        { icon: Flower2, title: '虞姬 · 花魂', text: '己子被吃后，可在己方任一同名棋子的原位种花。点选棋盘上的空位即可，已有花的位置不能再种。' },
+        { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有标有「成」的棋子吃子后可再移动一步。' },
+      ],
+    }],
   },
   {
     id: '0.2-ai',

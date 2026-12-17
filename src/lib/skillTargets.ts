@@ -32,7 +32,12 @@ export function alignment(state: GameState, player: Player) {
 export const decisionSkills = {
   discard: 'yuji_zhongzhen', copy: 'yuji_zhongzhen', sacrifice: 'yuji_wenbie',
   plant: 'yuji_huahun', bloom: 'yuji_huahun', deploy: 'hanxin_dianbing', trophy: 'zhangliang_shilv',
+  chengye: 'xiaohe_chengye',
 };
+
+export function chengyeCandidates(player: Player) {
+  return player.pieces.filter(p => p.isAlive && p.type !== P.CHARIOT && player.moonPair?.includes(p.id));
+}
 
 export function optionalChoice(choice: Decision) {
   return choice.kind === 'plant' || choice.kind === 'bloom' || choice.kind === 'trophy';
@@ -41,6 +46,8 @@ export function optionalChoice(choice: Decision) {
 function decisionTargets(state: GameState, player: Player, choice: Decision): SkillTarget[] {
   const { board } = state;
   switch (choice.kind) {
+    case 'chengye':
+      return chengyeCandidates(player).map(p => ({ pieceIds: [p.id] }));
     case 'sacrifice':
     case 'discard':
       return player.pieces.filter(p => p.isAlive && p.type === (choice.kind === 'sacrifice' ? P.PAWN : choice.type))
@@ -49,13 +56,20 @@ function decisionTargets(state: GameState, player: Player, choice: Decision): Sk
       return squares.filter(p => (p.y === 3 || p.y === 6) && !board.getPiece(p)).map(position => ({ position }));
     case 'trophy':
       return squares.filter(p => board.isInPalace(p, player.color) && !board.getPiece(p)).map(position => ({ position }));
-    case 'plant':
+    case 'plant': {
+      const homes: Position[] = [];
+      for (const piece of player.pieces) {
+        if (piece.type !== choice.flower.type) continue;
+        const home = homeOf(piece);
+        if (!home || board.getPiece(home) || state.flowers?.some(f => sameSquare(f.position, home))) continue;
+        if (!homes.some(p => sameSquare(p, home))) homes.push(home);
+      }
+      return homes.map(position => ({ position }));
+    }
     case 'bloom': {
       const { position, type } = choice.flower;
       if (board.getPiece(position)) return [];
-      const present = state.flowers?.some(f => sameSquare(f.position, position));
-      if (choice.kind === 'plant') return present ? [] : [{}];
-      if (!present) return [];
+      if (!state.flowers?.some(f => sameSquare(f.position, position))) return [];
       return type === P.PAWN ? [{ option: 'pawn' }] : [{ option: 'pawn' }, { option: 'original' }];
     }
     case 'copy': {
@@ -117,9 +131,11 @@ export const targetHints: Record<string, string[]> = {
   hanxin_dianbing: ['在己方半场选择空位'],
   hanxin_yongbing: ['选择己方兵卒', '选择与兵卒换位的棋子'],
   xiaohe_yuexia: ['选择己方在场棋子', '选择要召回的阵亡棋子'],
+  xiaohe_chengye: ['成也 · 从归位两子中选定一子'],
   zhangliang_shilv: ['选择己方九宫内的空位'],
   fankuai_wujian: ['选择己方棋子', '选择对方同类棋子'],
   fankuai_cijue: ['选择要复活的阵亡棋子', '选择棋盘空位'],
   yuji_wenbie: ['刎别 · 选择一枚兵抵命'],
+  yuji_huahun: ['花魂 · 选同名棋子原位种花'],
   yuji_zhongzhen: ['忠贞 · 选择同名子'],
 };

@@ -255,6 +255,8 @@ describe('本地 AI 对战', () => {
     expect(store().playAi(board(), {
       type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-15'] },
     })).toBe(true);
+    expect(board().decisions?.[0].kind).toBe('plant');
+    expect(store().playAi(board(), { type: 'skip' })).toBe(true);
     expect(store().play({ type: 'skip' })).toBe(true);
     expect(store().playAi(board(), move(8, 0, 8, 1))).toBe(true);
     const before = board();
@@ -267,7 +269,7 @@ describe('本地 AI 对战', () => {
     const plant = chooseAction(board(), 'novice', () => 0);
     expect(plant).toMatchObject({ type: 'skill', skillId: 'yuji_huahun' });
     expect(store().playAi(board(), plant!)).toBe(true);
-    expect(board().flowers?.[0].position).toEqual({ x: 1, y: 0 });
+    expect([{ x: 1, y: 0 }, { x: 7, y: 0 }]).toContainEqual(board().flowers?.[0].position);
     expect(store().selectedPiece?.id).toBe('red-pawn-12');
     expect(actions(new GameManager(), board()))
       .toEqual(expect.arrayContaining([move(2, 2, 3, 2), move(2, 2, 2, 1), { type: 'skip' }]));
@@ -277,7 +279,7 @@ describe('本地 AI 对战', () => {
     store().undoLastMove();
     expect(board()).toBe(before);
     if (campaign) {
-      expect(log).toHaveLength(6);
+      expect(log).toHaveLength(7);
       expect(store().campaignLog).toEqual(log);
       expect(store().campaignUndosLeft).toBe(1);
       store().undoLastMove();
@@ -315,6 +317,10 @@ describe('本地 AI 对战', () => {
       type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-15'] },
     })).toBe(false);
     store().pickSquare({ x: 8, y: 3 });
+    expect(store().picker?.id).toBe('yuji_huahun');
+    expect(store().validMoves).toEqual([{ x: 8, y: 3 }]);
+    store().pickSquare({ x: 8, y: 3 });
+    expect(board().flowers?.[0].position).toEqual({ x: 8, y: 3 });
     expect(board().turnState?.sourceSkillId).toBe('xiangyu_beishui');
     expect(store().play({ type: 'skip' })).toBe(false);
     expect(store().playAi(board(), { type: 'skip' })).toBe(true);

@@ -36,6 +36,21 @@
   box-shadow: inset 0 0 0 max(1px, .28cqw) currentColor;
   border-radius: inherit;
 }
+.chengye-mark {
+  position: absolute;
+  top: -5%;
+  right: -6%;
+  display: grid;
+  place-items: center;
+  width: 38%;
+  aspect-ratio: 1;
+  border: max(1px, .22cqw) solid #ffdf9a;
+  border-radius: 50%;
+  background: #165247;
+  color: #fff2c6;
+  font: 600 max(10px, 2.5cqw)/1 KaiTi, serif;
+  text-shadow: none;
+}
 .stone.selected {
   background: linear-gradient(145deg, #fff9d8, #ffda7a 60%, #df9133);
   transform: translateY(-5%) scale(1.035);

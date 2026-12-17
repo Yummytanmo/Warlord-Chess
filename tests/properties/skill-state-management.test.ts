@@ -94,8 +94,12 @@ it('delays 月下 until next turn and allows a non-capturing follow-up after 成
   const returned = move({ x: 0, y: 3 }, { x: 0, y: 4 });
   expect(returned.board.getPiece(lost.position)?.id).toBe(lost.id);
   expect(returned.players[0].hero.awakened).toBe(true);
+  const selected = skill('xiaohe_chengye', { pieceIds: ['red-cannon-9'] });
+  expect(selected.turnNumber).toBe(returned.turnNumber);
+  expect(selected.moveHistory).toHaveLength(returned.moveHistory.length);
   const capture = move({ x: 1, y: 7 }, { x: 1, y: 0 });
   expect(capture.turnState?.noCapture).toBe(true);
+  expect(game.playMove(capture, { x: 1, y: 9 }, { x: 2, y: 7 }).success).toBe(false);
   expect(game.playMove(capture, { x: 1, y: 0 }, { x: 3, y: 0 }).success).toBe(false);
   expect(game.skipExtraMove(capture).newGameState?.currentPlayer).toBe(PlayerColor.BLACK);
 });
@@ -127,10 +131,13 @@ it('waits to return both 月下 pieces while either home is occupied', () => {
   const deferred = move({ x: 0, y: 3 }, { x: 0, y: 4 });
   expect(deferred.board.getPiece(lost.position)?.id).toBe(rook.id);
   expect(deferred.players[0].awaitingReturn).toBe(true);
+  expect(deferred.players[0].hero.awakened).toBe(false);
+  expect(deferred.decisions).toBeUndefined();
   move(lost.position, { x: 0, y: 9 });
   const returned = move({ x: 2, y: 3 }, { x: 2, y: 4 });
   expect(returned.board.getPiece(lost.position)?.id).toBe(lost.id);
   expect(returned.players[0].hero.awakened).toBe(true);
+  expect(returned.decisions?.[0].kind).toBe('chengye');
 });
 
 it('allows successive horse actions with 霸王', () => {

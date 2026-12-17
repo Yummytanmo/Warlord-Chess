@@ -87,13 +87,14 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
       <span className="sr-only" role="status">{cursor && <>
         第{cursor.y + 1}行第{cursor.x + 1}列，
         {focused ? (focused.color === PlayerColor.RED ? '红' : '黑') + pieceText(focused.type, focused.color) : '空位'}
+        {focused && gameState?.players.some(p => p.chengyePieceId === focused.id) && '，成也'}
       </>}</span>
       {loaded && gameState && <>
         <Stage width={width} height={BOARD_HEIGHT * scale} scaleX={scale} scaleY={scale}
           onPointerClick={handleStageClick}>
           <BackgroundLayer />
           <HighlightLayer last={picker ? undefined : gameState.moveHistory.at(-1)} cursor={cursor}
-            flowers={gameState.flowers} flowerTarget={decision && 'flower' in decision ? decision.flower.position : undefined}
+            flowers={gameState.flowers} flowerTarget={decision?.kind === 'bloom' ? decision.flower.position : undefined}
             selectedPosition={active?.position} emptySquares={emptySquares} flipBoard={flipBoard} />
         </Stage>
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}

@@ -8,7 +8,7 @@ import { ChessBoard } from './board.js';
 import { ChessMoveValidator } from './moveValidator.js';
 import { PieceSetup } from './pieceSetup.js';
 import { createHeroCopy, getHeroById } from './heroes.js';
-import { onCapture, onRemoval, protectKing, relocate, restore } from './pieceEffects.js';
+import { onCapture, protectKing, relocate, restore } from './pieceEffects.js';
 import { activate, afterMove, endStage, returnPair, startSkills } from './skillEngine.js';
 import { decisionSkills, kingOf, optionalChoice, sameTarget, skillTargets } from './skillTargets.js';
 
@@ -107,10 +107,7 @@ export class GameManager {
         relocate(next, captured);
       }
       relocate(next, moved, to);
-      if (captured) {
-        onCapture(next, captured);
-        onRemoval(next, [captured]);
-      }
+      if (captured) onCapture(next, captured);
     }
     next.moveHistory = [...state.moveHistory, move];
     afterMove(next, player, move);
@@ -301,6 +298,11 @@ export class GameManager {
   useSkill(state: GameState, playerId: string, skillId: string, target: SkillTarget = {}): Result {
     const player = this.getCurrentPlayer(state);
     if (player.id !== playerId) return fail('不是当前玩家的回合');
+    // Older replays used an untargeted action for the captured piece's own home.
+    const pending = state.decisions?.[0];
+    if (pending?.kind === 'plant' && skillId === 'yuji_huahun' && sameTarget(target, {})) {
+      target = { position: pending.flower.position };
+    }
     const choice = skillTargets(state, player, skillId).find(t => sameTarget(t, target));
     if (!choice) return fail('技能条件未满足或目标无效', GameErrorType.SKILL_NOT_AVAILABLE);
     const next = draft(state);

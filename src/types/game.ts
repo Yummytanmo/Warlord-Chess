@@ -44,6 +44,7 @@ export interface Player {
   deployed?: number;
   moonPair?: string[];
   awaitingReturn?: boolean;
+  chengyePieceId?: string;
   kingLocked?: boolean;
   trophy?: PieceType;
 }
@@ -135,6 +136,7 @@ export type Decision = { color: PlayerColor } & (
   | { kind: 'plant' | 'bloom'; flower: Flower }
   | { kind: 'copy'; pieceId: string }
   | { kind: 'deploy'; left: number }
+  | { kind: 'chengye' }
   | { kind: 'trophy' }
 );
 

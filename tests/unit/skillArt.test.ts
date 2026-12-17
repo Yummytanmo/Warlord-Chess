@@ -70,15 +70,15 @@ describe('技能特效', () => {
     ]));
   });
 
-  it('花魂落在己方被吃棋子的初始空位，跳过不显示', () => {
+  it('花魂落在实际选中的同名子原位，跳过不显示', () => {
     const { move, skill, game } = startGame('liubang', 'yuji');
     move({ x: 0, y: 6 }, { x: 0, y: 5 });
     move({ x: 0, y: 3 }, { x: 0, y: 4 });
     move({ x: 0, y: 5 }, { x: 0, y: 4 });
     const lost = skill('yuji_zhongzhen', { pieceIds: ['black-pawn-15'] });
     expect(skillArt(lost, game.skipExtraMove(lost).newGameState!)).toBeUndefined();
-    expect(skillArt(lost, skill('yuji_huahun'))).toMatchObject({
-      name: '花魂', strikes: [{ at: { x: 0, y: 3 } }],
+    expect(skillArt(lost, skill('yuji_huahun', { position: { x: 8, y: 3 } }))).toMatchObject({
+      name: '花魂', strikes: [{ at: { x: 8, y: 3 } }],
     });
   });
 });
