@@ -36,6 +36,7 @@ test('独立验证码登录、统计筛选、窄屏及退出，不上报游戏�
   });
   await page.goto('/admin');
   await page.getByLabel('管理员邮箱').fill('admin@example.test');
+  await page.getByRole('button', { name: '验证码登录' }).click();
   await page.getByText('发送验证码').click();
   await page.getByLabel('邮箱验证码').fill('12345678');
   await page.getByText('登录后台').click();
@@ -56,4 +57,48 @@ test('独立验证码登录、统计筛选、窄屏及退出，不上报游戏�
   await expect(page.getByText('今日开局')).toHaveCount(0);
   expect(signedIn).toBe(false);
   expect(otherApis).toEqual([]);
+});
+
+test('密码登录可在新页面恢复，退出后重新打开需登录', async ({ context, page }) => {
+  const cookie = '__Host-wc-admin=' + '1'.repeat(64);
+  const password = 'example-only-password';
+  let attempts = 0;
+  await context.route('**/api/admin', async route => {
+    const req = route.request();
+    const body = req.postDataJSON();
+    if (body.op === 'stats') {
+      const ok = (await req.headerValue('cookie'))?.includes(cookie);
+      return route.fulfill({ status: ok ? 200 : 401, json: ok ? report : {} });
+    }
+    if (body.op === 'login') {
+      attempts++;
+      if (body.password !== password) return route.fulfill({ status: 401, json: {} });
+      expect(body).toEqual({ op: 'login', email: 'admin@example.test', password, remember: true });
+    } else expect(body.op).toBe('logout');
+    const age = body.op === 'login' ? 2592000 : 0;
+    return route.fulfill({ json: {}, headers: { 'Set-Cookie': cookie + '; Max-Age=' + age + '; Path=/; Secure; HttpOnly; SameSite=Strict' } });
+  });
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto('/admin');
+  const remember = page.getByRole('checkbox', { name: /保持登录/ });
+  await expect(remember).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByLabel('管理员邮箱').fill('admin@example.test');
+  await page.getByLabel('登录密码').fill('wrong');
+  await page.getByText('登录后台').click();
+  await expect(page.getByRole('alert')).toContainText('邮箱或密码不正确');
+  await page.getByLabel('登录密码').fill(password);
+  await remember.check();
+  await page.getByText('登录后台').click();
+  await expect(page.getByText('实时在线 6')).toBeVisible();
+  expect(await page.evaluate(() => document.cookie)).not.toContain('__Host-wc-admin');
+  const next = await context.newPage();
+  await page.close();
+  await next.goto('/admin');
+  await expect(next.getByText('实时在线 6')).toBeVisible();
+  expect(attempts).toBe(2);
+  await next.getByText('退出').click();
+  await expect(next.getByLabel('管理员邮箱')).toBeVisible();
+  await next.reload();
+  await expect(next.getByLabel('登录密码')).toBeVisible();
 });

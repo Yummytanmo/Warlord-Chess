@@ -7,6 +7,7 @@ const sql = vi.hoisted(() => vi.fn());
 vi.mock('../../server/database', () => ({ databaseUrl: () => 'test', connectDatabase: () => sql }));
 const email = 'admin@example.test';
 const code = '12345678';
+const password = 'example-only-password';
 const stats = { op: 'stats', days: 7 };
 const login = { op: 'login', email, code };
 const auth = vi.fn();
@@ -31,7 +32,8 @@ beforeEach(() => {
     if (url.includes('/logout')) return new Response(null, { status: 204 });
     if (url.endsWith('/otp')) return Response.json({});
     const body = JSON.parse(String(init.body));
-    if (body.token !== code) return Response.json({ msg: 'invalid otp' }, { status: 403 });
+    const ok = url.endsWith('/token?grant_type=password') ? body.password === password : body.token === code;
+    if (!ok) return Response.json({ msg: 'invalid otp' }, { status: 403 });
     return Response.json({ access_token: 'test-token', refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600,
       user: { id: 'confirmed', email, email_confirmed_at: '2026-12-17T10:00:00Z' } });
   });
@@ -92,4 +94,34 @@ it('只有验证后的会话能查询，配置变更、到期和退出后均拒�
   const expired = (await request(login)).cookie!;
   sessions.clear();
   expect((await request(stats, expired)).status).toBe(401);
+});
+
+it('管理员密码登录须通过验证，拒绝混合凭据、无效时长和未授权邮箱', async () => {
+  const credentials = { op: 'login', email, password };
+  for (const invalid of [{ code }, { remember: 'true' }, { seconds: 9999999 }, { password: '' }]) {
+    expect((await request({ ...credentials, ...invalid })).status).toBe(400);
+  }
+  expect((await request({ ...credentials, email: 'guest@example.test' })).status).toBe(401);
+  expect(auth).not.toHaveBeenCalled();
+  expect(await request({ ...credentials, password: 'wrong' })).toMatchObject({ status: 401, cookie: undefined });
+  expect(sessions.size).toBe(0);
+  const result = await request(credentials);
+  expect(result.cookie).toContain('Max-Age=1800;');
+  expect(sql.mock.calls.at(-1)?.[2]).toBe(1800);
+  expect(result.body).toEqual({});
+});
+
+it.each([{ password }, { code }])('记住登录时两端均保留 30 天，重新登录轮换凭证，退出后失效', async proof => {
+  const body = { op: 'login', email, remember: true, ...proof };
+  const first = await request(body);
+  expect(first.cookie).toMatch(/^__Host-wc-admin=[a-f0-9]{64}; Max-Age=2592000; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+  expect(sql.mock.calls.at(-1)?.[2]).toBe(2592000);
+  const oldCookie = first.cookie!.split(';')[0];
+  const second = await request(body, oldCookie);
+  const cookie = second.cookie!.split(';')[0];
+  expect(cookie).not.toBe(oldCookie);
+  expect((await request(stats, oldCookie)).status).toBe(401);
+  expect((await request(stats, cookie)).status).toBe(200);
+  expect((await request({ op: 'logout' }, cookie)).cookie).toContain('Max-Age=0;');
+  expect((await request(stats, cookie)).status).toBe(401);
 });

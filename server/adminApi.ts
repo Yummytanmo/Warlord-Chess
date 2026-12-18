@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { maxPasswordLength } from '../src/lib/player.js';
 import { ranges, type RangeDays, type Report } from '../src/types/admin.js';
 import { connectDatabase, databaseUrl } from './database.js';
 import { digest, sendEmailCode, withVerifiedEmail } from './emailAuth.js';
 import { readBody } from './readBody.js';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
-const request = z.discriminatedUnion('op', [
+const login = { op: z.literal('login'), email, remember: z.boolean().optional() };
+const request = z.union([
   z.strictObject({ op: z.literal('code'), email }),
-  z.strictObject({ op: z.literal('login'), email, code: z.string().regex(/^\d{6,10}$/) }),
+  z.strictObject({ ...login, code: z.string().regex(/^\d{6,10}$/) }),
+  z.strictObject({ ...login, password: z.string().min(1).max(maxPasswordLength) }),
   z.strictObject({ op: z.literal('stats'), days: z.literal(ranges) }),
   z.strictObject({ op: z.literal('logout') }),
 ]);
@@ -61,8 +64,8 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse) {
   if (!parsed.success) return send(400);
   const cmd = parsed.data;
   const hash = (token: string) => digest('admin:' + allowed.data + ':' + token);
-  const setCookie = (value: string) => res.setHeader('Set-Cookie',
-    `${cookie}=${value}; Max-Age=${value ? 1800 : 0}; Path=/; Secure; HttpOnly; SameSite=Strict`);
+  const setCookie = (value: string, seconds: number) => res.setHeader('Set-Cookie',
+    `${cookie}=${value}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Strict`);
   const token = req.headers.cookie?.split(/;\s*/).find(c => c.startsWith(cookie + '='))?.slice(cookie.length + 1);
   const valid = token && /^[a-f0-9]{64}$/.test(token);
   try {
@@ -71,25 +74,29 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse) {
       if (cmd.email === allowed.data) await sendEmailCode(cmd.email, false);
       return send(200);
     }
-    if (cmd.op === 'logout') setCookie('');
     if (cmd.op === 'stats' && !valid) return send(401);
     const url = databaseUrl();
     if (!url) return send(503);
     const sql = db ??= connectDatabase(url);
     if (cmd.op === 'login') {
       if (cmd.email !== allowed.data) return send(401);
-      const result = await withVerifiedEmail(cmd.email, { code: cmd.code }, async () => {
+      const proof = 'password' in cmd ? { password: cmd.password } : { code: cmd.code };
+      const seconds = cmd.remember ? 30 * 86400 : 30 * 60;
+      const result = await withVerifiedEmail(cmd.email, proof, async () => {
         const session = randomBytes(32).toString('hex');
-        await sql`delete from warlord_chess.admin_sessions where expires_at <= now()`;
-        await sql`insert into warlord_chess.admin_sessions(token_hash) values (${hash(session)})`;
+        await sql`delete from warlord_chess.admin_sessions
+          where expires_at <= now() or token_hash = ${valid ? hash(token) : null}`;
+        await sql`insert into warlord_chess.admin_sessions(token_hash, expires_at)
+          values (${hash(session)}, now() + ${seconds}::int * interval '1 second')`;
         return { session };
       });
       if (!('session' in result)) return send(401);
-      setCookie(result.session);
+      setCookie(result.session, seconds);
       return send(200);
     }
     if (cmd.op === 'logout') {
       if (valid) await sql`delete from warlord_chess.admin_sessions where token_hash = ${hash(token)}`;
+      setCookie('', 0);
       return send(200);
     }
     const [session] = await sql`select 1 from warlord_chess.admin_sessions

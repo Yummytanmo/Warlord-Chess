@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { LockKeyhole, LogOut, RefreshCw } from 'lucide-react';
 import { adminPath, ranges, type Daily, type Mode, type RangeDays, type Report } from '@/types/admin';
+import { maxPasswordLength } from '@/lib/player';
 import { modes, rate, summarize } from '@/lib/admin';
 import { levels, type Difficulty } from '@/lib/ai/settings';
 import { getHeroById } from '@/lib/heroes';
@@ -21,20 +22,29 @@ async function post(body: object, signal?: AbortSignal) {
 
 function Login({ onLogin }: { onLogin: () => void }) {
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [mode, setMode] = useState<'password' | 'code' | 'verify'>('password');
+  const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function submit(event: FormEvent) {
+  const passwordLogin = mode === 'password';
+  function switchTo(next: typeof mode) {
+    setMode(next);
+    setError('');
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const proof = passwordLogin ? { password: fields.get('password') } : { code: fields.get('code') };
     setBusy(true);
     setError('');
     try {
-      const response = await post(sent ? { op: 'login', email, code } : { op: 'code', email });
-      if (!response.ok) {
-        setError(response.status === 401 ? '邮箱未获授权或验证码已失效' : unavailable);
-      } else if (sent) onLogin();
-      else setSent(true);
+      const response = await post(mode === 'code' ? { op: 'code', email } : { op: 'login', email, remember, ...proof });
+      if (response.status === 401) {
+        setError(passwordLogin ? '邮箱或密码不正确，或没有后台权限' : '邮箱未获授权或验证码无效');
+      } else if (!response.ok) setError(unavailable);
+      else if (mode === 'code') switchTo('verify');
+      else onLogin();
     } catch { setError(unavailable); }
     finally { setBusy(false); }
   }
@@ -43,16 +53,31 @@ function Login({ onLogin }: { onLogin: () => void }) {
       <img src="/art/logo.svg?v=2" width="60" alt="" />
       <h1 className="brush">楚汉棋战</h1>
       <p><LockKeyhole size={15} /> 数据后台 · 仅限管理员</p>
-      <label>管理员邮箱<input required type="email" autoComplete="email" readOnly={sent || busy}
-        placeholder="请输入已绑定的邮箱" value={email} onChange={e => setEmail(e.target.value)} /></label>
-      {sent && <>
-        <label>邮箱验证码<input required autoFocus autoComplete="one-time-code" inputMode="numeric"
-          pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={e => setCode(e.target.value.trim())} /></label>
-        <small>仅向已授权且已注册的邮箱发码。未收到请检查垃圾邮件，稍后重试。登录有效期 30 分钟。</small>
+      <div className="admin-methods" role="group" aria-label="登录方式">
+        <button type="button" disabled={busy} aria-pressed={passwordLogin} onClick={() => switchTo('password')}>密码登录</button>
+        <button type="button" disabled={busy} aria-pressed={!passwordLogin} onClick={() => passwordLogin && switchTo('code')}>验证码登录</button>
+      </div>
+      <label>管理员邮箱<input required name="email" type="email" autoComplete="username" maxLength={254}
+        readOnly={mode === 'verify' || busy} placeholder="请输入已绑定的邮箱"
+        value={email} onChange={e => setEmail(e.target.value)} /></label>
+      {passwordLogin && <>
+        <label>登录密码<input type="password" name="password" required maxLength={maxPasswordLength}
+          readOnly={busy} autoComplete="current-password" placeholder="请输入游戏账号密码" /></label>
+        <small>还没有密码？可用验证码登录，或在游戏「玩家档案」中设置密码。</small>
       </>}
+      {mode === 'verify' && <>
+        <label>邮箱验证码<input required autoFocus name="code" autoComplete="one-time-code" inputMode="numeric"
+          readOnly={busy} pattern="[0-9]{6,10}" maxLength={10} /></label>
+        <small>仅向已授权且已注册的邮箱发码。未收到请检查垃圾邮件，稍后重试。</small>
+      </>}
+      <label className="admin-remember">
+        <input type="checkbox" checked={remember} disabled={busy} onChange={e => setRemember(e.target.checked)} />
+        在此设备上保持登录 30 天
+      </label>
+      <small>{remember ? '仅建议在个人设备上使用。' : '未勾选时，登录有效期为 30 分钟。'}</small>
       {error && <div role="alert">{error}</div>}
-      <button className="admin-primary" disabled={busy}>{busy ? '请稍候…' : sent ? '登录后台' : '发送验证码'}</button>
-      {sent && <button type="button" disabled={busy} onClick={() => { setSent(false); setCode(''); setError(''); }}>重新发码或修改邮箱</button>}
+      <button className="admin-primary" disabled={busy}>{busy ? '请稍候…' : mode === 'code' ? '发送验证码' : '登录后台'}</button>
+      {mode === 'verify' && <button type="button" disabled={busy} onClick={() => switchTo('code')}>重新发码或修改邮箱</button>}
     </form>
   </main>;
 }

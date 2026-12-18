@@ -8,7 +8,7 @@
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-.admin button, .admin select, .admin-login input {
+.admin button, .admin select, .admin-login input:not([type=checkbox]) {
   min-height: 40px;
   padding: 7px 14px;
   border-radius: 6px;
@@ -41,7 +41,13 @@
 .admin-login h1 { font-size: 42px; }
 .admin-login p { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted-ink); margin: -6px 0 10px; }
 .admin-login label { font-weight: 600; }
-.admin-login input { width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }
+.admin-login input:not([type=checkbox]) { width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }
+.admin-methods { display: grid; grid-template-columns: 1fr 1fr; background: #f2eada; border-radius: 7px; padding: 3px; }
+.admin-methods button { background: transparent; border-color: transparent; padding-inline: 4px; color: var(--muted-ink); }
+.admin-methods [aria-pressed=true] { background: #fffdf7; color: var(--jade); box-shadow: 0 1px 4px #40290020; font-weight: 600; }
+.admin-login .admin-remember { display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 400; }
+.admin-remember input { width: 17px; height: 17px; accent-color: var(--jade); }
+.admin-remember + small { margin-top: -9px; padding-left: 25px; }
 .admin-login .admin-primary, .admin nav [aria-pressed=true] { color: white; background: var(--jade); border-color: var(--jade); }
 .admin-login .admin-primary { min-height: 46px; margin-top: 6px; }
 .admin-login [role=alert] { color: var(--red); }
