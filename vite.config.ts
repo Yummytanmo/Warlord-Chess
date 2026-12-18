@@ -5,6 +5,8 @@ import { handleRoom } from './server/roomApi';
 import { handleLeaderboard } from './server/leaderboardApi';
 import { boardPath } from './src/lib/ai/campaign';
 import { ROOM_PATH } from './src/types/multiplayer';
+import { adminPath } from './src/types/admin';
+import { handleAdmin } from './server/adminApi';
 
 export default defineConfig({
   define: { 'import.meta.env.GAME_STATS': JSON.stringify(process.env.VERCEL_ENV === 'production') },
@@ -13,6 +15,7 @@ export default defineConfig({
     {
       name: 'warlord-multiplayer',
       configureServer({ middlewares }) {
+        middlewares.use(adminPath, handleAdmin);
         middlewares.use(ROOM_PATH, handleRoom);
         middlewares.use(boardPath, handleLeaderboard);
       },

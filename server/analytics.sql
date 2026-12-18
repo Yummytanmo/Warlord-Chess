@@ -173,3 +173,11 @@ left join warlord_chess.activity_days d7 on d7.visitor=c.visitor and d7.day=firs
 group by first_day order by first_day desc;
 revoke all on warlord_chess.stats_live, warlord_chess.stats_modes, warlord_chess.stats_daily,
   warlord_chess.stats_heroes, warlord_chess.stats_campaign, warlord_chess.stats_retention from public, anon, authenticated;
+
+-- Short-lived dashboard sessions. No player credentials or email addresses.
+create table if not exists warlord_chess.admin_sessions (
+  token_hash text primary key,
+  expires_at timestamptz not null default (now() + interval '30 minutes')
+);
+alter table warlord_chess.admin_sessions enable row level security;
+revoke all on warlord_chess.admin_sessions from public, anon, authenticated;

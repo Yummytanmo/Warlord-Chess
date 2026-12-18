@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
 import Home from './app/Home';
@@ -34,4 +34,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+const Admin = lazy(() => import('./app/Admin'));
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    {/^\/admin\/?$/.test(location.pathname)
+      ? <Suspense fallback={null}><Admin /></Suspense>
+      : <App />}
+  </StrictMode>
+);
