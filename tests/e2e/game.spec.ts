@@ -606,20 +606,103 @@ test('联机对弈支持黑方视角、刷新恢复、悔棋、重开和重选',
   await black.close();
 });
 
-test('房间满员后拒绝第三人，提和须经对方同意', async ({ page: red, browser }) => {
+test('满员链接允许第三人观战，提和仍须经对方同意', async ({ page: red, browser }) => {
   const black = await browser.newPage();
   await startOnline(red, black);
   const third = await browser.newPage();
   await third.goto(red.url());
   await expect(third.getByRole('alert')).toHaveText('房间已满');
-  await third.close();
+  await third.getByRole('link', { name: '进入观战' }).click();
+  await expect(third.getByText('观战中')).toBeVisible();
+  await expect(third.getByText('红方行棋')).toBeVisible();
   await button(red, '提和').click();
   await button(black, '拒绝').click();
   await expect(red.getByText('对方拒绝了提和请求')).toBeVisible();
   await button(black, '提和').click();
   await button(red, '同意和棋').click();
-  for (const page of [red, black]) await expect(page.getByText('平局', { exact: true })).toBeVisible();
+  for (const page of [red, black, third]) await expect(page.getByText('平局', { exact: true })).toBeVisible();
+  await expect(third.getByRole('dialog')).toHaveCount(0);
+  await third.close();
   await black.close();
+});
+
+test('观战链接同步选将、落子、翻转、悔棋和离线，不修改座位或续局记录', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  const viewer = await browser.newPage({ viewport: { width: 375, height: 810 } });
+  const operations: string[] = [];
+  viewer.on('request', req => {
+    if (new URL(req.url()).pathname === '/api/room') operations.push(req.postDataJSON().op);
+  });
+  await openHome(red);
+  await button(red, '联机对弈').click();
+  await button(red, '创建房间').click();
+  await expect(red.getByText('等待对手加入')).toBeVisible();
+  await black.goto(red.url());
+  await button(red, '邀请观战').click();
+  const link = await red.getByLabel('观战链接').inputValue();
+  expect(link).toBe(red.url() + '?watch=1');
+  await expect(red.locator('.recall-sheet svg').last()).toBeVisible();
+  await button(red, '关闭').click();
+  await viewer.goto(link);
+  await expect(viewer.getByText('等待双方选将')).toBeVisible();
+  await button(red, '张良').click();
+  await button(red, '确认选择').click();
+  await expect(viewer.getByText('红方 · 已就绪')).toBeVisible();
+  await expect(viewer.getByText('张良')).toHaveCount(0);
+  await button(black, '项羽').click();
+  await button(black, '确认选择').click();
+  const board = viewer.getByTestId('chess-board');
+  await expect(board).toHaveAttribute('aria-disabled', 'true');
+  await expect(viewer.getByRole('timer')).toHaveCount(2);
+  await expect(viewer.locator('.match-tools')).toHaveCount(0);
+  await expect(viewer.locator('.skill-action:enabled')).toHaveCount(0);
+  await expect(viewer.getByText('红方 - 张良')).toBeVisible();
+  // A normal Playwright locator click waits for aria-disabled to clear.
+  // Send a real pointer press to the red pawn even while the board is read-only.
+  await expect(board.locator('canvas').first()).toBeVisible();
+  const rect = (await board.boundingBox())!;
+  const pawn = gridToPixel(0, 6);
+  await viewer.mouse.click(rect.x + pawn.x * rect.width / BOARD_WIDTH, rect.y + pawn.y * rect.width / BOARD_WIDTH);
+  await expect(viewer.locator('.stone.selected')).toHaveCount(0);
+  await button(viewer, '翻转棋盘').click();
+  await expect(button(viewer, '翻转棋盘')).toHaveAttribute('aria-pressed', 'true');
+  await square(red, 0, 6);
+  await square(red, 0, 5);
+  await expect(viewer.getByText('(1 步)')).toBeVisible();
+  await viewer.reload();
+  await expect(viewer.getByText('黑方行棋')).toBeVisible();
+  await button(red, '悔棋').click();
+  await button(black, '同意悔棋').click();
+  await expect(viewer.getByText('(0 步)')).toBeVisible();
+  await black.getByRole('link', { name: '返回首页' }).click();
+  await expect(viewer.getByText('黑方（离线）')).toBeVisible();
+  await expect(button(viewer, '邀请对手回来')).toHaveCount(0);
+  await expect(button(red, '邀请对手回来')).toBeVisible();
+  expect(await viewer.evaluate(() => localStorage.getItem('warlord-chess.resume'))).toBeNull();
+  expect(await viewer.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await viewer.getByRole('link', { name: '返回首页' }).click();
+  await expect(viewer).toHaveURL('/');
+  expect(new Set(operations)).toEqual(new Set(['spectate']));
+  await viewer.close();
+  await black.close();
+});
+
+test('关闭观战的房间不提供邀请，直接打开观战地址也无法读取', async ({ page, browser }) => {
+  await openHome(page);
+  await button(page, '联机对弈').click();
+  await page.getByRole('checkbox', { name: /允许持房间链接/ }).uncheck();
+  await button(page, '创建房间').click();
+  await expect(page.getByText('等待对手加入')).toBeVisible();
+  const guest = await browser.newPage();
+  await guest.goto(page.url());
+  await expect(button(page, '刘邦')).toBeVisible();
+  await expect(button(page, '邀请观战')).toHaveCount(0);
+  const third = await browser.newPage();
+  await third.goto(page.url() + '?watch=1');
+  await expect(third.getByRole('alert')).toContainText('暂时无法观战');
+  await expect(third.getByTestId('chess-board')).toHaveCount(0);
+  await third.close();
+  await guest.close();
 });
 
 test('技能标签支持悬停和键盘查看，Esc 只收起解释', async ({ page }) => {

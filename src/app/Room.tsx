@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { ArrowUpDown, Eye, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { MultiplayerHeroSelection } from '@/components/game/MultiplayerHeroSelection';
 import { SidePicker } from '@/components/game/SidePicker';
@@ -8,7 +10,7 @@ import { SoundSettings } from '@/components/game/SoundSettings';
 import { leaveRoom, sendAction } from '@/lib/multiplayer/roomClient';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, type PlayerColor } from '@/types/game';
-import { requestNames } from '@/types/multiplayer';
+import { requestNames, type RoomView } from '@/types/multiplayer';
 import { useRoom } from './useRoom';
 import { InviteLink, RecallOpponent, ResumeSeat } from './Recovery';
 import { ControlLabel, RoomClock } from './RoomClock';
@@ -36,6 +38,34 @@ function Invite({ code, color, control }: { code?: string; color: PlayerColor; c
   );
 }
 
+function InviteViewers({ id }: { id: string }) {
+  const link = location.origin + '/room/' + id + '?watch=1';
+  return <Dialog.Root>
+    <Dialog.Trigger className="watch-tool"><Eye size={16} />邀请观战</Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="sheet-shade" />
+      <Dialog.Content className="paper sheet recall-sheet">
+        <header>
+          <Dialog.Title className="brush">邀请好友观战</Dialog.Title>
+          <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
+        </header>
+        <Dialog.Description>扫码或打开链接即可实时观战，不占座位。链接在房间过期前有效，重开后可继续观看。</Dialog.Description>
+        <QRCodeSVG value={link} size={148} marginSize={3} title="扫码观战" />
+        <InviteLink link={link} label="观战链接" />
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}
+
+function WatchLobby({ room }: { room: RoomView }) {
+  return <section className="invite paper watch-lobby">
+    <h2 className="brush">等待双方选将</h2>
+    <div role="status">{room.players.map(p =>
+      <span key={p.color} className={p.color}>{p.color === 'red' ? '红方' : '黑方'} · {!p.isConnected ? '离线' : p.ready ? '已就绪' : '选将中'}</span>)}</div>
+    <p>双方确认后自动显示棋盘。</p>
+  </section>;
+}
+
 const resumeToken = () => new URLSearchParams(location.hash.slice(1)).get('resume');
 
 export default function Room({ roomId }: { roomId: string }) {
@@ -56,7 +86,9 @@ export default function Room({ roomId }: { roomId: string }) {
 }
 
 function JoinedRoom({ roomId }: { roomId: string }) {
-  const { room, error } = useRoom(roomId);
+  const spectating = new URLSearchParams(location.search).get('watch') === '1';
+  const [flipView, setFlipView] = useState(false);
+  const { room, error, canSpectate } = useRoom(roomId, spectating);
   const playerColor = useGameStore(state => state.playerColor);
   const opponent = room?.players.find(p => p.color !== playerColor);
   const pending = room?.pending;
@@ -68,7 +100,7 @@ function JoinedRoom({ roomId }: { roomId: string }) {
   return (
     <main className="room">
       <header className="game-head">
-        <h1 className="brush">楚汉棋战 {room?.status !== 'waiting' && <span className="font-mono text-sm text-stone-600">#{roomId.slice(0, 8)}</span>}</h1>
+        <h1 className="brush">楚汉棋战 {spectating ? <span className="watch-badge">观战中</span> : room?.status !== 'waiting' && <span className="font-mono text-sm text-stone-600">#{roomId.slice(0, 8)}</span>}</h1>
         {room?.clock && room.gameState.gamePhase !== GamePhase.HERO_SELECTION
           ? <RoomClock key={room.revision} room={room} mine={playerColor} />
           : <div className="flex flex-wrap gap-4 text-sm">
@@ -81,16 +113,26 @@ function JoinedRoom({ roomId }: { roomId: string }) {
           {room?.status === 'active' && <ControlLabel control={room.clock?.control} />}
         </div>}
         <nav className="sound-nav">
+          {room?.allowSpectators && room.players.length === 2 && <InviteViewers id={room.id} />}
+          {spectating && room && phase !== GamePhase.HERO_SELECTION &&
+            <button className="watch-tool" aria-pressed={flipView} onClick={() => setFlipView(!flipView)}>
+              <ArrowUpDown size={16} />翻转棋盘
+            </button>}
           <SoundSettings />
           <a href="/" className="text-sm underline underline-offset-4" onClick={event => {
-            if (room?.status === 'active' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            if (!spectating && room?.status === 'active' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
               leaveRoom(roomId, room.revision);
             }
           }}>返回首页</a>
         </nav>
       </header>
       {error && room && <p className="waiting" role="alert">{error}</p>}
-      {error && !room ? <p className="invite paper" role="alert">{error}</p> : !room || !playerColor ? <p className="invite paper">正在加入房间…</p> : (
+      {error && !room ? <section className="invite paper watch-lobby">
+        <p role="alert">{error}</p>
+        {canSpectate && <a className="primary" href="?watch=1"><Eye size={18} />进入观战</a>}
+      </section> : !room ? <p className="invite paper">{spectating ? '正在连接观战…' : '正在加入房间…'}</p>
+        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} /> : <Match flipView={flipView} />)
+        : playerColor && (
         <>
           {room.status === 'active' && opponent?.isConnected === false && <RecallOpponent roomId={room.id} />}
           {room.status === 'waiting' ? <Invite code={room.code} color={playerColor} control={room.clock?.control} /> : room.gameState.gamePhase === GamePhase.HERO_SELECTION

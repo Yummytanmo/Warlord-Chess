@@ -13,6 +13,44 @@ const fail = (error: string) => ({ success: false, error } as const);
 
 export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 'topic'>) {
   return async function execute(command: RoomCommand): Promise<RoomResult> {
+    if (command.op === 'spectate') {
+      const { roomId, revision } = command;
+      const unchanged = { success: true, yourColor: null } as const;
+      // Spectator revisions also cover the two stale seats and an elapsed clock,
+      // without needing any writes when both players have disconnected.
+      if (revision && store.seatsAt) {
+        const seats = await store.seatsAt(roomId, Math.floor(revision / 4), true);
+        if (seats && revision % 4 === seats.filter(p => stale(p, Date.now())).length) return unchanged;
+      }
+      const saved = await store.load(roomId);
+      if (!saved?.data.allowSpectators || saved.data.players.length !== 2) return fail('watch_unavailable');
+      const { data } = saved;
+      const now = Date.now();
+      const expired = data.clock?.deadline !== undefined && data.clock.deadline <= now;
+      const version = data.revision * 4 + data.players.filter(p => stale(p, now)).length + Number(expired);
+      if (revision === version) return unchanged;
+
+      const gameState = { ...data.gameState };
+      const clock = data.clock && clockAt(data.clock, gameState.currentPlayer, now);
+      if (expired) timeout(gameState);
+      const choosing = gameState.gamePhase === GamePhase.HERO_SELECTION;
+      const players = data.players.map(p => ({
+        color: p.color, displayName: p.displayName, isConnected: p.isConnected && !stale(p, now),
+        ready: choosing && !!gameState.players.find(seat => seat.color === p.color)?.hero.id,
+      }));
+      // Show readiness only until the two choices are locked.
+      if (choosing) {
+        const [red, black] = gameState.players;
+        const hidden = { id: '', name: '未选择', skills: [], awakened: false };
+        gameState.players = [{ ...red, hero: hidden }, { ...black, hero: hidden }];
+      }
+      return {
+        ...unchanged,
+        room: { id: roomId, revision: version, clock, players, gameState, availableSkillIds: [],
+          status: gameState.gamePhase === GamePhase.GAME_OVER ? 'ended' : 'active' },
+        realtime: !revision && realtime ? { ...realtime, topic: data.topic } : undefined,
+      };
+    }
     const session = hash(command.sessionId);
     if (command.op === 'sync' && command.revision && store.seatsAt) {
       const players = await store.seatsAt(command.roomId, command.revision);
@@ -84,7 +122,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         if (command.roomId.length === 6 && data.players.length > 1) return fail('room_not_found');
         if (command.op !== 'join') return fail('seat_lost');
         const joined = room.join(command, now);
-        if (!joined.success) return joined;
+        if (!joined.success) return data.allowSpectators ? { ...joined, canSpectate: true } : joined;
         player = joined.player;
         changed = true;
       }

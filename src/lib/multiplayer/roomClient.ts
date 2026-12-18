@@ -97,10 +97,10 @@ async function subscribe(config: RealtimeConfig, signal: AbortSignal, wake: () =
     .subscribe(state => status(state === 'SUBSCRIBED'));
 }
 
-export function watchRoom(roomId: string, update: (result: Joined) => void, onError: (reason: string) => void) {
+export function watchRoom(roomId: string, update: (result: Joined) => void, onError: (reason: string, canSpectate?: boolean) => void, spectating = false) {
   const controller = new AbortController();
   const { signal } = controller;
-  const identity = roomIdentity(roomId);
+  const identity = spectating ? null : roomIdentity(roomId);
   let revision = 0;
   let synced = false;
   let realtime = false;
@@ -124,8 +124,10 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
       flagTimer = setTimeout(wake, clock[gameState.currentPlayer]);
     }
     inLobby = result.room.gameState.gamePhase === GamePhase.HERO_SELECTION;
-    if (result.room.gameState.gamePhase === GamePhase.PLAYING) rememberMatch(roomId, identity.sessionId);
-    else forgetMatch(roomId, identity.sessionId);
+    if (identity) {
+      if (gameState.gamePhase === GamePhase.PLAYING) rememberMatch(roomId, identity.sessionId);
+      else forgetMatch(roomId, identity.sessionId);
+    }
     update(result);
   }
 
@@ -149,17 +151,22 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     polling = true;
     again = false;
     try {
-      const result = await post(revision
+      const result = await post(!identity ? { op: 'spectate', roomId, revision } : revision
         ? { op: 'sync', ...identity, roomId, revision }
         : { op: 'join', ...identity, roomId }, signal);
       if (signal.aborted) return;
       if (!result.success) {
+        if (!identity) {
+          onError(result.error);
+          controller.abort();
+          return;
+        }
         const saved = savedMatch();
         const lostSeat = result.error === 'room_full' && saved?.roomId === roomId && saved.sessionId === identity.sessionId;
         if (['room_not_found', 'room_full', 'room_ended', 'seat_lost'].includes(result.error)) {
           forgetMatch(roomId, identity.sessionId);
         }
-        onError(lostSeat ? 'seat_lost' : result.error);
+        onError(lostSeat ? 'seat_lost' : result.error, result.canSpectate);
         controller.abort();
         return;
       }
@@ -184,7 +191,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     }
   }
 
-  active = async action => {
+  active = !identity ? undefined : async action => {
     if (signal.aborted || !synced) return void toast.error('连接已断开，正在尝试重连');
     if (sending) return;
     sending = true;

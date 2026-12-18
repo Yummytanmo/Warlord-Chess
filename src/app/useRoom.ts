@@ -6,14 +6,16 @@ import { useGameStore } from '@/store/gameStore';
 import { requestNames, type RoomView } from '@/types/multiplayer';
 
 const errors: Record<string, string> = {
+  watch_unavailable: '暂时无法观战，请确认双方已入座且房间已开放观战。',
   room_full: '房间已满',
   room_not_found: '房间不存在或已过期',
   room_ended: '对局已结束',
   seat_lost: '此座位已在其他设备恢复，请在新设备继续对局。',
 };
 
-export function useRoom(roomId: string) {
+export function useRoom(roomId: string, spectating: boolean) {
   const [room, setRoom] = useState<RoomView>();
+  const [canSpectate, setCanSpectate] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     const { connectToRoom, disconnectFromRoom, updateGameState } = useGameStore.getState();
@@ -30,16 +32,17 @@ export function useRoom(roomId: string) {
       updateGameState(view.gameState, view.availableSkillIds);
       previous = view;
       setRoom(view);
-    }, reason => {
+    }, (reason, allowed) => {
+      setCanSpectate(!!allowed);
       if (errors[reason]) setRoom(undefined);
       setError(errors[reason] ?? reason);
-    });
+    }, spectating);
 
     return () => {
       stop();
       disconnectFromRoom();
     };
-  }, [roomId]);
+  }, [roomId, spectating]);
 
-  return { room, error };
+  return { room, error, canSpectate };
 }
