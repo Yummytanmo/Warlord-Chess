@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { useGameStore } from '@/store/gameStore';
+import { isSpectating, useGameStore } from '@/store/gameStore';
 import { isHanxinMirrorOpening } from '@/lib/heroes';
 import { marksPerWave } from '@/lib/pieceEffects';
 import { optionalChoice } from '@/lib/skillTargets';
@@ -57,6 +57,7 @@ function ArmyMarkers() {
 }
 
 function ActionHint() {
+  const spectating = useGameStore(isSpectating);
   const { gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play } = useGameStore(useShallow(
     ({ gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play }) =>
       ({ gameState, playerColor, ai, picker, selectedPiece, validMoves, useSkill, cancelSkill, play })
@@ -71,7 +72,7 @@ function ActionHint() {
   }, [picker, selectedPiece, cancelSkill]);
   if (!gameState) return null;
   const { currentPlayer, turnState, notice, inCheck, gamePhase, winner } = gameState;
-  const canAct = !playerColor || currentPlayer === playerColor;
+  const canAct = !spectating && (!playerColor || currentPlayer === playerColor);
   const red = currentPlayer === PlayerColor.RED;
   const side = red ? '红方' : '黑方';
   const turn = gameState.decisions?.length ? side + '结算技能'
@@ -82,6 +83,8 @@ function ActionHint() {
   const finished = gamePhase === GamePhase.GAME_OVER;
   let hint = choice ? '等待对手结算技能' : end ? (canAct ? '可发动技能或结束回合' : '等待对手结束回合') : turnHints[turnState?.sourceSkillId ?? ''] || notice ||
     (!canAct ? '等待对手落子' : inCheck ? '可应将，也可走其他子' : '点选己方棋子');
+  if (spectating) hint = choice ? '正在选择技能目标' : end ? '回合结算中'
+    : turnHints[turnState?.sourceSkillId ?? ''] || notice || '已走 ' + gameState.moveHistory.length + ' 步';
   if (selectedPiece && !picker && !turnState?.requiredPieceId) {
     const captures = validMoves.filter(pos => gameState.board.getPiece(pos)).length;
     const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
@@ -127,7 +130,9 @@ function ActionHint() {
   );
 }
 
-export function Match() {
+export function Match({ flipView = false }: { flipView?: boolean }) {
+  const spectating = useGameStore(isSpectating);
+  const players = useGameStore(state => state.gameState?.players);
   const playerColor = useGameStore(state => state.playerColor);
   const ai = useGameStore(state => state.ai);
   const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
@@ -136,7 +141,7 @@ export function Match() {
   const finished = phase === GamePhase.GAME_OVER;
   return (
     <div className="battle">
-      {(!playerColor || ai) && <header className="game-head">
+      {!spectating && (!playerColor || ai) && <header className="game-head">
         <ConfirmAction title="返回首页" detail="离开后，本局进度将丢失。" required={!finished}
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
@@ -145,18 +150,18 @@ export function Match() {
         <div className="sound-nav"><Guide /><SoundSettings /></div>
       </header>}
       <section className={'match' + (finished ? ' finished' : '')}>
-        <GameStatus />
+        <GameStatus spectating={spectating} />
         <div className="play-area">
           <ActionHint />
           <div className="board-frame">
             <Suspense fallback={<p>正在加载棋盘…</p>}>
-              <Board flipBoard={playerColor === PlayerColor.BLACK} />
+              <Board flipBoard={spectating ? flipView : playerColor === PlayerColor.BLACK} />
             </Suspense>
           </div>
         </div>
         <aside className="paper tactics">
           <ArmyMarkers />
-          {playerColor
+          {spectating ? players?.map(p => <SkillPanel key={p.color} playerId={p.id} viewOnly />) : playerColor
             ? <DualHeroInfoPanel myColor={playerColor} isMyTurn={isMyTurn && !finished} />
             : <SkillPanel viewOnly={finished} />}
         </aside>

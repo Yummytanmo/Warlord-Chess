@@ -26,6 +26,7 @@ export function SkillPanel({ playerId, viewOnly, compact }: SkillPanelProps) {
   const available = viewOnly || choice ? [] : getAvailableSkills();
   function status() {
     if (gameState?.gamePhase === GamePhase.GAME_OVER) return '对局已结束';
+    if (pending && viewOnly) return '技能结算中';
     if (pending === 'zhangliang_shilv') return '拾履 · 请选择落点';
     if (pending === 'xiaohe_chengye') return '成也 · 请选择一子';
     if (player?.chengyePieceId) return player.pieces.some(p => p.id === player.chengyePieceId && p.isAlive)
@@ -34,7 +35,7 @@ export function SkillPanel({ playerId, viewOnly, compact }: SkillPanelProps) {
     if (hero.id === 'yuji') return '在场兵力 × ' + player?.pieces.filter(p => p.type === 'pawn' && p.isAlive).length;
     if (player?.awaitingReturn) return '等待归位';
     if (hero.awakened) return '已觉醒';
-    if (viewOnly) return '等待回合';
+    if (viewOnly) return gameState?.currentPlayer === color ? '当前回合' : '等待回合';
     if (available.length) return available.length + ' 项可发动';
     return hero.skills.every(skill => skill.type === SkillType.PASSIVE || skill.type === SkillType.LOCKED) ? '自动生效' : '暂无可发动技能';
   }

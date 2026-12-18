@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Stage } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { useGameStore } from '@/store/gameStore';
+import { isSpectating, useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, type Position } from '@/types/game';
 import { BackgroundLayer } from './BackgroundLayer';
 import { HighlightLayer } from './HighlightLayer';
@@ -19,7 +19,8 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
   const { gameState, playerColor, selectedPiece, validMoves, selectPiece, movePiece, picker, pickSquare } = useGameStore();
   const [loaded, setLoaded] = useState(false);
   const [cursor, setCursor] = useState<Position>();
-  const playable = gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
+  const spectating = useGameStore(isSpectating);
+  const playable = !spectating && gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
   const scale = width / BOARD_WIDTH;
   const board = gameState?.board;
   // Keep DOM order independent of rank and file so a move never reparents an animating stone.
@@ -79,8 +80,8 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
   const focused = cursor && board?.getPiece(getDisplayPos(cursor.x, cursor.y, flipBoard));
   return (
     <div ref={container} className="chess-board w-full" data-testid="chess-board"
-      tabIndex={playable ? 0 : -1} role="group" aria-label="棋盘，方向键移动，回车选子或落子，Esc 取消"
-      aria-disabled={!playable} onKeyDown={navigate} onPointerDown={() => setCursor(undefined)}
+      tabIndex={playable ? 0 : -1} role="group" aria-label={spectating ? '观战棋盘' : '棋盘，方向键移动，回车选子或落子，Esc 取消'}
+      aria-disabled={!playable} onKeyDown={spectating ? undefined : navigate} onPointerDown={() => setCursor(undefined)}
       onFocus={event => {
         if (event.currentTarget.matches(':focus-visible')) setCursor({ x: 4, y: 6 });
       }} onBlur={() => setCursor(undefined)}>

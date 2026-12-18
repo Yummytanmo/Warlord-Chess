@@ -10,6 +10,7 @@ export function RoomSetup({ open, close, create }: {
   open: boolean; close(): void; create(settings: RoomSettings): void;
 }) {
   const [color, setColor] = useState(PlayerColor.RED);
+  const [allowSpectators, setAllowSpectators] = useState(true);
   const [timeControl, setTimeControl] = useState<TimeControl>('rapid');
   return (
     <Dialog.Root open={open} onOpenChange={next => { if (!next) close(); }}>
@@ -35,7 +36,11 @@ export function RoomSetup({ open, close, create }: {
           <Dialog.Description>{timeControl === 'unlimited'
             ? '双方均不限时。双方离线后，棋局保留 24 小时。'
             : '双方选将后开钟，每次换手给走棋方加秒。断线或等待回应时继续计时，超时判负。'}</Dialog.Description>
-          <button className="primary" onClick={() => { close(); create({ color, timeControl }); }}>创建房间</button>
+          <label className="watch-option">
+            <input type="checkbox" checked={allowSpectators} onChange={e => setAllowSpectators(e.target.checked)} />
+            允许持房间链接的好友观战
+          </label>
+          <button className="primary" onClick={() => { close(); create({ color, timeControl, allowSpectators }); }}>创建房间</button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

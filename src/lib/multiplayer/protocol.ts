@@ -33,9 +33,10 @@ const identity = {
 const roomId = id;
 const revision = z.int().nonnegative();
 export const commandSchema = z.discriminatedUnion('op', [
-  z.strictObject({ ...identity, op: z.literal('create'), requestId: id,
+  z.strictObject({ ...identity, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
     color: z.enum(PlayerColor).optional(), timeControl: z.enum(controlIds).optional() }),
   z.strictObject({ ...identity, op: z.literal('join'), roomId }),
+  z.strictObject({ op: z.literal('spectate'), roomId: z.uuid(), revision }),
   z.strictObject({ ...identity, op: z.literal('info'), roomId }),
   z.strictObject({ ...identity, op: z.literal('leave'), roomId, revision }),
   z.strictObject({ ...identity, op: z.literal('recall'), roomId }),

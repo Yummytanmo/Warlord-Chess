@@ -12,6 +12,7 @@ type Seat = RoomView['players'][number] & {
   recall?: { digest: string; expiresAt: number };
 };
 export interface RoomData {
+  allowSpectators?: boolean;
   clock?: RunningClock;
   id: string;
   code: string;
@@ -49,6 +50,7 @@ export class Room {
   static create(host: Identity & Partial<RoomSettings>, now: number) {
     return new Room({
       id: randomUUID(), code: String(randomInt(100000, 1000000)), topic: randomUUID(),
+      allowSpectators: host.allowSpectators === true,
       revision: 1, players: [seat(host, host.color ?? PlayerColor.RED, now, 1)],
       clock: initialClock(host.timeControl),
       gameState: new GameManager().createNewGame(), turns: [],
@@ -102,6 +104,7 @@ export class Room {
     return {
       id: this.data.id, revision: this.data.revision, status: this.status,
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
+      allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,
       players: this.players.map(({ color, displayName, isConnected }) => ({ color, displayName, isConnected })),
       gameState: this.gameState,

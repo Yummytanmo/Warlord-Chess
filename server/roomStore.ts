@@ -8,7 +8,7 @@ interface RoomRecord {
 
 export interface RoomStore {
   create(key: string, data: RoomData): Promise<RoomData | undefined>;
-  seatsAt?(id: string, revision: number): Promise<RoomData['players'] | undefined>;
+  seatsAt?(id: string, revision: number, spectating?: boolean): Promise<RoomData['players'] | undefined>;
   load(id: string): Promise<RoomRecord | undefined>;
   save(record: RoomRecord, notify: boolean): Promise<boolean>;
 }
@@ -86,10 +86,12 @@ export class PostgresStore implements RoomStore {
   }
 
   // Most sync requests can skip transferring and decoding a whole board and move log.
-  async seatsAt(id: string, revision: number) {
+  async seatsAt(id: string, revision: number, spectating = false) {
     await this.init();
-    const [row] = await this.sql`select data->'players' as players from ${this.rooms}
+    const sql = this.sql;
+    const [row] = await sql`select data->'players' as players from ${this.rooms}
       where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}
+      ${spectating ? sql`and data->>'allowSpectators' = 'true' and jsonb_array_length(data->'players') = 2` : sql``}
       and (data->'clock'->>'deadline' is null or (data->'clock'->>'deadline')::bigint > extract(epoch from now()) * 1000)`;
     return row?.players as RoomData['players'] | undefined;
   }

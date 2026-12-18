@@ -17,6 +17,7 @@ export type RequestKind = keyof typeof requestNames;
 export type { GameAction };
 
 export interface RoomSettings {
+  allowSpectators?: boolean;
   color: PlayerColor;
   timeControl: TimeControl;
 }
@@ -31,13 +32,14 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 };
 
 export interface RoomView {
+  allowSpectators?: boolean;
   clock?: Clock;
   revision: number;
   code?: string;
   reply?: { kind: RequestKind; accepted: boolean; from: PlayerColor; revision: number };
   id: string;
   status: 'waiting' | 'active' | 'ended';
-  players: { color: PlayerColor; displayName: string; isConnected: boolean }[];
+  players: { color: PlayerColor; displayName: string; isConnected: boolean; ready?: boolean }[];
   gameState: GameSnapshot;
   availableSkillIds: string[];
   pending?: { kind: RequestKind; from: PlayerColor };
@@ -51,9 +53,9 @@ export interface RealtimeConfig {
 }
 
 export type RoomResult =
-  | { success: true; yourColor: PlayerColor; room?: RoomView; realtime?: RealtimeConfig;
+  | { success: true; yourColor: PlayerColor | null; room?: RoomView; realtime?: RealtimeConfig;
       recall?: { token: string; expiresAt: number }; summary?: { hero: string; moves: number } }
-  | { success: false; error: string };
+  | { success: false; error: string; canSpectate?: boolean };
 
 export interface Identity {
   sessionId: string;

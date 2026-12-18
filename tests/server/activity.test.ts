@@ -106,3 +106,17 @@ it('only signals participation once per Shanghai day on authoritative online act
   sync(3);
   expect(emit.mock.calls).toEqual([[true], [true]]);
 });
+
+it('观众同步他人的回合不计为自己游玩，不能落子或选技能目标', () => {
+  const emit = track();
+  get().startAiGame(ai);
+  const snapshot = get().gameState!;
+  get().connectToRoom('watch', null);
+  get().updateGameState(snapshot);
+  get().updateGameState({ ...snapshot, actionCount: 1, canUndo: true });
+  get().selectPiece(snapshot.board.getPiece(pawn.from)!);
+  expect(get().selectedPiece).toBeNull();
+  expect(get().canUndoMove()).toBe(false);
+  expect(get().play(pawn)).toBe(false);
+  expect(emit).not.toHaveBeenCalled();
+});

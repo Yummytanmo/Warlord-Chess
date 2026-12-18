@@ -27,7 +27,7 @@ function formatMove({ piece, from, to }: Move) {
   return name + direction + (from.x === to.x ? number(Math.abs(from.y - to.y)) : file(to.x));
 }
 
-export function GameStatus({ className = '' }: { className?: string }) {
+export function GameStatus({ className = '', spectating = false }: { className?: string; spectating?: boolean }) {
   const { gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender } = useGameStore(useShallow(
     ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender }) =>
       ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender })
@@ -65,7 +65,7 @@ export function GameStatus({ className = '' }: { className?: string }) {
           </div>
         ))}
       </div>
-      {playing && (
+      {playing && !spectating && (
         <div className="match-tools" role="group" aria-label="对局操作">
           <button disabled={!canUndoMove()} onClick={() => request('undo')}>
             <Undo2 />悔棋{stage && '（剩' + campaignUndosLeft + '次）'}
@@ -92,7 +92,7 @@ export function GameStatus({ className = '' }: { className?: string }) {
           ))}
         </div>
       </section>
-      <div className={'match-tools reset-tools' + (ai && !playing && !stage ? ' ai-rematch' : '')}>
+      {!spectating && <div className={'match-tools reset-tools' + (ai && !playing && !stage ? ' ai-rematch' : '')}>
         <ConfirmAction title="重开" detail="清空本局棋谱，保留双方武将，由红方先行。" required={guardReset} onConfirm={() => request('restart')}>
           <RotateCcw />{stage && !playing ? '再战本关' : ai && !playing ? '再来一局' : '重开'}
         </ConfirmAction>
@@ -102,7 +102,7 @@ export function GameStatus({ className = '' }: { className?: string }) {
           required={guardReset} onConfirm={() => request('reselect')}>
           <Users />{stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
         </ConfirmAction>
-      </div>
+      </div>}
     </aside>
   );
 }

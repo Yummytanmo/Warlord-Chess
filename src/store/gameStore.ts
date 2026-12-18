@@ -41,7 +41,7 @@ interface GameStore {
   cancelSkill(): void;
   play(action: BoardAction): boolean;
   getAvailableSkills(): Skill[];
-  connectToRoom(roomId: string, playerColor: PlayerColor): void;
+  connectToRoom(roomId: string, playerColor: PlayerColor | null): void;
   disconnectFromRoom(): void;
   updateGameState(snapshot: GameSnapshot, availableSkillIds?: string[]): void;
   request(kind: RequestKind): void;
@@ -53,6 +53,9 @@ interface GameStore {
   isCurrentPlayerTurn(piece: Piece): boolean;
   canUndoMove(): boolean;
 }
+
+export const isSpectating = (state: Pick<GameStore, 'isOnline' | 'playerColor'>) =>
+  state.isOnline && state.playerColor === null;
 
 const game = new GameManager();
 const freshCampaign = { campaignLog: [], campaignUndosLeft: campaignUndoLimit };
@@ -147,6 +150,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   selectPiece(piece) {
+    if (isSpectating(get())) return;
     const { gameState, isCurrentPlayerTurn } = get();
     if (gameState?.decisions?.length || gameState?.turnState?.phase === 'end') return;
     if (gameState?.turnState?.requiredPieceId) return set(turnSelection(gameState, get().playerColor));
@@ -165,6 +169,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   play(action) {
+    if (isSpectating(get())) return false;
     const { gameState, isOnline, playerColor } = get();
     if (!gameState || (playerColor && gameState.currentPlayer !== playerColor)) return false;
     if (isOnline) {
@@ -196,6 +201,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   selectHero(playerId, hero) {
+    if (isSpectating(get())) return;
     const { gameState, isOnline } = get();
     if (!gameState) return;
     if (isOnline) return void sendAction({ type: 'select', heroId: hero.id });
@@ -203,10 +209,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   cancelReady() {
+    if (isSpectating(get())) return;
     if (get().isOnline) void sendAction({ type: 'unready' });
   },
 
   useSkill(skillId, chosen = []) {
+    if (isSpectating(get())) return;
     const { gameState, play, playerColor } = get();
     if (!gameState || (playerColor && gameState.currentPlayer !== playerColor)) return;
     const choice = skillPicker(game, gameState, skillId, chosen);
@@ -232,11 +240,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   cancelSkill() {
+    if (isSpectating(get())) return;
     const { gameState, playerColor } = get();
     set(gameState ? turnSelection(gameState, playerColor) : cleared);
   },
 
   getAvailableSkills() {
+    if (isSpectating(get())) return [];
     const { gameState, isOnline, availableSkillIds, ai } = get();
     if (!gameState || (ai && gameState.currentPlayer !== ai.color)) return [];
     const player = game.getCurrentPlayer(gameState);
@@ -255,10 +265,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   updateGameState(snapshot, availableSkillIds = []) {
     const gameState = restoreGame(snapshot);
-    set({ ...turnSelection(gameState, get().playerColor), gameState, availableSkillIds });
+    set({ ...(isSpectating(get()) ? cleared : turnSelection(gameState, get().playerColor)), gameState, availableSkillIds });
   },
 
   request(kind) {
+    if (isSpectating(get())) return;
     const { gameState, isOnline, ai } = get();
     if (isOnline) return void sendAction({ type: 'request', kind });
     if (!gameState) return;
@@ -278,6 +289,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   surrender() {
+    if (isSpectating(get())) return;
     const { isOnline, gameState, ai } = get();
     if (gameState?.gamePhase !== GamePhase.PLAYING) return;
     if (isOnline) return void sendAction({ type: 'surrender' });
@@ -295,10 +307,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
   isCurrentPlayerTurn(piece) {
     const { gameState, playerColor } = get();
-    return piece.color === gameState?.currentPlayer && (!playerColor || piece.color === playerColor);
+    return !isSpectating(get()) && piece.color === gameState?.currentPlayer && (!playerColor || piece.color === playerColor);
   },
   canUndoMove() {
     const store = get();
+    if (isSpectating(store)) return false;
     if (store.ai) return !!undoTarget(store);
     return store.gameState?.gamePhase === GamePhase.PLAYING && !!store.gameState.canUndo;
   },

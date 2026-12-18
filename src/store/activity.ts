@@ -1,6 +1,6 @@
 import { activityPath, type Activity, type LocalMatch } from '@/lib/activity';
 import { GamePhase } from '@/types/game';
-import { useGameStore } from './gameStore';
+import { isSpectating, useGameStore } from './gameStore';
 import { usePlayer } from './playerStore';
 
 type Store = ReturnType<typeof useGameStore.getState>;
@@ -21,7 +21,7 @@ export function observePlay(emit: (played: boolean, match?: LocalMatch) => void)
   let lastKey: string | undefined;
   return (next: Store, prev: Store) => {
     const game = next.gameState, before = prev.gameState;
-    if (!game || !before || before.roundId !== game.roundId ||
+    if (isSpectating(next) || !game || !before || before.roundId !== game.roundId ||
         next.roomId !== prev.roomId || next.isOnline !== prev.isOnline) {
       round = undefined;
       return;
