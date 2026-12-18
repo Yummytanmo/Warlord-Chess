@@ -23,11 +23,38 @@ let db: ReturnType<typeof connectDatabase> | undefined;
 // days and counts numeric, including Postgres bigint aggregates.
 export async function report(sql: ReturnType<typeof connectDatabase>, days: RangeDays) {
   const [row] = await sql<{ report: Report }[]>`
-    with period as (select (now() at time zone 'Asia/Shanghai')::date - (${days}::int - 1) as since),
+    with period as (
+      select today, today - (${days}::int - 1) as since
+      from (select (now() at time zone 'Asia/Shanghai')::date as today) dates
+    ), registered as (
+      -- Match the visitor hash in recordActivity. Binding preserves the original
+      -- player id, so all days use the profile's current email binding.
+      select encode(sha256(convert_to('activity:' || id, 'UTF8')), 'hex') as visitor
+      from warlord_chess.players where email_identity is not null
+    ), activity as (
+      select a.*, case when r.visitor is null then 'guest' else 'registered' end as kind
+      from warlord_chess.activity_days a left join registered r using (visitor)
+      cross join period where day between least(since, today - 29) and today
+    ), audience as (
+      select kind,
+        count(distinct visitor) filter (where last_seen >= now() - interval '90 seconds') as online,
+        count(visitor) filter (where day = today) as visitors,
+        count(visitor) filter (where day = today and played) as dau,
+        count(distinct visitor) filter (where day >= today - 6 and played) as wau,
+        count(distinct visitor) filter (where day >= today - 29 and played) as mau,
+        count(distinct visitor) filter (where day >= since) as period_visitors,
+        count(distinct visitor) filter (where day >= since and played) as period_active
+      from (values ('guest'), ('registered')) kinds(kind)
+      left join activity using (kind) cross join period group by kind
+    ), bound_daily as (
+      select day, count(*) as registered_visitors, count(*) filter (where played) as registered_dau
+      from activity where kind = 'registered' group by day
+    ),
     daily as (
       select day, visitors, dau, wau, mau, created_rooms, paired_rooms, started, finished,
-        online_games, local_games, free_ai, campaign_attempts, campaign_clears
-      from warlord_chess.stats_daily, period where day >= since
+        online_games, local_games, free_ai, campaign_attempts, campaign_clears,
+        coalesce(registered_visitors, 0) as registered_visitors, coalesce(registered_dau, 0) as registered_dau
+      from warlord_chess.stats_daily left join bound_daily using (day) cross join period where day >= since
     ), matches as (
       select mode, human, red, black, difficulty, count(*) as started, count(result) as finished,
         count(*) filter (where result='red') as red_wins,
@@ -41,6 +68,8 @@ export async function report(sql: ReturnType<typeof connectDatabase>, days: Rang
     )
     select json_build_object(
       'updated', to_char(now() at time zone 'Asia/Shanghai','MM-DD HH24:MI:SS'),
+      'registered_total', (select count(*) from registered),
+      'audience', (select json_object_agg(kind, to_jsonb(a) - 'kind') from audience a),
       'live', (select row_to_json(l) from warlord_chess.stats_live l),
       'daily', (select json_agg(d order by day) from daily d),
       'matches', coalesce((select json_agg(m) from matches m),'[]'),

@@ -5,12 +5,21 @@ export const ranges = [7, 30, 90] as const;
 export type RangeDays = typeof ranges[number];
 export type Mode = 'online' | 'local' | 'ai' | 'campaign';
 
-export interface Daily {
-  day: string;
+interface ActivityCounts {
   visitors: number;
   dau: number;
   wau: number;
   mau: number;
+}
+interface Audience extends ActivityCounts {
+  online: number;
+  period_visitors: number;
+  period_active: number;
+}
+export interface Daily extends ActivityCounts {
+  day: string;
+  registered_visitors: number;
+  registered_dau: number;
   created_rooms: number;
   paired_rooms: number;
   started: number;
@@ -35,6 +44,8 @@ export interface MatchGroup {
 }
 export interface Report {
   updated: string;
+  registered_total: number;
+  audience: Record<'guest' | 'registered', Audience>;
   live: { online_visitors: number; playing_rooms: number; disconnected_rooms: number; waiting_rooms: number };
   daily: Daily[];
   matches: MatchGroup[];

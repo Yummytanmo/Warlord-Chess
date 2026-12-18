@@ -3,8 +3,14 @@ import type { Report } from '../../src/types/admin';
 
 const report: Report = {
   updated: '12-18 14:00:00',
+  registered_total: 42,
+  audience: {
+    registered: { online: 2, visitors: 6, dau: 5, wau: 7, mau: 8, period_visitors: 10, period_active: 7 },
+    guest: { online: 4, visitors: 12, dau: 8, wau: 13, mau: 15, period_visitors: 20, period_active: 13 },
+  },
   live: { online_visitors: 6, playing_rooms: 2, waiting_rooms: 1, disconnected_rooms: 1 },
   daily: [17,18].map(day => ({ day: '2026-12-' + day, visitors: day, dau: day-5, wau: day+2, mau: day+5,
+    registered_visitors: day === 17 ? 4 : 6, registered_dau: day === 17 ? 3 : 5,
     started: 4, finished: 3, online_games: 2, created_rooms: 5, paired_rooms: 3, local_games: 0,
     free_ai: 0, campaign_attempts: 2, campaign_clears: 1 })),
   matches: [
@@ -41,10 +47,22 @@ test('独立验证码登录、统计筛选、窄屏及退出，不上报游戏�
   await page.getByLabel('邮箱验证码').fill('12345678');
   await page.getByText('登录后台').click();
   await expect(page.getByText('实时在线 6')).toBeVisible();
+  await expect(page.locator('.admin-kpis')).toContainText('注册用户总数42');
+  await expect(page.locator('.admin-kpis')).toContainText('注册 5 · 游客 8');
+  await expect(page.getByRole('row', { name: /注册用户/ }).getByRole('cell')).toHaveText(
+    ['注册用户', '2', '6', '5', '7', '8', '10', '7', '70%']);
+  await expect(page.getByRole('row', { name: /游客/ }).getByRole('cell')).toHaveText(
+    ['游客', '4', '12', '8', '13', '15', '20', '13', '65%']);
   await page.getByLabel('统计周期').selectOption('30');
   await expect.poll(() => calls.at(-1)).toBe(30);
+  const legend = page.locator('.admin-legend span');
+  await page.getByLabel('趋势指标').selectOption('dau');
+  await expect(legend).toHaveText(['注册用户 5', '游客 8']);
   await page.getByLabel('查看日期').press('Home');
   await expect(page.locator('h2').first()).toContainText('2026-12-17');
+  await expect(legend).toHaveText(['注册用户 3', '游客 9']);
+  await page.getByLabel('趋势指标').selectOption('visitors');
+  await expect(legend).toHaveText(['注册用户 4', '游客 13']);
   await page.setViewportSize({ width: 320, height: 680 });
   for (const [tab, check] of [['活跃概览','每日对局'],['武将对阵','刘邦 对 虞姬'],['AI 与闯关','项羽'],['玩家留存','30%']]) {
     await page.getByText(tab, { exact: true }).first().click();

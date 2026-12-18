@@ -89,18 +89,40 @@ function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
   </table></div> : <p className="admin-empty">所选时段暂无记录</p>;
 }
 
+const trends = {
+  all: { name: '全部玩家', lines: [
+    { label: '访客', color: 'visitors', value: (d: Daily) => d.visitors },
+    { label: '日活', color: 'dau', value: (d: Daily) => d.dau },
+    { label: '周活', color: 'wau', value: (d: Daily) => d.wau },
+    { label: '月活', color: 'mau', value: (d: Daily) => d.mau },
+  ] },
+  dau: { name: '日活对比', lines: [
+    { label: '注册用户', color: 'visitors', value: (d: Daily) => d.registered_dau },
+    { label: '游客', color: 'dau', value: (d: Daily) => d.dau - d.registered_dau },
+  ] },
+  visitors: { name: '访客对比', lines: [
+    { label: '注册用户', color: 'visitors', value: (d: Daily) => d.registered_visitors },
+    { label: '游客', color: 'dau', value: (d: Daily) => d.visitors - d.registered_visitors },
+  ] },
+};
+
 function Trend({ daily }: { daily: Daily[] }) {
   const [selected, select] = useState('');
-  const metrics = { visitors: '访客', dau: '日活', wau: '周活', mau: '月活' };
-  const keys = Object.keys(metrics) as (keyof typeof metrics)[];
+  const [view, setView] = useState<keyof typeof trends>('all');
+  const { lines } = trends[view];
   const at = daily.findIndex(d => d.day === selected);
   const i = at < 0 ? daily.length - 1 : at;
-  const max = Math.max(1, ...daily.flatMap(d => keys.map(k => d[k])));
+  const max = Math.max(1, ...daily.flatMap(d => lines.map(line => line.value(d))));
   const x = (j: number) => daily.length === 1 ? 50 : j / (daily.length - 1) * 100;
   const y = (v: number) => 96 - 92 * v / max;
   return <section className="admin-panel">
-    <h2>活跃趋势 <small>{daily[i].day}</small></h2>
-    <div className="admin-legend">{keys.map(k => <span key={k} className={k}>{metrics[k]} <b>{daily[i][k]}</b></span>)}</div>
+    <h2>活跃趋势 <small>{daily[i].day}</small>
+      <select aria-label="趋势指标" value={view} onChange={e => setView(e.target.value as keyof typeof trends)}>
+        {Object.entries(trends).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+      </select>
+    </h2>
+    <div className="admin-legend">{lines.map(({ label, color, value }) =>
+      <span key={label} className={color}>{label} <b>{value(daily[i])}</b></span>)}</div>
     <div className="admin-plot" onPointerMove={e => {
       const rect = e.currentTarget.getBoundingClientRect();
       select(daily[Math.round((e.clientX - rect.left) / rect.width * (daily.length - 1))]?.day ?? '');
@@ -109,10 +131,10 @@ function Trend({ daily }: { daily: Daily[] }) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {[4,50,96].map(v => <line key={v} x2="100" y1={v} y2={v} />)}
         <line x1={x(i)} x2={x(i)} y2="100" strokeDasharray="2 2" />
-        {[...keys].reverse().map(k => <polyline key={k} className={k}
-          points={daily.map((d,j) => x(j) + ',' + y(d[k])).join(' ')} />)}
+        {[...lines].reverse().map(({ color, value }) => <polyline key={color} className={color}
+          points={daily.map((d,j) => x(j) + ',' + y(value(d))).join(' ')} />)}
       </svg>
-      {keys.map(k => <i key={k} className={k} style={{ left: x(i) + '%', top: y(daily[i][k]) + '%' }} />)}
+      {lines.map(({ color, value }) => <i key={color} className={color} style={{ left: x(i) + '%', top: y(value(daily[i])) + '%' }} />)}
     </div>
     <div className="admin-dates"><small>{daily[0].day}</small><small>{daily.at(-1)!.day}</small></div>
     {daily.length > 1 && <input type="range" min={0} max={daily.length-1} value={i} aria-label="查看日期"
@@ -125,7 +147,7 @@ function Dashboard({ data }: { data: Report }) {
   const [tab, setTab] = useState(0);
   const [mode, setMode] = useState<Mode>('online');
   const [kind, setKind] = useState<'ai' | 'campaign'>('campaign');
-  const { daily, live, matches, retention } = data;
+  const { daily, live, matches, retention, audience, registered_total } = data;
   const today = daily.at(-1)!;
   const stats = useMemo(() => summarize(matches), [matches]);
   const heroes = stats.list('hero/' + mode);
@@ -139,7 +161,9 @@ function Dashboard({ data }: { data: Report }) {
       <span>断线保留 {live.disconnected_rooms} 桌</span>
     </div>
     <div className="admin-kpis">
-      {[['今日访客',today.visitors,'近 90 秒活跃视为在线'],['今日活跃玩家',today.dau,'周活 '+today.wau+' · 月活 '+today.mau],
+      {[['注册用户总数',registered_total,'已绑定邮箱的档案'],
+        ['今日访客',today.visitors,'注册 '+audience.registered.visitors+' · 游客 '+audience.guest.visitors],
+        ['今日活跃玩家',today.dau,'注册 '+audience.registered.dau+' · 游客 '+audience.guest.dau],
         ['今日开局',today.started,'已结束 '+today.finished+' 局'],['今日联机',today.online_games,'建房 '+today.created_rooms+' · 配对 '+today.paired_rooms]].map(([title,n,note]) =>
         <div key={title}><span>{title}</span><b>{n}</b><small>{note}</small></div>)}
     </div>
@@ -159,6 +183,14 @@ function Dashboard({ data }: { data: Report }) {
           <small>实际走子或发动技能后计为开局。对局按开局日归属。</small>
         </section>
       </div>
+      <section className="admin-panel">
+        <h2>玩家活跃对比 <small>在线按最近 90 秒统计</small></h2>
+        <Table headers={['身份','在线','今日访客','日活','周活','月活','区间访客','区间活跃','游玩率']}
+          rows={([['注册用户', audience.registered], ['游客', audience.guest]] as const).map(([label, a]) =>
+            [label,a.online,a.visitors,a.dau,a.wau,a.mau,a.period_visitors,a.period_active,rate(a.period_active,a.period_visitors)])} />
+        <small>按当前邮箱绑定状态分组。绑定后，此档案的历史活跃也归入注册用户。仅有恢复码的档案计为游客。</small>
+        <small>区间人数按所选日期去重。游玩率为区间访客中实际操作过棋局的比例。</small>
+      </section>
       <section className="admin-panel"><h2>每日对局</h2>
         <Table headers={['日期','访客','日活','开局','完局','联机','同屏','AI 自由','闯关','通关']}
           rows={[...daily].reverse().map(d => [d.day,d.visitors,d.dau,d.started,d.finished,d.online_games,d.local_games,d.free_ai,d.campaign_attempts,d.campaign_clears])}/>
