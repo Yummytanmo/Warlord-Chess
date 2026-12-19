@@ -126,6 +126,18 @@
 .group-number button:hover { text-decoration: underline; }
 .sheet.bulletin footer { justify-content: space-between; margin-top: 14px; padding-top: 14px; }
 .bulletin footer .primary { min-width: 108px; flex-shrink: 0; }
+.mute-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-left: auto;
+  color: var(--muted-ink);
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mute-today input { width: 16px; height: 16px; accent-color: var(--red); cursor: pointer; }
 
 @media (max-width: 520px) {
   .sheet.bulletin > header { gap: 7px; padding-bottom: 8px; }
@@ -135,12 +147,14 @@
   .bulletin .sheet-body { padding-top: 10px; }
   .release-feature > div { width: 65%; padding: 14px 0 14px 12px; }
   .release-feature h3 { gap: 6px; }
-  .release-feature h3 .brush { font-size: clamp(21px, 6vw, 27px); }
+  .release-feature h3 .brush { font-size: clamp(20px, 6vw, 27px); }
   .release-feature p { font-size: 13px; line-height: 1.55; }
   .release-heading { margin: 12px 0 6px; }
   .release-changes { gap: 8px; }
   .release-changes li { font-size: 13px; gap: 0 5px; }
   .release-changes strong { white-space: nowrap; }
+  .release-log .release-changes li { grid-template-columns: auto 1fr; }
+  .release-log .release-changes span { grid-column: 2; text-wrap: pretty; }
   .feedback-group { margin-top: 12px; gap: 10px; padding: 10px; font-size: 13px; }
   .feedback-group > svg { width: min(26vw, 111px); flex-shrink: 0; }
   .group-number, .group-number button { gap: 3px; }
@@ -149,7 +163,15 @@
   .sheet.bulletin footer { margin-top: 10px; padding-top: 10px; }
   .bulletin footer .primary { min-width: 84px; }
 }
+@media (max-width: 410px) {
+  .bulletin footer .primary { min-width: 68px; padding-inline: 10px; }
+  .sheet.bulletin footer { gap: 6px; }
+  .history-toggle, .mute-today { font-size: 13px; gap: 4px; }
+}
 @media (max-width: 360px) {
+  .release-feature h3 span { font-size: 12px; padding-inline: 3px; }
+  .history-toggle svg { display: none; }
+  .history-toggle, .mute-today { font-size: 12px; }
   .feedback-group { gap: 4px; padding: 7px; }
   .feedback-group > svg { width: 74px; }
   .group-number button svg { display: none; }

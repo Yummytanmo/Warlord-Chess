@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PlayerColor } from '../../types/game.js';
 import { controlIds } from './clock.js';
+import { playerKey } from '../player.js';
 
 const square = z.strictObject({ x: z.int().min(0).max(8), y: z.int().min(0).max(9) });
 const id = z.string().min(1).max(64);
@@ -31,11 +32,12 @@ const identity = {
   displayName: id.optional(),
 };
 const roomId = id;
+const entry = { ...identity, playerKey: z.string().regex(playerKey).optional() };
 const revision = z.int().nonnegative();
 export const commandSchema = z.discriminatedUnion('op', [
-  z.strictObject({ ...identity, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
+  z.strictObject({ ...entry, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
     color: z.enum(PlayerColor).optional(), timeControl: z.enum(controlIds).optional() }),
-  z.strictObject({ ...identity, op: z.literal('join'), roomId }),
+  z.strictObject({ ...entry, op: z.literal('join'), roomId }),
   z.strictObject({ op: z.literal('spectate'), roomId: z.uuid(), revision }),
   z.strictObject({ ...identity, op: z.literal('info'), roomId }),
   z.strictObject({ ...identity, op: z.literal('leave'), roomId, revision }),

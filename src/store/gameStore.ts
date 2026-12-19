@@ -1,5 +1,5 @@
 import { campaignUndoLimit, currentStage, unlocked } from '@/lib/ai/campaign';
-import { usePlayer, recordVictory } from './playerStore';
+import { usePlayer, recordVictory, recordBattle } from './playerStore';
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { GamePhase, PlayerColor, type GameError, type GameState, type Piece, type Position, type Skill } from '@/types/game';
@@ -97,6 +97,9 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
 
 function localTurn(store: GameStore, state: GameState, action: BoardAction) {
   const changes = { ...turnSelection(state, store.playerColor), gameState: state };
+  if (store.ai && state.gamePhase === GamePhase.GAME_OVER) {
+    recordBattle(store.ai, !state.winner ? 'draw' : state.winner === store.ai.color ? 'win' : 'loss');
+  }
   const stage = store.ai && currentStage(store.ai);
   if (!stage) return changes;
   const campaignLog = [...store.campaignLog, action];
@@ -293,6 +296,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { isOnline, gameState, ai } = get();
     if (gameState?.gamePhase !== GamePhase.PLAYING) return;
     if (isOnline) return void sendAction({ type: 'surrender' });
+    if (ai) recordBattle(ai, 'loss');
     const loser = ai?.color ?? gameState.currentPlayer;
     const winner = gameState.players.find(p => p.color !== loser)!.color;
     set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER, winner } });

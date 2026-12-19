@@ -42,7 +42,7 @@ test('跨设备恢复游客、找回成绩、替换恢复码，退出只影响�
   await button(other, '玩家档案').click();
   await restore(other, code.toLowerCase().replaceAll('-', ' '));
   await expect(other.getByLabel('公开昵称')).toHaveValue('赤壁客');
-  await expect(other.getByText('1 / 63 关')).toBeVisible();
+  await expect(other.getByText('1 / 126 关')).toBeVisible();
   await button(other, '排行榜').click();
   await expect(other.locator('.rank-table tr[data-mine=true]')).toContainText('赤壁客');
   await button(other, '我的档案').click();
@@ -52,17 +52,17 @@ test('跨设备恢复游客、找回成绩、替换恢复码，退出只影响�
   await expect(other.getByLabel('公开昵称')).not.toHaveValue('赤壁客');
   await restore(other, code);
   await expect(other.getByRole('alert')).toContainText('恢复码无效');
-  await expect(other.getByText('0 / 63 关')).toBeVisible();
+  await expect(other.getByText('0 / 126 关')).toBeVisible();
   await button(other, '取消').click();
   await restore(other, replacement);
-  await expect(other.getByText('1 / 63 关')).toBeVisible();
+  await expect(other.getByText('1 / 126 关')).toBeVisible();
   await other.reload();
   await button(other, '玩家档案').click();
   await expect(other.getByLabel('公开昵称')).toHaveValue('赤壁客');
   await other.close();
   await page.reload();
   await button(page, '玩家档案').click();
-  await expect(page.getByText('1 / 63 关')).toBeVisible();
+  await expect(page.getByText('1 / 126 关')).toBeVisible();
 });
 
 test('游客可选绑邮箱，登录可用验证码或密码，失败时保留原档案', async ({ page }) => {
@@ -131,7 +131,7 @@ test('游客可选绑邮箱，登录可用验证码或密码，失败时保留�
     } else await otp.fill(code);
     await button(page, '登录').click();
     await expect(page.getByLabel('公开昵称')).toHaveValue(name);
-    await expect(page.getByText('1 / 63 关')).toBeVisible();
+    await expect(page.getByText('1 / 126 关')).toBeVisible();
   }
   const saved = await page.evaluate(() => localStorage.getItem('warlord-chess.player.v1'));
   for (const secret of [password, code, email]) expect(saved).not.toContain(secret);

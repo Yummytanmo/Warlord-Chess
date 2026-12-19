@@ -64,9 +64,9 @@ describe('技能特效', () => {
     const zhang = startGame('zhangliang');
     expect(skillArt(zhang.state, zhang.skill('zhangliang_juesheng'))?.strikes).toEqual([{ at: { x: 4, y: 9 } }]);
     const { state, skill } = startGame('fankuai');
-    const cut = skill('fankuai_wujian', { pieceIds: ['red-pawn-13', 'black-pawn-13'] });
+    const cut = skill('fankuai_wujian', { pieceIds: ['red-pawn-13', 'black-pawn-12'] });
     expect(skillArt(state, cut)?.strikes).toEqual(expect.arrayContaining([
-      { at: { x: 4, y: 3 } }, { at: { x: 4, y: 6 } },
+      { at: { x: 2, y: 3 } }, { at: { x: 4, y: 6 } },
     ]));
   });
 

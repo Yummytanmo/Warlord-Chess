@@ -5,7 +5,7 @@ import { GameManager } from '../src/lib/gameManager.js';
 import { getHeroById, createHeroCopy } from '../src/lib/heroes.js';
 import { actionSchema, type GameAction } from '../src/lib/multiplayer/protocol.js';
 import { GamePhase, PlayerColor } from '../src/types/game.js';
-import { normalizeCode, playerKey, recoveryAlphabet, recoveryLength, validCode, minPasswordLength, maxPasswordLength, type PlayerProfile } from '../src/lib/player.js';
+import { normalizeCode, playerKey, recoveryAlphabet, recoveryLength, validCode, minPasswordLength, maxPasswordLength, pieceSkins, type PieceSkin, type PlayerProfile } from '../src/lib/player.js';
 import { digest, sendEmailCode, withVerifiedEmail } from './emailAuth.js';
 
 const key = z.string().regex(playerKey);
@@ -16,6 +16,7 @@ const newPassword = z.string().min(minPasswordLength).max(maxPasswordLength).ref
 const proof = z.union([z.strictObject({ code }), z.strictObject({ password: z.string().min(1).max(maxPasswordLength) })]);
 const input = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('profile'), key }),
+  z.strictObject({ op: z.literal('equip'), key, skin: z.enum(pieceSkins) }),
   z.strictObject({ op: z.literal('backup'), key, name }),
   z.strictObject({ op: z.literal('recover'), key, code: z.string().max(80).transform(normalizeCode).refine(validCode) }),
   z.strictObject({ op: z.literal('emailCode'), key, email, purpose: z.enum(['bind', 'login', 'password']) }),
@@ -33,6 +34,8 @@ export type Grant = { kind: 'recovery' | 'login'; hash: string } |
 
 export interface BoardStore {
   profile(id: string): Promise<PlayerProfile>;
+  equip(id: string, skin: PieceSkin): Promise<boolean>;
+  equippedSkin(hash: string, device: boolean): Promise<PieceSkin | undefined>;
   emailOwner(hash: string): Promise<string | undefined>;
   backup(id: string, name: string, hash: string): Promise<void>;
   signIn(grant: Grant, device: string): Promise<string | undefined>;
@@ -96,6 +99,9 @@ export async function leaderboard(store: BoardStore, body: unknown): Promise<Boa
   const id = command.key.startsWith('d1_') ? await store.device(hash) : hash;
   if (!id) return { error: '此设备已退出，请重新登录或恢复档案' };
   if (command.op === 'profile') return store.profile(id);
+  if (command.op === 'equip') {
+    return await store.equip(id, command.skin) ? { ok: true } : { error: '请先绑定邮箱或登录已注册的档案。' };
+  }
   if (command.op === 'backup') {
     const code = Array.from({ length: recoveryLength }, () => recoveryAlphabet[randomInt(recoveryAlphabet.length)]).join('');
     await store.backup(id, command.name, digest('recovery:' + code));
@@ -137,7 +143,7 @@ interface Best { steps: number; at: number }
 
 // Same contract for local development without Postgres.
 export class MemoryBoard implements BoardStore {
-  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; email?: string }>();
+  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; email?: string; pieceSkin?: PieceSkin }>();
   private devices = new Map<string, string>();
   private codes = new Map<string, string>();
   private emails = new Map<string, string>();
@@ -147,7 +153,20 @@ export class MemoryBoard implements BoardStore {
     const player = this.players.get(id);
     const progress: Progress = {};
     player?.clears.forEach((v, k) => { progress[k] = v.steps; });
-    return { name: player?.name, progress, emailBound: !!player?.email, backedUp: !!player?.recovery };
+    return { name: player?.name, progress, emailBound: !!player?.email, backedUp: !!player?.recovery, pieceSkin: player?.pieceSkin };
+  }
+
+  async equip(id: string, skin: PieceSkin) {
+    const player = this.players.get(id);
+    if (!player?.email) return false;
+    player.pieceSkin = skin;
+    return true;
+  }
+
+  async equippedSkin(hash: string, device: boolean) {
+    const id = device ? this.devices.get(hash) : hash;
+    const player = id ? this.players.get(id) : undefined;
+    return player?.email ? player.pieceSkin : undefined;
   }
 
   async backup(id: string, name: string, hash: string) {

@@ -18,5 +18,8 @@ export function skillPicker(game: GameManager, state: GameState, id: string, cho
   const options = state.players.flatMap(p => p.pieces).filter(p => nextIds.has(p.id));
   const squares = options.length ? [] : choices.flatMap(t => t.position ?? []);
   if (!options.length && !squares.length) return choices[0];
-  return { id, chosen, hint: targetHints[id][chosen.length], options, squares };
+  const middle = chosen.length === 1 && id === 'fankuai_wujian' && !state.moveHistory.length &&
+    chosen[0] === state.board.getPiece({ x: 4, y: 6 })?.id;
+  const hint = middle ? '选择对方兵卒，全局首步前不能同时移除双方中兵' : targetHints[id][chosen.length];
+  return { id, chosen, hint, options, squares };
 }

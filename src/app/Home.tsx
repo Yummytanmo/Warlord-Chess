@@ -93,6 +93,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
           {active && <RiverScene />}
           {import.meta.env.VITE_VERCEL_ENV === 'preview' && <span className="preview-stamp">测试版</span>}
           <div className="cover-tools">
+            <PlayerPanel gift="home" />
             <PlayerPanel profile />
             <Announcement canAutoOpen={match === null} />
             <SoundSettings />

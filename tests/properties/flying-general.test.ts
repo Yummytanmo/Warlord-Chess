@@ -76,7 +76,7 @@ it('更衣不允许斜向或横向飞将', () => {
 
 it('被亲征锁住只能飞将，不能走空位、吃普通子或在禁吃阶段飞将', () => {
   const { game, state } = startGame('hanxin', 'liubang');
-  relocate(state, state.board.getPiece({ x: 4, y: 3 })!);
+  for (const y of [3, 6]) relocate(state, state.board.getPiece({ x: 4, y })!);
   const king = state.board.getPiece(red)!;
   state.players[0].kingLocked = true;
   const adjacent = { x: 4, y: 8 };
@@ -96,7 +96,7 @@ it('被亲征锁住只能飞将，不能走空位、吃普通子或在禁吃阶�
 
 it('飞将也会触发护主，进攻方复原且不记吃子', () => {
   const { state, move } = startGame('hanxin', 'fankuai');
-  relocate(state, state.board.getPiece({ x: 4, y: 3 })!);
+  for (const y of [3, 6]) relocate(state, state.board.getPiece({ x: 4, y })!);
   const after = move(red, black);
   expect(after.players[1].hero.awakened).toBe(true);
   expect(after.gamePhase).toBe(GamePhase.PLAYING);

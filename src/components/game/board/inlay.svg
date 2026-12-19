@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <g id="crest" stroke="#fddd8e" stroke-width="1.3">
+      <path d="M32 23Q42 16 51 15L54 11M88 23Q78 16 69 15L66 11"/>
+      <path d="M50 12L54 17L60 12L66 17L70 12M55 9H65"/>
+      <path d="M60 6L65 11L60 16L55 11Z" fill="#bc772a"/>
+      <path d="M60 8L63 11L60 14L57 11Z" fill="#fff8c0" stroke="none"/>
+      <path d="M27 24Q35 16 45 14M93 24Q85 16 75 14" stroke-width="2.2"/>
+    </g>
+  </defs>
+  <use href="#crest"/>
+  <use href="#crest" transform="rotate(90 60 60)"/>
+  <use href="#crest" transform="rotate(180 60 60)"/>
+  <use href="#crest" transform="rotate(270 60 60)"/>
+</svg>

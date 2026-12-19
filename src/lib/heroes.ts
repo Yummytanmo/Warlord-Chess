@@ -76,7 +76,7 @@ export const AVAILABLE_HEROES = [
     }),
   ], '/art/heroes.webp', '汉高祖 · 灵活布阵'),
   new HeroClass('hanxin', '韩信', [
-    skill('hanxin_dianbing', '点兵', T.LOCKED, '开局无兵，得两枚兵符。双方都选韩信时各留中兵。回合开始可用至多两符，每符在己方半场放一兵。满五符清空两条卒林线，再任选线上五处放兵。'),
+    skill('hanxin_dianbing', '点兵', T.LOCKED, '开局只留中兵，得两枚兵符。回合开始可用至多两符，每符在己方半场放一兵。满五符清空两条卒林线，再任选线上五处放兵。'),
     skill('hanxin_yongbing', '用兵', T.LIMITED, '回合结束时，可交换己方一兵和另一枚己方棋子的位置。'),
     skill('hanxin_yishan', '益善', T.PASSIVE, '每吃一枚敌方兵卒，或己方车、马、炮每被吃一枚，得一枚兵符。转化兵和直接移除的棋子不计。'),
   ], '/art/heroes.webp', '兵仙 · 调兵遣将'),
@@ -91,7 +91,7 @@ export const AVAILABLE_HEROES = [
     skill('zhangliang_shilv', '拾履', T.AWAKENING, '将帅首次吃子时，可在己方九宫空位添加一枚与被吃子同名的己方棋子。'),
   ], '/art/heroes.webp', '谋圣 · 连环妙计'),
   new HeroClass('fankuai', '樊哙', [
-    skill('fankuai_wujian', '舞剑', T.LIMITED, '己方回合任意阶段，可移除双方各一枚同名棋子，将帅除外。'),
+    skill('fankuai_wujian', '舞剑', T.LIMITED, '己方回合可移除双方各一枚同名棋子，将帅除外。全局首步前，不能同时移除双方中兵。'),
     skill('fankuai_huzhu', '护主', T.AWAKENING, '将帅首次被吃时，防止此次吃子，令进攻棋子复原，获得「赐爵」。'),
     skill('fankuai_cijue', '赐爵', T.LIMITED, '护主后，可将双方任意一枚离场棋子放回棋盘空位。'),
   ], '/art/heroes.webp', '舞阳侯 · 舍身护主'),

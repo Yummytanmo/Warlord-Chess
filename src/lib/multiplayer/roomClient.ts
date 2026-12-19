@@ -1,11 +1,17 @@
 import toast from 'react-hot-toast';
 import { GamePhase } from '@/types/game';
+import { usePlayer } from '@/store/playerStore';
 import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult, type RoomSettings } from '@/types/multiplayer';
 import type { RoomCommand } from './protocol';
 import { forgetMatch, getIdentity, rememberMatch, roomIdentity, savedMatch } from './sessionUtils';
 
 export class RoomCreationError extends Error {}
 export type CreationStage = '连接中…' | '重连中…' | '创建中…' | '加入中…';
+
+function entryIdentity(identity = getIdentity()) {
+  const player = usePlayer.getState();
+  return player.emailBound ? { ...identity, playerKey: player.key } : identity;
+}
 
 async function post(command: RoomCommand, signal: AbortSignal): Promise<RoomResult> {
   const response = await fetch(ROOM_PATH, {
@@ -57,7 +63,7 @@ export function leaveRoom(roomId: string, revision: number) {
 export async function createRoom(signal: AbortSignal, progress: (stage: CreationStage) => void, setup: string | RoomSettings) {
   if (!navigator.onLine) throw new RoomCreationError('浏览器已离线，请联网后重试。');
   const requestId = crypto.getRandomValues(new Uint32Array(4)).join('-');
-  const identity = getIdentity();
+  const identity = entryIdentity();
   const command: RoomCommand = typeof setup === 'string'
     ? { op: 'join', roomId: setup, ...identity }
     : { op: 'create', requestId, ...identity, ...setup };
@@ -153,7 +159,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     try {
       const result = await post(!identity ? { op: 'spectate', roomId, revision } : revision
         ? { op: 'sync', ...identity, roomId, revision }
-        : { op: 'join', ...identity, roomId }, signal);
+        : { op: 'join', ...entryIdentity(identity), roomId }, signal);
       if (signal.aborted) return;
       if (!result.success) {
         if (!identity) {

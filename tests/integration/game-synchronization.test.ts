@@ -86,6 +86,22 @@ describe('Authoritative multiplayer game', () => {
     expect(joined(await black.sync()).gameState.moveHistory).toHaveLength(1);
   });
 
+  it('keeps Han Xin’s central pawn against Zhang Liang and rejects a cannon shot through two pawns', async () => {
+    const { red, black } = await pair();
+    await act(red, black, { type: 'select', heroId: 'zhangliang' });
+    const opening = await act(black, red, { type: 'select', heroId: 'hanxin' });
+    expect(opening.gameState.board.grid[3][4]?.id).toBe('black-pawn-13');
+    expect(opening.gameState.markers).toEqual({ black: 2 });
+    await act(red, black, { type: 'skill', skillId: 'zhangliang_juesheng', target: {} });
+    await act(red, black, { type: 'move', from: { x: 4, y: 9 }, to: { x: 4, y: 8 } });
+    const cannon = { x: 4, y: 7 };
+    await act(red, black, { type: 'move', from: { x: 1, y: 7 }, to: cannon });
+    expect((await red.act({ type: 'move', from: cannon, to: { x: 4, y: 0 } })).success).toBe(false);
+    const reply = await act(red, black, { type: 'move', from: cannon, to: { x: 4, y: 3 } });
+    expect(reply.gameState.currentPlayer).toBe(PlayerColor.BLACK);
+    expect(reply.status).toBe('active');
+  });
+
   it('keeps both center pawns for Han Xin mirrors and allows flying only after the file opens', async () => {
     const { red, black } = await pair();
     await act(red, black, { type: 'select', heroId: 'hanxin' });
@@ -116,6 +132,8 @@ describe('Authoritative multiplayer game', () => {
     const { red, black } = await start('fankuai');
     const action = { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-11', 'black-pawn-11'] as string[] } } as const;
     expect((await red.act({ type: 'skill', skillId: action.skillId, target: { position: { x: 9, y: 0 } } })).success).toBe(false);
+    const forbidden = { ...action, target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } };
+    expect((await red.act(forbidden)).success).toBe(false);
     const room = await act(red, black, action);
     expect(room.gameState.board.grid[6][0]).toBeNull();
     expect(room.availableSkillIds).not.toContain(action.skillId);

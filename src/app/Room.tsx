@@ -131,14 +131,14 @@ function JoinedRoom({ roomId }: { roomId: string }) {
         <p role="alert">{error}</p>
         {canSpectate && <a className="primary" href="?watch=1"><Eye size={18} />进入观战</a>}
       </section> : !room ? <p className="invite paper">{spectating ? '正在连接观战…' : '正在加入房间…'}</p>
-        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} /> : <Match flipView={flipView} />)
+        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} /> : <Match seats={room.players} flipView={flipView} />)
         : playerColor && (
         <>
           {room.status === 'active' && opponent?.isConnected === false && <RecallOpponent roomId={room.id} />}
           {room.status === 'waiting' ? <Invite code={room.code} color={playerColor} control={room.clock?.control} /> : room.gameState.gamePhase === GamePhase.HERO_SELECTION
             ? <MultiplayerHeroSelection playerColor={playerColor} opponentConnected={opponent?.isConnected}
                 swapPending={pending?.kind === 'swap' && pending.from === playerColor} />
-            : <Match />}
+            : <Match seats={room.players} />}
           {pending && (pending.from === playerColor
             ? pending.kind !== 'swap' && <p role="status" className="waiting">等待对手回应{requestNames[pending.kind]}请求…</p>
             : <RequestDialog kind={pending.kind} from={pending.from} opponent={playerName(opponent?.displayName || '对手')}

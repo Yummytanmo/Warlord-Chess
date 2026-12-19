@@ -1,3 +1,4 @@
+import { relocate } from '@/lib/pieceEffects';
 import { describe, expect, it } from 'vitest';
 import { gameSounds } from '@/audio/gameAudio';
 import { GamePhase, PlayerColor } from '@/types/game';
@@ -50,6 +51,7 @@ describe('game audio', () => {
 
   it('plays the check warning after the landing and only once', () => {
     const game = startGame('zhangliang', 'hanxin');
+    relocate(game.state, game.state.board.getPiece({ x: 4, y: 3 })!);
     game.move({ x: 4, y: 9 }, { x: 4, y: 8 });
     const before = game.game.skipExtraMove(game.state).newGameState!;
     game.state = before;

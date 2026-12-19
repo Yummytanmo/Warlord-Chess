@@ -5,13 +5,15 @@
 <h1 align="center">楚汉棋战 · Warlord Chess</h1>
 
 <p align="center">
-  把楚汉武将带上中国象棋棋盘。七位武将，二十个技能，支持 AI 对战、同屏对弈和联机对弈。
+  选一位楚汉武将下象棋。挑战六位 AI 擂主、闯过 126 关，或邀请好友同屏对弈、联机切磋。
 </p>
 
 <p align="center">
   <strong><a href="https://chess.yummy.wang/">在线开局</a></strong> ·
+  <a href="docs/how-to-play.md">玩法指南</a> ·
+  <a href="public/guide-v0.4.pdf">玩法 PDF</a> ·
   <a href="docs/hero-skills.md">武将图鉴</a> ·
-  <a href="docs/楚汉棋战-武将技能规则.pdf">图解 PDF</a> ·
+  <a href="docs/楚汉棋战-武将技能规则.pdf">技能 PDF</a> ·
   <a href="https://qm.qq.com/q/vMvZfxA2Sk">加入 QQ 群</a> ·
   <a href="CONTRIBUTING.md">参与贡献</a> ·
   <a href="#使用许可">商用授权与二创署名</a>
@@ -19,20 +21,35 @@
 
 > **商用须事先获得授权，公开二创须标明出处。** 欢迎非商业改编。发布时请注明原作《楚汉棋战》、作者 Yummytanmo 和[原作链接](https://github.com/Yummytanmo/Warlord-Chess)。[查看许可与署名示例](#使用许可)
 
+## 更新公告
+
+| 版本 | 发布日期 | 一句话看更新 |
+| --- | --- | --- |
+| **v0.4** | 2026-12-19 | 韩信、张良、樊哙加入 AI 擂台，闯关翻倍至 126 关，新增本机战绩和邮箱注册礼「赤金玄玉」。 |
+| v0.3 | 2026-12-17 | 武将闯关和排行榜上线，游客也能上榜，绑定邮箱后可以跨设备找回进度。 |
+| v0.2 | 2026-12-16 | 新增本地 AI 对战，可挑战项羽、刘邦、虞姬，四档难度任选，支持同将对决。 |
+| v0.1 | 2026-12-15 | 虞姬登场，新增声音设置、联机选边、棋钟和断线续局。 |
+
+[查看 v0.4 新玩法与平衡性调整](RELEASE_NOTES.md) · [第一次玩，跟着走四步](docs/how-to-play.md)
+
+## 第一局试试项羽
+
 **过河兵吃掉面前的卒，还能再走一步吗？** 选项羽就能。下图红兵已经过河，这回合可以先吃卒，再往前或左右移动一步。第二步只能走空位。
 
 [![项羽对刘邦。红方选中已过河的中兵，绿圈标出可吃的黑卒，绿点标出可走的空位。](docs/gameplay.jpg)](https://chess.yummy.wang/)
 
 ## ♟️ 开始对弈
 
-电脑和手机浏览器都能玩，打开 [chess.yummy.wang](https://chess.yummy.wang/) 即可开局。
+电脑和手机都能玩，打开 [chess.yummy.wang](https://chess.yummy.wang/) 即可开局。游戏内点「玩法说明」也能打开[图文指南](https://chess.yummy.wang/guide-v0.4.pdf)。
 
 | 想怎么玩 | 操作 |
 | --- | --- |
 | 两人共用一台设备 | 点「同屏对弈」，依次为红、黑双方选将，点「开始游戏」。 |
-| 武将闯关 | 点「AI 对战」→「闯关模式」。七位武将各有九关，胜绩可登首页「闯关榜」。[关卡和排名规则](docs/ai-battle.md#武将闯关) |
+| 武将闯关 | 点「AI 对战」→「闯关模式」。七位武将各有 18 关，共 126 关，胜绩可登首页「闯关榜」。[关卡和排名规则](docs/ai-battle.md#武将闯关) |
 | 保存玩家档案 | 游客可直接开局、闯关和上榜。换设备前，在「玩家档案」绑定邮箱或保存恢复码。支持验证码和密码登录。[邮箱设置与档案恢复](docs/email-login.md) |
-| 自由对战 | 点「AI 对战」，挑战项羽、刘邦或虞姬。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
+| 更换棋子 | 在「玩家档案 → 棋子外观」预览全套棋子。新老邮箱账号均获赠「赤金玄玉」，选择随档案同步。联机入座时只更换己方棋子，对手和观众可见，换边和续局时跟随玩家。 |
+| 自由对战 | 点「AI 对战」，挑战项羽、刘邦、虞姬、韩信、张良或樊哙。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
+| 复盘 AI 战绩 | 「玩家档案 → 本机 AI 战绩」可查看最高连胜和各擂主胜率，仅保存在本机当前档案。闯关榜独立同步。 |
 | 邀请朋友联机 | 房主选执方和用时，将邀请链接、二维码或六位房间码发给好友。双方确认武将后开局，红方先走，黑方视角自动翻转。 |
 | 邀请好友观战 | 建房时可关闭观战。双方入座后点「邀请观战」分享链接或二维码。满员时持完整房间链接也可进入观战，六位房间码仅用于入座。观众可翻转棋盘、查看技能与棋谱，重开后可继续观看。 |
 | 先熟悉武将 | 打开「武将图鉴」点头像试听出场台词，再点一次换一句。也可以单独试听技能语音。 |
@@ -60,10 +77,10 @@
 | --- | --- | --- |
 | [项羽](docs/hero-skills.md#项羽) | 背水、霸王 | 中兵直过河，下回合先吃卒再横移。 |
 | [刘邦](docs/hero-skills.md#刘邦) | 更衣、亲征、鸿门 | 先走将出宫，下一回合走棋前用「亲征」把敌将拉出九宫。拉后两将照面则不能发动。 |
-| [韩信](docs/hero-skills.md#韩信) | 点兵、用兵、益善 | 吃掉敌方非转化兵卒或己方车马炮被吃可得兵符。直接移除不计。满五符清线布兵。 |
+| [韩信](docs/hero-skills.md#韩信) | 点兵、用兵、益善 | 开局只留中兵，得两枚兵符。吃掉敌方非转化兵卒或己方车马炮被吃可得兵符。直接移除不计。满五符清线布兵。 |
 | [萧何](docs/hero-skills.md#萧何) | 月下、成也、败也 | 「月下」两子归位时选定一枚非车棋子。此后只有它吃子才能触发「成也」，再移动一步。 |
 | [张良](docs/hero-skills.md#张良) | 运筹、决胜、拾履 | 用「决胜」先走将，再用「运筹」挪开挡路的非车棋子，仍保留正常行动。 |
-| [樊哙](docs/hero-skills.md#樊哙) | 舞剑、护主、赐爵 | 用「舞剑」同时移除双方各一枚同名棋子，拆掉对方的炮架。 |
+| [樊哙](docs/hero-skills.md#樊哙) | 舞剑、护主、赐爵 | 用「舞剑」移除双方各一枚同名子，拆掉对方的炮架。全局首步前不能同时移除双方中兵。 |
 | [虞姬](docs/hero-skills.md#虞姬) | 忠贞、花魂、刎别 | 己子被吃后，可在己方任一同名棋子的原位种花，须无子、无花。将帅遇险可用兵抵命，无兵即败。 |
 
 ## 🚀 本地开发
@@ -92,7 +109,7 @@ npm run dev
 | --- | --- |
 | 页面与棋盘 | [React 入口](src/main.tsx) · [首页和房间](src/app) · [Konva 棋盘](src/components/game/board) |
 | 共享棋规 | [回合与胜负](src/lib/gameManager.ts) · [走法校验](src/lib/moveValidator.ts) · [武将定义](src/lib/heroes.ts) · [技能结算](src/lib/skillEngine.ts) |
-| 本地 AI | [擂主与难度](src/lib/ai/settings.ts) · [合法操作](src/lib/ai/actions.ts) · [搜索与评分](src/lib/ai/search.ts) · [电脑回合](src/components/game/AiTurn.tsx) |
+| 本地 AI | [擂主与难度](src/lib/ai/settings.ts) · [合法操作](src/lib/ai/actions.ts) · [搜索](src/lib/ai/search.ts) · [评分](src/lib/ai/evaluation.ts) · [电脑回合](src/components/game/AiTurn.tsx) |
 | 闯关与排行 | [关卡定义](src/lib/ai/campaign.ts) · [玩家档案](src/store/playerStore.ts) · [棋谱校验](server/leaderboard.ts) · [成绩存储](server/boardStore.ts) |
 | 双人联机 | [客户端状态](src/store/gameStore.ts) · [请求协议](src/lib/multiplayer/protocol.ts) · [服务端校验](server/actions.ts) · [房间存储](server/roomStore.ts) |
 | 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [技能音画触发](src/effects/skillCue.ts) · [音频文件](public/audio) |

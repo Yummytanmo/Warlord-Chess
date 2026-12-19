@@ -1,4 +1,5 @@
 import type { Progress, Ranking, Score, Stage } from '../src/lib/ai/campaign.js';
+import type { PieceSkin } from '../src/lib/player.js';
 import type { BoardStore, Grant } from './leaderboard.js';
 import { connectDatabase, databaseSchema } from './database.js';
 
@@ -26,6 +27,7 @@ export class PostgresBoard implements BoardStore {
         id text primary key, name text not null
       )`;
       await sql`alter table ${this.players} add column if not exists email_identity text`;
+      await sql`alter table ${this.players} add column if not exists piece_skin text`;
       await sql`create unique index if not exists player_email on ${this.players} (email_identity)`;
       await sql`create table if not exists ${this.clears} (
         player text not null references ${this.players}(id), stage text not null, hero text not null,
@@ -49,11 +51,26 @@ export class PostgresBoard implements BoardStore {
 
   async profile(id: string) {
     await this.init();
-    const [player] = await this.sql`select name, email_identity is not null as bound,
+    const [player] = await this.sql`select name, piece_skin, email_identity is not null as bound,
       exists (select 1 from ${this.access} where player = ${id} and kind = 'recovery') as backup
       from ${this.players} where id = ${id}`;
     return { name: player?.name, emailBound: !!player?.bound, backedUp: !!player?.backup,
-      progress: player ? await this.progress(id) : {} };
+      pieceSkin: player?.piece_skin ?? undefined, progress: player ? await this.progress(id) : {} };
+  }
+
+  async equip(id: string, skin: PieceSkin) {
+    await this.init();
+    const rows = await this.sql`update ${this.players} set piece_skin = ${skin}
+      where id = ${id} and email_identity is not null returning id`;
+    return rows.length === 1;
+  }
+
+  async equippedSkin(hash: string, device: boolean): Promise<PieceSkin | undefined> {
+    await this.init();
+    const sql = this.sql;
+    const id = device ? sql`(select player from ${this.access} where kind = 'device' and digest = ${hash})` : hash;
+    const [row] = await sql`select piece_skin from ${this.players} where id = ${id} and email_identity is not null`;
+    return row?.piece_skin ?? undefined;
   }
 
   async emailOwner(hash: string) {

@@ -3,9 +3,38 @@ import { PieceType, PlayerColor } from '@/types/game';
 import { onCapture, relocate } from '@/lib/pieceEffects';
 import { startGame } from '../helpers/game';
 
+it.each(['xiangyu', 'liubang', 'zhangliang', 'xiaohe', 'fankuai', 'yuji'])(
+  '韩信对 %s 不分先后手均只留中兵，保留两符，对手仍有五兵', opponent => {
+    for (const index of [0, 1]) {
+      const { game, state } = index ? startGame(opponent, 'hanxin') : startGame('hanxin', opponent);
+      for (const opening of [state, game.restartGame(state.players)]) {
+        const player = opening.players[index];
+        const position = { x: 4, y: index ? 3 : 6 };
+        const pawn = opening.board.getPiece(position);
+        expect(pawn).toMatchObject({ id: player.color + '-pawn-13', isAlive: true, position });
+        expect(player.pieces.filter(p => p.type === PieceType.PAWN)).toEqual([pawn]);
+        expect(opening.markers).toEqual({ [player.color]: 2 });
+        expect(opening.players[1 - index].pieces.filter(p => p.type === PieceType.PAWN)).toHaveLength(5);
+      }
+    }
+  },
+);
+
+it('张良先手决胜、运筹平中炮后，韩信中卒挡住隔兵吃将', () => {
+  const { game, skill, move } = startGame('zhangliang', 'hanxin');
+  skill('zhangliang_juesheng');
+  move({ x: 4, y: 9 }, { x: 4, y: 8 });
+  const cannon = { x: 4, y: 7 };
+  const state = move({ x: 1, y: 7 }, cannon);
+  expect(game.playMove(state, cannon, { x: 4, y: 0 }).success).toBe(false);
+  const reply = move(cannon, { x: 4, y: 3 });
+  expect(reply.currentPlayer).toBe(PlayerColor.BLACK);
+  expect(reply.winner).toBeFalsy();
+});
+
 it('deploys up to two soldiers at home, then swaps only during the end stage', () => {
   const { game, state, skill, move } = startGame('hanxin');
-  expect(state.board.getPiecesByColor(PlayerColor.RED)).toHaveLength(11);
+  expect(state.board.getPiecesByColor(PlayerColor.RED)).toHaveLength(12);
   expect(state.markers?.red).toBe(2);
   for (const y of [4, 9]) {
     expect(game.useSkill(state, 'player1', 'hanxin_dianbing', { position: { x: 0, y } }).success).toBe(false);

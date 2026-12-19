@@ -3,6 +3,7 @@ import { heroStages, nextStage, allStages, unlocked } from '@/lib/ai/campaign';
 import { getAllHeroes } from '@/lib/heroes';
 import { MemoryBoard, leaderboard } from '../../server/leaderboard';
 import { PostgresBoard } from '../../server/boardStore';
+import { digest } from '../../server/emailAuth';
 
 const move = (x: number, y: number, tx: number, ty: number) => ({ type: 'move', from: { x, y }, to: { x: tx, y: ty } });
 const actions = [move(1, 7, 4, 7), move(0, 3, 0, 4), move(4, 7, 4, 3), move(3, 0, 4, 1), move(4, 3, 4, 0)];
@@ -11,12 +12,12 @@ const key = () => crypto.randomUUID().replaceAll('-', '').repeat(2);
 const win = { op: 'win', key: key(), stage: 'liubang/xiangyu/normal', name: '棋友甲', actions };
 
 describe('武将闯关', () => {
-  it('七位武将独立闯三条路线，同一擂主按普通、困难、霸王依次解锁', () => {
-    expect(allStages()).toHaveLength(63);
+  it('七位武将独立闯六条路线，同一擂主按普通、困难、霸王依次解锁', () => {
+    expect(allStages()).toHaveLength(126);
     for (const { id } of getAllHeroes()) {
       const route = heroStages(id);
-      expect(route).toHaveLength(9);
-      expect(route.filter(s => unlocked(s, {})).map(s => s.boss)).toEqual(['xiangyu', 'liubang', 'yuji']);
+      expect(route).toHaveLength(18);
+      expect(route.filter(s => unlocked(s, {})).map(s => s.boss)).toEqual(['xiangyu', 'liubang', 'yuji', 'hanxin', 'zhangliang', 'fankuai']);
       const progress = { [route[0].key]: 15 };
       expect(nextStage(id, progress)).toBe(route[1]);
       expect(unlocked(route[2], progress)).toBe(false);
@@ -69,6 +70,26 @@ afterAll(async () => {
 });
 
 for (const store of boards) {
+  it(store.constructor.name + ' 仅已绑定邮箱的档案可装备赠礼，旧账号和新设备共享选择', async () => {
+    const guestKey = key(), guest = digest(guestKey), account = key();
+    const first = 'd1_' + key(), second = 'd1_' + key();
+    const equip = (key: string, skin: string) => leaderboard(store, { op: 'equip', key, skin });
+    await store.backup(guest, '棋友', key());
+    expect(await equip(guestKey, 'jade')).toHaveProperty('error');
+    expect(await store.equippedSkin(guest, false)).toBeUndefined();
+    await store.signIn({ kind: 'bind', guest, name: '棋友', hash: account }, digest(first));
+    expect(await equip(first, 'unknown')).toHaveProperty('error');
+    expect(await equip(first, 'jade')).toEqual({ ok: true });
+    await store.signIn({ kind: 'login', hash: account }, digest(second));
+    expect(await store.equippedSkin(digest(second), true)).toBe('jade');
+    expect(await leaderboard(store, { op: 'profile', key: second })).toMatchObject({ pieceSkin: 'jade' });
+    await store.logout(digest(first));
+    expect(await store.equippedSkin(digest(first), true)).toBeUndefined();
+    expect(await equip(first, 'classic')).toHaveProperty('error');
+    expect(await equip(second, 'classic')).toEqual({ ok: true });
+    expect(await store.equippedSkin(guest, false)).toBe('classic');
+  });
+
   it(store.constructor.name + ' 按身份合并最佳步数、同名分榜、改名和武将筛选', async () => {
     const other = key();
     const board = (id: string, hero?: string) => leaderboard(store, { op: 'board', key: id, hero });
@@ -148,3 +169,12 @@ for (const store of boards) {
     expect(results.filter(Boolean)).toEqual([await store.emailOwner(hash)]);
   });
 }
+
+it('闯关榜拒绝首步前舞剑清中兵后飞将的棋谱', async () => {
+  const actions = [
+    { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } },
+    move(4, 9, 4, 0),
+  ];
+  expect(await leaderboard(new MemoryBoard(), { ...win, stage: 'fankuai/xiangyu/normal', actions }))
+    .toHaveProperty('error', '通关棋谱未通过校验');
+});

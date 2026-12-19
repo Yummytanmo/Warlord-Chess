@@ -60,7 +60,7 @@ export function PlayerEmail({ initial, unsaved, close, bindOnly }: EmailProps) {
       const issue = await submitEmail(action, email, code, password);
       if (issue) toast('邮箱已绑定。' + issue);
       else toast.success(login ? '已登录「' + usePlayer.getState().name + '」' :
-        action === 'password' ? '登录密码已更新' : '邮箱已绑定，已保留进度和排名');
+        action === 'password' ? '登录密码已更新' : '邮箱已绑定，进度已保留，获赠「赤金玄玉」棋子');
       close();
     } catch (e) {
       setError(e instanceof Error && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '连接失败，请稍后重试。');
@@ -74,7 +74,7 @@ export function PlayerEmail({ initial, unsaved, close, bindOnly }: EmailProps) {
       {login && <button type="button" disabled={!!busy} onClick={() => switchMode('login', !passwordLogin)}>
         {passwordLogin ? '改用验证码登录' : '改用密码登录'}</button>}
     </div>
-    {action === 'bind' && <p>保留「{name}」的进度和排名。验证后可用邮箱验证码登录，密码选填。</p>}
+    {action === 'bind' && <p>验证后获赠「赤金玄玉」棋子，并保留「{name}」的进度和排名。可用验证码登录，密码选填。</p>}
     {action === 'password' && <p>请用当前档案绑定的邮箱接收验证码，再设置新密码。</p>}
     {login && <p>{hasProgress ? '登录不会合并游客成绩。建议先生成恢复码，保存当前进度。' :
       '用已绑定的邮箱找回原有昵称、进度和排名。'}</p>}

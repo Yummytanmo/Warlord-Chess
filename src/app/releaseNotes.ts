@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
 const logo = '/art/logo.svg?v=2';
@@ -36,8 +36,38 @@ type Release = typeof debut & {
   changelog?: { date: string; title: string; items: typeof debut.updates }[];
 };
 
-// Prepend a new release to open it automatically. In-version changes go in its changelog.
+// Prepend new releases. In-version changes go in the current changelog.
 export const [release, ...pastReleases]: Release[] = [
+  {
+    id: '0.4-rivals',
+    version: '0.4',
+    date: '2026-12-19',
+    feature: {
+      tag: 'AI 对战',
+      title: '三位新擂主',
+      image: logo,
+      description: '韩信、张良、樊哙登擂！在「AI 对战」中挑一位练手，或带上你的武将闯关。',
+    },
+    updates: [
+      { icon: Flag, title: '关卡翻倍', text: '每位武将可闯 18 关，七位武将共 126 关。原有进度和最佳步数保留。' },
+      { icon: Swords, title: 'AI 升级', text: '六位擂主的攻防表现都有提升，对战更有挑战。' },
+      { icon: Gauge, title: '自由对战', text: '点「随机擂主」抽个对手。打完一局，还能升一档难度再战，最高到霸王。' },
+      { icon: Eye, title: '好友观战', text: '双方入座后，点「邀请观战」分享链接或二维码。建房时可关闭观战。' },
+      { icon: Trophy, title: '本机战绩', text: '在「玩家档案」查看最高连胜，比较对阵六位擂主的胜率。' },
+    ],
+    changelog: [{
+      date: '2026-12-19',
+      title: '平衡性调整',
+      items: [
+        { icon: Flag, title: '韩信 · 点兵', text: '无论先后手，韩信开局只留中兵，仍有两枚兵符。双韩信对局中，红方首手仍不能吃将。' },
+        { icon: Flag, title: '樊哙 · 舞剑', text: '全局首步前不能同时移除双方中兵。红方走出第一步后，双方都可正常发动。' },
+        { icon: Flower2, title: '虞姬 · 花魂', text: '仅己子被吃时可种花。「忠贞」结算后，可任选己方同名棋子的原位，须无子、无花。敌子经过或落在花上，花就消失，敌炮越过也算。' },
+        { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃，每枚得一枚兵符。「舞剑」、清线、弃子等直接移除不计。' },
+        { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有它吃子后可再走一步，不能再吃。双车归位时均不获「成也」。' },
+        { icon: Swords, title: '将帅照面', text: '将帅照面不会自动判负。同列且中间无子时，可直接飞将吃掉对方将帅，被「亲征」锁住也能飞将。' },
+      ],
+    }],
+  },
   {
     id: '0.3-campaign',
     version: '0.3',

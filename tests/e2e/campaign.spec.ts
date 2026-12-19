@@ -37,7 +37,7 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await button(page, '保存').click();
   await button(page, '关闭').click();
   await openCampaign(page);
-  await expect(page.getByRole('button', { name: /未解锁/ })).toHaveCount(6);
+  await expect(page.getByRole('button', { name: /未解锁/ })).toHaveCount(12);
   await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
   await button(page, '开始闯关').click();
   const undo = (left: number) => button(page, '悔棋（剩' + left + '次）');

@@ -106,7 +106,7 @@ export class Room {
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,
-      players: this.players.map(({ color, displayName, isConnected }) => ({ color, displayName, isConnected })),
+      players: this.players.map(({ color, displayName, isConnected, pieceSkin }) => ({ color, displayName, isConnected, pieceSkin })),
       gameState: this.gameState,
       availableSkillIds: this.game.getAvailableSkills(this.gameState, player.id).map(skill => skill.id),
       pending: this.pending, reply: this.data.reply,
