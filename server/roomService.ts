@@ -5,6 +5,7 @@ import type { PieceSkin } from '../src/lib/player.js';
 import { GamePhase } from '../src/types/game.js';
 import { recallMinutes, type RealtimeConfig, type RoomResult } from '../src/types/multiplayer.js';
 import { applyAction } from './actions.js';
+import { sendChat, syncChat } from './roomChat.js';
 import { hash, Room, type RoomData } from './roomManager.js';
 import type { RoomStore } from './roomStore.js';
 
@@ -15,22 +16,29 @@ const fail = (error: string) => ({ success: false, error } as const);
 export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 'topic'>,
   equippedSkin?: (key: string) => Promise<PieceSkin | undefined>) {
   return async function execute(command: RoomCommand): Promise<RoomResult> {
+    if (command.op === 'chat') return sendChat(store, command, !!realtime);
     if (command.op === 'spectate') {
       const { roomId, revision } = command;
       const unchanged = { success: true, yourColor: null } as const;
       // Spectator revisions also cover the two stale seats and an elapsed clock,
       // without needing any writes when both players have disconnected.
       if (revision && store.seatsAt) {
-        const seats = await store.seatsAt(roomId, Math.floor(revision / 4), true);
-        if (seats && revision % 4 === seats.filter(p => stale(p, Date.now())).length) return unchanged;
+        const current = Math.floor(revision / 4);
+        const info = await store.seatsAt(roomId, current, true);
+        if (info && revision % 4 === info.players.filter(p => stale(p, Date.now())).length) {
+          const chat = await syncChat(store, { id: roomId, topic: info.topic, revision: current },
+            info.social, command.chatVersion, command.watcher, !!realtime);
+          return { ...unchanged, chat };
+        }
       }
       const saved = await store.load(roomId);
       if (!saved?.data.allowSpectators || saved.data.players.length !== 2) return fail('watch_unavailable');
       const { data } = saved;
+      const chat = await syncChat(store, data, saved.social, command.chatVersion, command.watcher, !!realtime);
       const now = Date.now();
       const expired = data.clock?.deadline !== undefined && data.clock.deadline <= now;
       const version = data.revision * 4 + data.players.filter(p => stale(p, now)).length + Number(expired);
-      if (revision === version) return unchanged;
+      if (revision === version || command.watcher?.leaving) return { ...unchanged, chat };
 
       const gameState = { ...data.gameState };
       const clock = data.clock && clockAt(data.clock, gameState.currentPlayer, now);
@@ -47,7 +55,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         gameState.players = [{ ...red, hero: hidden }, { ...black, hero: hidden }];
       }
       return {
-        ...unchanged,
+        ...unchanged, chat,
         room: { id: roomId, revision: version, clock, players, gameState, availableSkillIds: [],
           status: gameState.gamePhase === GamePhase.GAME_OVER ? 'ended' : 'active' },
         realtime: !revision && realtime ? { ...realtime, topic: data.topic } : undefined,
@@ -55,11 +63,14 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
     }
     const session = hash(command.sessionId);
     if (command.op === 'sync' && command.revision && store.seatsAt) {
-      const players = await store.seatsAt(command.roomId, command.revision);
-      const player = players?.find(p => p.sessionHash === session);
+      const info = await store.seatsAt(command.roomId, command.revision);
+      const player = info?.players.find(p => p.sessionHash === session);
       const now = Date.now();
-      if (player?.isConnected && now - player.lastSeen < heartbeatMs && !players?.some(p => stale(p, now))) {
-        return { success: true, yourColor: player.color };
+      if (info && player?.isConnected && now - player.lastSeen < heartbeatMs && !info.players.some(p => stale(p, now))) {
+        const chat = info.players.length === 2 ? await syncChat(store,
+          { id: command.roomId, revision: command.revision, topic: info.topic },
+          info.social, command.chatVersion, command, !!realtime) : undefined;
+        return { success: true, yourColor: player.color, chat };
       }
     }
     // Only the verified cosmetic travels with the seat, including after swaps and recalls.
@@ -191,8 +202,10 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       // A competing function may have won the seat or turn. Re-read and revalidate.
       if ((changed || heartbeat) && !await store.save(saved, changed && !!realtime)) continue;
       const unchanged = command.op === 'sync' && command.revision === data.revision;
+      const chat = data.players.length === 2 && (command.op === 'sync' || command.op === 'join')
+        ? await syncChat(store, data, saved.social, command.chatVersion, command, !!realtime) : undefined;
       return {
-        success: true, yourColor: player.color, room: unchanged ? undefined : room.view(),
+        success: true, yourColor: player.color, room: unchanged ? undefined : room.view(), chat,
         realtime: command.op === 'join' && realtime ? { ...realtime, topic: data.topic } : undefined,
       };
     }

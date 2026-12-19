@@ -141,6 +141,10 @@ export function playVoice(key: string, options?: VoiceOptions) {
   if (!muted && voice) void player?.dialogue.play(key, options);
 }
 
+export function stopChatVoice() {
+  player?.dialogue.stopChat();
+}
+
 export function setTrack(next: Track) {
   if (track === next) return;
   player?.dialogue.reset();

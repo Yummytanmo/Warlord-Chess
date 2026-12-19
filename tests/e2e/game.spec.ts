@@ -687,6 +687,57 @@ test('观战链接同步选将、落子、翻转、悔棋和离线，不修改�
   await black.close();
 });
 
+test('房间聊天同步三方身份、语音和表情，观战刷新去重且不打断棋手选子', async ({ page: red, browser }) => {
+  const black = await browser.newPage({ viewport: { width: 320, height: 660 } });
+  await startOnline(red, black);
+  const viewer = await browser.newPage({ viewport: { width: 375, height: 810 } });
+  const count = red.getByLabel('观战人数');
+  await expect(count).toContainText('0');
+  await square(red, 0, 6);
+  await viewer.goto(red.url() + '?watch=1');
+  await expect(count).toContainText('1');
+  await viewer.reload();
+  await expect(viewer.getByLabel('观战人数')).toContainText('1');
+  await button(viewer, '房间聊天').click();
+  await viewer.getByLabel('聊天内容').fill('大家好 <b>加油</b>');
+  await viewer.getByLabel('聊天内容').press('Enter');
+  const log = (page: Page) => page.getByRole('log', { name: '聊天记录' });
+  await expect(log(viewer)).toContainText('大家好 <b>加油</b>');
+  await expect(red.getByLabel('未读消息')).toHaveText('1');
+  await expect(red.locator('.stone.selected')).toHaveCount(1);
+  await button(black, '房间聊天').click();
+  await expect(log(black)).toContainText('观众');
+  await button(black, '表情').click();
+  await button(black, '厉害').click();
+  await expect(log(viewer)).toContainText('黑方');
+  await expect(log(viewer)).toContainText('厉害');
+  await expect(black.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
+  await button(black, '语音自动播放').click();
+  const clips: string[] = [];
+  black.on('request', req => { if (req.url().includes('/audio/chat/')) clips.push(req.url()); });
+  await button(red, '房间聊天').click();
+  await expect(log(red)).toContainText('厉害');
+  const audio = viewer.waitForResponse(r => r.url().endsWith('/audio/chat/nice.mp3'));
+  await button(red, '好棋！').click();
+  await expect(log(black)).toContainText('红方');
+  await expect(log(black)).toContainText('好棋！');
+  expect((await audio).ok()).toBe(true);
+  expect(clips).toEqual([]);
+  await button(black, '播放语音 好棋！').click();
+  await expect.poll(() => clips.length).toBe(1);
+  await button(red, '关闭聊天').click();
+  await square(red, 0, 5);
+  await expect(viewer.getByText('(1 步)')).toBeVisible();
+  await viewer.reload();
+  await button(viewer, '房间聊天').click();
+  await expect(log(viewer)).toContainText('好棋！');
+  await button(viewer, '关闭聊天').click();
+  await viewer.getByRole('link', { name: '返回首页' }).click();
+  await expect(count).toContainText('0');
+  await viewer.close();
+  await black.close();
+});
+
 test('关闭观战的房间不提供邀请，直接打开观战地址也无法读取', async ({ page, browser }) => {
   await openHome(page);
   await button(page, '联机对弈').click();

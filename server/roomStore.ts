@@ -1,16 +1,21 @@
 import { connectDatabase, databaseSchema } from './database.js';
 import { expiry, type RoomData } from './roomManager.js';
+import type { SocialData } from './roomChat.js';
 
 interface RoomRecord {
   data: RoomData;
   generation: number;
+  social?: SocialData;
 }
+
+type RoomInfo = Pick<RoomData, 'players' | 'topic'> & { social?: SocialData };
 
 export interface RoomStore {
   create(key: string, data: RoomData): Promise<RoomData | undefined>;
-  seatsAt?(id: string, revision: number, spectating?: boolean): Promise<RoomData['players'] | undefined>;
+  seatsAt?(id: string, revision: number, spectating?: boolean): Promise<RoomInfo | undefined>;
   load(id: string): Promise<RoomRecord | undefined>;
   save(record: RoomRecord, notify: boolean): Promise<boolean>;
+  saveSocial(id: string, revision: number, data: SocialData, notifyTopic?: string): Promise<boolean>;
 }
 
 // Use the same serialization and compare-and-swap semantics in local development.
@@ -37,6 +42,14 @@ export class MemoryStore implements RoomStore {
     const room = this.rooms.get(data.id);
     if (!room || room.expires <= Date.now() || room.generation !== generation) return false;
     this.rooms.set(data.id, { ...room, data: copy(data), generation: generation + 1, expires: expiry(data) });
+    return true;
+  }
+
+  async saveSocial(id: string, revision: number, data: SocialData) {
+    const room = this.rooms.get(id);
+    if (!room || room.expires <= Date.now() || room.data.revision !== revision ||
+        (room.social?.serial ?? 0) !== data.serial - 1) return false;
+    room.social = copy(data);
     return true;
   }
 }
@@ -67,6 +80,7 @@ export class PostgresStore implements RoomStore {
         id text primary key, code text unique not null, create_key text unique not null,
         generation integer not null default 1, data jsonb not null, expires_at timestamptz not null
       )`;
+      await sql`alter table ${this.rooms} add column if not exists social jsonb`;
       await sql`create index if not exists room_expiry on ${this.rooms} (expires_at)`;
     }).catch(error => { this.ready = undefined; throw error; });
     await this.ready;
@@ -89,18 +103,18 @@ export class PostgresStore implements RoomStore {
   async seatsAt(id: string, revision: number, spectating = false) {
     await this.init();
     const sql = this.sql;
-    const [row] = await sql`select data->'players' as players from ${this.rooms}
+    const [row] = await sql<RoomInfo[]>`select data->'players' as players, data->>'topic' as topic, social from ${this.rooms}
       where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}
       ${spectating ? sql`and data->>'allowSpectators' = 'true' and jsonb_array_length(data->'players') = 2` : sql``}
       and (data->'clock'->>'deadline' is null or (data->'clock'->>'deadline')::bigint > extract(epoch from now()) * 1000)`;
-    return row?.players as RoomData['players'] | undefined;
+    return row;
   }
 
   async load(id: string) {
     await this.init();
     const sql = this.sql;
     const where = id.length === 6 ? sql`code = ${id}` : sql`id = ${id}`;
-    const [row] = await sql<RoomRecord[]>`select generation, data from ${this.rooms}
+    const [row] = await sql<RoomRecord[]>`select generation, data, social from ${this.rooms}
       where ${where} and expires_at > now()`;
     return row;
   }
@@ -111,12 +125,24 @@ export class PostgresStore implements RoomStore {
       update ${this.rooms} set data = ${JSON.stringify(data)}::text::jsonb,
         generation = generation + 1, expires_at = ${new Date(expiry(data))}
       where id = ${data.id} and generation = ${generation} and expires_at > now()`;
-    if (notify && result.count) {
-      // A failed broadcast must never roll back or retry an already committed turn.
-      await sql`select realtime.send('{}'::jsonb, 'changed', ${data.topic}, false)`
-        .catch(() => console.warn('Realtime unavailable, using HTTP sync'));
-    }
+    if (notify && result.count) await this.notify(data.topic);
     return result.count === 1;
+  }
+
+  // Independent writes cannot invalidate a move, extend a room or fire the game stats trigger.
+  async saveSocial(id: string, revision: number, data: SocialData, notifyTopic?: string) {
+    const result = await this.sql`
+      update ${this.rooms} set social = ${JSON.stringify(data)}::text::jsonb
+      where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}
+        and coalesce((social->>'serial')::int, 0) = ${data.serial - 1}`;
+    if (notifyTopic && result.count) await this.notify(notifyTopic);
+    return result.count === 1;
+  }
+
+  private async notify(topic: string) {
+    // Broadcast only an invalidation, never chat contents or credentials.
+    await this.sql`select realtime.send('{}'::jsonb, 'changed', ${topic}, false)`
+      .catch(() => console.warn('Realtime unavailable, using HTTP sync'));
   }
 
   close() { return this.sql.end(); }

@@ -1,4 +1,5 @@
 import type { GameAction } from '../lib/multiplayer/protocol.js';
+import type { ChatSnapshot } from '../lib/multiplayer/chat.js';
 import type { Clock, TimeControl } from '../lib/multiplayer/clock.js';
 import type { PieceSkin } from '../lib/player.js';
 import type { Board, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
@@ -54,7 +55,7 @@ export interface RealtimeConfig {
 }
 
 export type RoomResult =
-  | { success: true; yourColor: PlayerColor | null; room?: RoomView; realtime?: RealtimeConfig;
+  | { success: true; yourColor: PlayerColor | null; room?: RoomView; realtime?: RealtimeConfig; chat?: ChatSnapshot;
       recall?: { token: string; expiresAt: number }; summary?: { hero: string; moves: number } }
   | { success: false; error: string; canSpectate?: boolean };
 

@@ -12,6 +12,7 @@ import { useGameStore } from '@/store/gameStore';
 import { GamePhase, type PlayerColor } from '@/types/game';
 import { requestNames, type RoomView } from '@/types/multiplayer';
 import { useRoom } from './useRoom';
+import { RoomChat, ViewerCount } from './RoomChat';
 import { InviteLink, RecallOpponent, ResumeSeat } from './Recovery';
 import { ControlLabel, RoomClock } from './RoomClock';
 import type { TimeControl } from '@/lib/multiplayer/clock';
@@ -38,10 +39,12 @@ function Invite({ code, color, control }: { code?: string; color: PlayerColor; c
   );
 }
 
-function InviteViewers({ id }: { id: string }) {
+function InviteViewers({ id, count }: { id: string; count: number }) {
   const link = location.origin + '/room/' + id + '?watch=1';
   return <Dialog.Root>
-    <Dialog.Trigger className="watch-tool"><Eye size={16} />邀请观战</Dialog.Trigger>
+    <Dialog.Trigger className="watch-tool invite-watch" title="邀请观战" aria-label="邀请观战">
+      <ViewerCount count={count} /><span>邀请观战</span>
+    </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade" />
       <Dialog.Content className="paper sheet recall-sheet">
@@ -49,7 +52,7 @@ function InviteViewers({ id }: { id: string }) {
           <Dialog.Title className="brush">邀请好友观战</Dialog.Title>
           <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
         </header>
-        <Dialog.Description>扫码或打开链接即可实时观战，不占座位。链接在房间过期前有效，重开后可继续观看。</Dialog.Description>
+        <Dialog.Description>扫码或打开链接即可观战并参与房间聊天，不占座位。链接在房间过期前有效，重开后可继续观看。</Dialog.Description>
         <QRCodeSVG value={link} size={148} marginSize={3} title="扫码观战" />
         <InviteLink link={link} label="观战链接" />
       </Dialog.Content>
@@ -88,7 +91,7 @@ export default function Room({ roomId }: { roomId: string }) {
 function JoinedRoom({ roomId }: { roomId: string }) {
   const spectating = new URLSearchParams(location.search).get('watch') === '1';
   const [flipView, setFlipView] = useState(false);
-  const { room, error, canSpectate } = useRoom(roomId, spectating);
+  const { room, error, canSpectate, chat } = useRoom(roomId, spectating);
   const playerColor = useGameStore(state => state.playerColor);
   const opponent = room?.players.find(p => p.color !== playerColor);
   const pending = room?.pending;
@@ -113,11 +116,14 @@ function JoinedRoom({ roomId }: { roomId: string }) {
           {room?.status === 'active' && <ControlLabel control={room.clock?.control} />}
         </div>}
         <nav className="sound-nav">
-          {room?.allowSpectators && room.players.length === 2 && <InviteViewers id={room.id} />}
+          {room?.allowSpectators && room.players.length === 2 && <InviteViewers id={room.id} count={chat?.viewers ?? 0} />}
+          {spectating && room && <ViewerCount count={chat?.viewers ?? 0} />}
           {spectating && room && phase !== GamePhase.HERO_SELECTION &&
-            <button className="watch-tool" aria-pressed={flipView} onClick={() => setFlipView(!flipView)}>
-              <ArrowUpDown size={16} />翻转棋盘
+            <button className="watch-tool flip-watch" aria-label="翻转棋盘" title="翻转棋盘" aria-pressed={flipView} onClick={() => setFlipView(!flipView)}>
+              <ArrowUpDown size={16} /><span>翻转棋盘</span>
             </button>}
+          {room?.players.length === 2 && <RoomChat chat={chat} withViewers={spectating || !!room.allowSpectators}
+            timed={!!room.clock && phase === GamePhase.PLAYING} />}
           <SoundSettings />
           <a href="/" className="text-sm underline underline-offset-4" onClick={event => {
             if (!spectating && room?.status === 'active' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {

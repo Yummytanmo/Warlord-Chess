@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PlayerColor } from '../../types/game.js';
 import { controlIds } from './clock.js';
+import { maxChatLength, quickVoices, reactions } from './chat.js';
 import { playerKey } from '../player.js';
 
 const square = z.strictObject({ x: z.int().min(0).max(8), y: z.int().min(0).max(9) });
@@ -34,16 +35,28 @@ const identity = {
 const roomId = id;
 const entry = { ...identity, playerKey: z.string().regex(playerKey).optional() };
 const revision = z.int().nonnegative();
+const chatVersion = z.int().min(-1).optional();
+const secret = z.string().regex(/^[a-f0-9]{32}$/);
+const watcher = z.strictObject({ viewerId: secret, tabId: secret });
+const message = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('text'), text: z.string().trim().min(1).max(maxChatLength)
+    .regex(/^[^\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]+$/u).regex(/[^\s\p{Cf}]/u) }),
+  z.strictObject({ kind: z.literal('voice'), voice: z.literal(Object.keys(quickVoices) as (keyof typeof quickVoices)[]) }),
+  z.strictObject({ kind: z.literal('emoji'), emoji: z.literal(Object.keys(reactions) as (keyof typeof reactions)[]) }),
+]);
 export const commandSchema = z.discriminatedUnion('op', [
   z.strictObject({ ...entry, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
     color: z.enum(PlayerColor).optional(), timeControl: z.enum(controlIds).optional() }),
-  z.strictObject({ ...entry, op: z.literal('join'), roomId }),
-  z.strictObject({ op: z.literal('spectate'), roomId: z.uuid(), revision }),
+  z.strictObject({ ...entry, op: z.literal('join'), roomId, chatVersion }),
+  z.strictObject({ op: z.literal('spectate'), roomId: z.uuid(), revision, chatVersion,
+    watcher: watcher.extend({ leaving: z.literal(true).optional() }).optional() }),
+  z.strictObject({ op: z.literal('chat'), roomId: z.uuid(), message,
+    sender: z.union([z.strictObject({ sessionId: identity.sessionId }), watcher]) }),
   z.strictObject({ ...identity, op: z.literal('info'), roomId }),
   z.strictObject({ ...identity, op: z.literal('leave'), roomId, revision }),
   z.strictObject({ ...identity, op: z.literal('recall'), roomId }),
   z.strictObject({ ...identity, op: z.literal('resume'), roomId, token: z.string().regex(/^[\w-]{43}$/) }),
-  z.strictObject({ ...identity, op: z.literal('sync'), roomId, revision }),
+  z.strictObject({ ...identity, op: z.literal('sync'), roomId, revision, chatVersion }),
   z.strictObject({ ...identity, op: z.literal('act'), roomId, revision, action: actionSchema }),
 ]);
 

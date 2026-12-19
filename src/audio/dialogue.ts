@@ -1,8 +1,9 @@
 import { create } from 'zustand';
+import { quickVoices } from '@/lib/multiplayer/chat';
 import { lines, type Take, type VoiceKey } from './voiceLines';
 
 type Playing = { key: VoiceKey; take: Take };
-export type VoiceOptions = { take?: Take; skill?: boolean; nextHero?: string };
+export type VoiceOptions = { take?: Take; skill?: boolean; nextHero?: string; chat?: 'auto' | 'replay' };
 export const useSpeaking = create<{ line?: Playing }>(() => ({}));
 
 export function createDialogue(context: AudioContext, decode: (name: string) => Promise<AudioBuffer>) {
@@ -15,10 +16,13 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
   const lastTake = new Map<string, Take>();
   let current: { source: AudioBufferSourceNode; fade: GainNode } | undefined;
   let generation = 0;
+  let playing: 'hero' | 'chat' | undefined;
+  let queued: { key: string; time: number } | undefined;
   let lastSkill: { key: string; take?: Take; time: number } | undefined;
 
   function stop() {
     generation++;
+    playing = undefined;
     if (!current) return;
     const now = context.currentTime;
     current.fade.gain.setTargetAtTime(0, now, .007);
@@ -28,28 +32,44 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
     useSpeaking.setState({ line: undefined });
   }
 
-  async function play(key: string, { take, skill, nextHero }: VoiceOptions = {}) {
-    if (!Object.hasOwn(lines, key) || document.hidden) return;
+  function finish(nextHero?: string) {
+    playing = undefined;
+    if (nextHero) return void play(nextHero);
+    const pending = queued;
+    queued = undefined;
+    if (pending && performance.now() - pending.time < 8000) void play(pending.key, { chat: 'auto' });
+  }
+
+  async function play(key: string, { take, skill, nextHero, chat }: VoiceOptions = {}) {
+    if (!Object.hasOwn(chat ? quickVoices : lines, key) || document.hidden) return;
     const time = performance.now();
+    // Hold only the newest automatic reply while a hero is speaking. Explicit replay wins.
+    if (chat === 'auto' && playing === 'hero') {
+      queued = { key, time };
+      return;
+    }
     if (skill && lastSkill?.key === key && lastSkill.take === take && time - lastSkill.time < 5000) return;
 
     stop();
+    playing = chat ? 'chat' : 'hero';
+    if (chat) queued = undefined;
     const request = generation;
     const index = take ?? (lastTake.get(key) === 0 ? 1 : 0);
-    const name = 'voices/' + key + '-' + (index + 1);
+    const name = chat ? 'chat/' + key : 'voices/' + key + '-' + (index + 1);
     const loading = clips.get(name) ?? decode(name);
     clips.set(name, loading);
     try {
       const buffer = await loading;
-      if (generation !== request || document.hidden || context.state !== 'running' ||
-          (skill && performance.now() - time > 1800)) return;
+      if (generation !== request) return;
+      if (document.hidden || context.state !== 'running' ||
+          ((skill || chat === 'auto') && performance.now() - time > 1800)) return finish();
 
       const source = context.createBufferSource();
       const fade = context.createGain();
       source.buffer = buffer;
       source.connect(fade).connect(level);
       current = { source, fade };
-      lastTake.set(key, index);
+      if (!chat) lastTake.set(key, index);
       if (skill) lastSkill = { key, take, time };
       source.onended = () => {
         fade.disconnect();
@@ -57,27 +77,32 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
         current = undefined;
         backing.gain.setTargetAtTime(1, context.currentTime, .12);
         useSpeaking.setState({ line: undefined });
-        if (nextHero && request === generation) void play(nextHero);
+        finish(nextHero);
       };
       backing.gain.setTargetAtTime(.54, context.currentTime, .022);
       source.start(context.currentTime + (skill ? .11 : .04));
-      useSpeaking.setState({ line: { key: key as VoiceKey, take: index } });
+      if (!chat) useSpeaking.setState({ line: { key: key as VoiceKey, take: index } });
     } catch {
       clips.delete(name);
       if (request === generation) {
         stop();
-        if (nextHero) void play(nextHero);
+        finish(nextHero);
       }
     }
   }
 
   function volume(value: number) {
     level.gain.setTargetAtTime(value, context.currentTime, .012);
-    if (!value) stop();
+    if (!value) reset();
   }
   function reset() {
     stop();
+    queued = undefined;
     lastSkill = undefined;
   }
-  return { backing, play, reset, volume };
+  function stopChat() {
+    queued = undefined;
+    if (playing === 'chat') stop();
+  }
+  return { backing, play, reset, volume, stopChat };
 }

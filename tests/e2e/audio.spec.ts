@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openHome } from './home';
 import { clips } from '../../src/audio/clips';
+import { quickVoices } from '../../src/lib/multiplayer/chat';
 import { lines } from '../../src/audio/voiceLines';
 import { BOARD_WIDTH, gridToPixel } from '../../src/components/game/board/constants';
 
@@ -189,6 +190,21 @@ test('快速切换武将时，较晚加载的上一位武将不会打断当前�
   await (await finished).finished();
   await expect(button(page, '试听出场')).toHaveAttribute('data-playing', 'false');
   expect(await count('voice')).toBe(1);
+});
+
+test('房间快捷语音均可解码，有声音且不超过三秒', async ({ page }) => {
+  await openHome(page);
+  const invalid = await page.evaluate(async keys => {
+    const context = new AudioContext();
+    const bad: string[] = [];
+    for (const key of keys) {
+      const buffer = await context.decodeAudioData(await (await fetch('/audio/chat/' + key + '.mp3')).arrayBuffer());
+      if (buffer.duration > 3 || !buffer.getChannelData(0).some(v => Math.abs(v) > .1)) bad.push(key);
+    }
+    await context.close();
+    return bad;
+  }, Object.keys(quickVoices));
+  expect(invalid).toEqual([]);
 });
 
 test('所有武将与技能的两条台词均可在浏览器里解码', async ({ page }) => {
