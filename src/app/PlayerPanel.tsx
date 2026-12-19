@@ -2,11 +2,30 @@ import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Crown, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { cleanName, heroStages, allStages, type Ranking } from '@/lib/ai/campaign';
-import { getAllHeroes } from '@/lib/heroes';
+import { bosses } from '@/lib/ai/settings';
+import { getAllHeroes, getHeroById } from '@/lib/heroes';
 import { loadRanking, renamePlayer, syncPlayer, usePlayer } from '@/store/playerStore';
 import { Portrait } from '@/components/game/Portrait';
 import { PlayerAccess } from './PlayerAccess';
 import './campaign.css';
+
+function BattleSummary() {
+  const record = usePlayer(s => s.battles);
+  const rate = (wins: number, games: number) => games ? Math.round(100 * wins / games) + '%' : '—';
+  return <details className="battle-summary">
+    <summary>本机 AI 战绩<span>{record.games} 局 · 胜率 {rate(record.wins, record.games)}</span></summary>
+    <p>{record.wins} 胜 {record.games - record.wins - record.draws} 负 {record.draws} 和 · 最高 {record.best} 连胜 · 霸王 {record.masterWins} 胜</p>
+    <table className="rank-table">
+      <thead><tr><th>擂主</th><th>交手</th><th>获胜</th><th>胜率</th></tr></thead>
+      <tbody>{bosses.map(({ id }) => {
+        const { games, wins } = record.rivals[id];
+        return <tr key={id}><td>{getHeroById(id)!.name}</td><td>{games}</td><td>{wins}</td><td>{rate(wins, games)}</td></tr>;
+      })}</tbody>
+    </table>
+    <p>出战次数 · {getAllHeroes().map(h => h.name + ' ' + (record.heroes[h.id] ?? 0)).join('、')}</p>
+    <p className="profile-note">含自由对战和闯关，认输计负。仅存于本机当前档案，切换档案后重置，不影响闯关榜。</p>
+  </details>;
+}
 
 function Profile({ startBinding, bindOnly }: { startBinding: boolean; bindOnly: boolean }) {
   const { name, persistent, syncing, pending, error, progress } = usePlayer();
@@ -29,6 +48,7 @@ function Profile({ startBinding, bindOnly }: { startBinding: boolean; bindOnly: 
     </form>
     <p className="profile-note" role="status">{saved ? '昵称已保存。' : ''}最多 12 个字，在联机房间和闯关榜展示。</p>
     <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startBinding={startBinding} />
+    <BattleSummary />
     <div className="profile-total">
       <div><b>闯关进度</b><span>{cleared} / {total} 关</span></div>
       <progress aria-label="闯关进度" max={total} value={cleared} />

@@ -38,41 +38,45 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   await expect(dialog).toBeHidden();
 });
 
-test('读过旧公告仍能看到 v0.2，回看历史不改变最新公告的已读状态', async ({ page }) => {
+test('读过旧公告仍能看到最新测试版，回看历史不改变最新公告的已读状态', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', 'beta-ai-1'));
   await page.reload();
   const latest = page.getByRole('dialog', { name: '游戏公告' });
   const history = page.getByRole('dialog', { name: '历史公告' });
-  await expect(latest.getByText('v0.2')).toBeVisible();
-  await expect(latest.getByRole('heading', { name: '新增 AI 对战' })).toBeVisible();
-  await expect(latest).not.toContainText(/测试版|修复|修正|徽记|画像|立绘/);
-  await expect(latest.getByText('镜像对战')).toBeVisible();
+  await expect(latest.getByText('v' + release.version)).toBeVisible();
+  await expect(latest.getByRole('heading', { name: '测试版 群雄逐鹿' })).toBeVisible();
+  await expect(latest).toContainText('126 关');
+  await expect(latest.getByText('本机战绩')).toBeVisible();
   await latest.getByRole('button', { name: '历史公告' }).click();
   await history.getByText('AI 对战（测试版）').click();
   await expect(history.getByText(/挑战项羽、刘邦、虞姬/)).toBeVisible();
   await history.locator('summary').filter({ hasText: '虞姬登场' }).click();
-  await expect(history.getByText(/己子被吃后/)).toBeVisible();
+  await expect(history.getByText(/己子被吃后，可在其初始空位种花/)).toBeVisible();
   expect(await history.locator('.sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await history.getByRole('button', { name: '返回最新公告' }).click();
-  await expect(latest.getByText('v0.2')).toBeInViewport();
+  await expect(latest.getByText('v' + release.version)).toBeInViewport();
   await latest.getByRole('button', { name: '历史公告' }).click();
   await history.getByRole('button', { name: '知道了' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: '公告与反馈' }).click();
-  await expect(latest.getByText('v0.2')).toBeVisible();
+  await expect(latest.getByText('v' + release.version)).toBeVisible();
 });
 
-test('v0.2 已读玩家可在公告内展开武将更新日志，版本和已读标记保持不变', async ({ page }) => {
+test('已读玩家可在历史公告内展开武将更新日志，版本和已读标记保持不变', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => localStorage.setItem('warlord-chess.announcement', '0.2-ai'));
+  await page.addInitScript(id => localStorage.setItem('warlord-chess.announcement', id), release.id);
   await page.goto('/');
   await page.getByRole('button', { name: '公告与反馈' }).click();
-  const dialog = page.getByRole('dialog', { name: '游戏公告' });
-  await expect(dialog.getByText('v0.2')).toBeVisible();
+  await page.getByText('更新日志', { exact: true }).click();
+  await expect(page.getByText('樊哙 · 舞剑')).toBeVisible();
+  await expect(page.getByText('韩信 · 点兵')).toBeVisible();
+  await page.getByRole('button', { name: '历史公告' }).click();
+  const dialog = page.getByRole('dialog', { name: '历史公告' });
+  await dialog.locator('summary').filter({ hasText: '武将闯关' }).click();
   const toggle = dialog.locator('summary').filter({ hasText: '更新日志' });
   await expect(dialog.getByText('韩信 · 益善')).toBeHidden();
   await toggle.click();
@@ -83,7 +87,7 @@ test('v0.2 已读玩家可在公告内展开武将更新日志，版本和已读
   await toggle.click();
   await expect(dialog.getByText('虞姬 · 花魂')).toBeHidden();
   await dialog.getByRole('button', { name: '知道了' }).click();
-  expect(await page.evaluate(() => localStorage.getItem('warlord-chess.announcement'))).toBe('0.2-ai');
+  expect(await page.evaluate(() => localStorage.getItem('warlord-chess.announcement'))).toBe(release.id);
 });
 
 test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ page }) => {

@@ -30,9 +30,9 @@
 | 想怎么玩 | 操作 |
 | --- | --- |
 | 两人共用一台设备 | 点「同屏对弈」，依次为红、黑双方选将，点「开始游戏」。 |
-| 武将闯关 | 点「AI 对战」→「闯关模式」。七位武将各有九关，胜绩可登首页「闯关榜」。[关卡和排名规则](docs/ai-battle.md#武将闯关) |
+| 武将闯关 | 点「AI 对战」→「闯关模式」。七位武将各有 18 关，共 126 关，胜绩可登首页「闯关榜」。[关卡和排名规则](docs/ai-battle.md#武将闯关) |
 | 保存玩家档案 | 游客可直接开局、闯关和上榜。换设备前，在「玩家档案」绑定邮箱或保存恢复码。支持验证码和密码登录。[邮箱设置与档案恢复](docs/email-login.md) |
-| 自由对战 | 点「AI 对战」，挑战项羽、刘邦或虞姬。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
+| 自由对战 | 点「AI 对战」，挑战项羽、刘邦、虞姬、韩信、张良或樊哙。每位都有新手、普通、困难、霸王四档。七位武将任选，也能和擂主选同一位武将打镜像战。[玩法与棋例](docs/ai-battle.md) |
 | 邀请朋友联机 | 房主选执方和用时，将邀请链接、二维码或六位房间码发给好友。双方确认武将后开局，红方先走，黑方视角自动翻转。 |
 | 邀请好友观战 | 建房时可关闭观战。双方入座后点「邀请观战」分享链接或二维码。满员时持完整房间链接也可进入观战，六位房间码仅用于入座。观众可翻转棋盘、查看技能与棋谱，重开后可继续观看。 |
 | 先熟悉武将 | 打开「武将图鉴」点头像试听出场台词，再点一次换一句。也可以单独试听技能语音。 |
@@ -60,7 +60,7 @@
 | --- | --- | --- |
 | [项羽](docs/hero-skills.md#项羽) | 背水、霸王 | 中兵直过河，下回合先吃卒再横移。 |
 | [刘邦](docs/hero-skills.md#刘邦) | 更衣、亲征、鸿门 | 先走将出宫，下一回合走棋前用「亲征」把敌将拉出九宫。拉后两将照面则不能发动。 |
-| [韩信](docs/hero-skills.md#韩信) | 点兵、用兵、益善 | 吃掉敌方非转化兵卒或己方车马炮被吃可得兵符。直接移除不计。满五符清线布兵。 |
+| [韩信](docs/hero-skills.md#韩信) | 点兵、用兵、益善 | 开局只留中兵，得两枚兵符。吃掉敌方非转化兵卒或己方车马炮被吃可得兵符。直接移除不计。满五符清线布兵。 |
 | [萧何](docs/hero-skills.md#萧何) | 月下、成也、败也 | 「月下」两子归位时选定一枚非车棋子。此后只有它吃子才能触发「成也」，再移动一步。 |
 | [张良](docs/hero-skills.md#张良) | 运筹、决胜、拾履 | 用「决胜」先走将，再用「运筹」挪开挡路的非车棋子，仍保留正常行动。 |
 | [樊哙](docs/hero-skills.md#樊哙) | 舞剑、护主、赐爵 | 用「舞剑」同时移除双方各一枚同名棋子，拆掉对方的炮架。 |
@@ -92,7 +92,7 @@ npm run dev
 | --- | --- |
 | 页面与棋盘 | [React 入口](src/main.tsx) · [首页和房间](src/app) · [Konva 棋盘](src/components/game/board) |
 | 共享棋规 | [回合与胜负](src/lib/gameManager.ts) · [走法校验](src/lib/moveValidator.ts) · [武将定义](src/lib/heroes.ts) · [技能结算](src/lib/skillEngine.ts) |
-| 本地 AI | [擂主与难度](src/lib/ai/settings.ts) · [合法操作](src/lib/ai/actions.ts) · [搜索与评分](src/lib/ai/search.ts) · [电脑回合](src/components/game/AiTurn.tsx) |
+| 本地 AI | [擂主与难度](src/lib/ai/settings.ts) · [合法操作](src/lib/ai/actions.ts) · [搜索](src/lib/ai/search.ts) · [评分](src/lib/ai/evaluation.ts) · [电脑回合](src/components/game/AiTurn.tsx) |
 | 闯关与排行 | [关卡定义](src/lib/ai/campaign.ts) · [玩家档案](src/store/playerStore.ts) · [棋谱校验](server/leaderboard.ts) · [成绩存储](server/boardStore.ts) |
 | 双人联机 | [客户端状态](src/store/gameStore.ts) · [请求协议](src/lib/multiplayer/protocol.ts) · [服务端校验](server/actions.ts) · [房间存储](server/roomStore.ts) |
 | 美术与声音 | [图像和字体](public/art) · [武将台词](src/audio/voiceLines.ts) · [技能音画触发](src/effects/skillCue.ts) · [音频文件](public/audio) |

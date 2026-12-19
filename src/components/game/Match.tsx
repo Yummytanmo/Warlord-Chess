@@ -146,7 +146,7 @@ export function Match({ flipView = false }: { flipView?: boolean }) {
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
-        <h1 className="brush">{ai?.campaign ? '闯关 · ' + levels[ai.difficulty].name : '楚汉棋战'}</h1>
+        <h1 className="brush">{ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : '楚汉棋战'}</h1>
         <div className="sound-nav"><Guide /><SoundSettings /></div>
       </header>}
       <section className={'match' + (finished ? ' finished' : '')}>

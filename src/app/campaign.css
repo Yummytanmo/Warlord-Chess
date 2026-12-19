@@ -234,3 +234,8 @@
 .email-form button:disabled { opacity: .6; }
 .save-prompt { font-size: 12px; color: var(--muted-ink); }
 .save-prompt button { text-decoration: underline; text-underline-offset: 3px; }
+.battle-summary { margin-top: 16px; font-size: 14px; }
+.battle-summary summary { cursor: pointer; font-weight: 700; }
+.battle-summary summary span { float: right; color: #255449; }
+.battle-summary p { margin-top: 10px; line-height: 1.7; }
+.battle-summary table { margin-top: 8px; }

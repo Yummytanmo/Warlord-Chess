@@ -1,16 +1,14 @@
 import { PieceType as P, type GameState, type Move, type Player, type SkillTarget, type TurnState } from '../types/game.js';
-import { isHanxinMirrorOpening } from './heroes.js';
 import { alignment, chengyeCandidates, homeOf, kingOf } from './skillTargets.js';
 import { addPiece, enqueue, onCapture, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
-  const keepCenterPawn = isHanxinMirrorOpening(state);
   for (const player of state.players) {
     if (player.hero.id !== 'hanxin') continue;
     (state.markers ??= {})[player.color] = 2;
     // 未上阵的兵不算阵亡，也不触发「益善」。
     for (const piece of player.pieces) {
-      if (piece.type === P.PAWN && !(keepCenterPawn && piece.position.x === 4)) relocate(state, piece);
+      if (piece.type === P.PAWN && piece.position.x !== 4) relocate(state, piece);
     }
     player.pieces = player.pieces.filter(piece => piece.isAlive);
   }

@@ -66,7 +66,14 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
             </div>
             {!campaign && <>
               <section aria-label="选择擂主">
-                <h3>选择擂主<small>{bosses.find(b => b.id === boss)?.tactic}</small></h3>
+                <h3>选择擂主<small>{bosses.find(b => b.id === boss)?.tactic}</small>
+                  <button className="roll-boss" onClick={() => {
+                    const others = bosses.filter(b => b.id !== boss);
+                    const chosen = others[Math.floor(Math.random() * others.length)];
+                    setBoss(chosen.id);
+                    playVoice(chosen.id);
+                  }}><Shuffle size={14} />随机擂主</button>
+                </h3>
                 <div className="ai-bosses">
                   {bosses.map(({ id, style }) => {
                     const hero = getHeroById(id)!;

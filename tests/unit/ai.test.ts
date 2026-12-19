@@ -106,13 +106,14 @@ describe('难度梯度', () => {
   const first = { action: move(1, 9, 2, 7), score: 400 };
   const second = { action: move(7, 9, 6, 7), score: 200 };
   it.each([
-    ['novice', 2, .5], ['normal', 2, .2], ['hard', 4, .2], ['master', 4, 0],
-  ] as const)('%s 只在分差不超过一个士时按概率选第二名', (level, depth, chance) => {
+    ['novice', 2, .5], ['normal', 2, .2], ['hard', 4, .1], ['master', 6, 0],
+  ] as const)('%s 只在分差不超过对应阈值时按概率选第二名', (level, depth, chance) => {
+    const near = { ...second, score: first.score - levels[level].gap };
     expect(levels[level].depth).toBe(depth);
-    expect(pickMove(first, second, level, () => chance)).toBe(first.action);
-    expect(pickMove(first, second, level, () => 0)).toBe(chance ? second.action : first.action);
-    if (chance) expect(pickMove(first, second, level, () => chance - .001)).toBe(second.action);
-    expect(pickMove(first, { ...second, score: 199 }, level, () => 0)).toBe(first.action);
+    expect(pickMove(first, near, level, () => chance)).toBe(first.action);
+    expect(pickMove(first, near, level, () => 0)).toBe(chance ? second.action : first.action);
+    if (chance) expect(pickMove(first, near, level, () => chance - .001)).toBe(second.action);
+    expect(pickMove(first, { ...second, score: near.score - 1 }, level, () => 0)).toBe(first.action);
   });
 });
 
@@ -221,7 +222,8 @@ describe('本地 AI 对战', () => {
     store().surrender();
     store().request('swap');
     expect(store().ai).toMatchObject({ color: BLACK, heroId: id, boss: id });
-    expect(store().playAi(board(), move(0, 6, 0, 5))).toBe(true);
+    expect(store().playAi(board(), move(4, 6, 4, 5))).toBe(true);
+    if (board().turnState?.phase === 'end') expect(store().playAi(board(), { type: 'skip' })).toBe(true);
     expect(board().currentPlayer).toBe(BLACK);
   });
 

@@ -5,7 +5,7 @@ import { ConfirmAction } from './RequestDialog';
 import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, type Move } from '@/types/game';
-import { levels } from '@/lib/ai/settings';
+import { levels, type Difficulty } from '@/lib/ai/settings';
 import { currentStage, heroStages, nextStage } from '@/lib/ai/campaign';
 import { getHeroById } from '@/lib/heroes';
 import { usePlayer, syncPlayer } from '@/store/playerStore';
@@ -35,6 +35,8 @@ export function GameStatus({ className = '', spectating = false }: { className?:
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
   const stage = ai && currentStage(ai);
+  const tiers = Object.keys(levels) as Difficulty[];
+  const harder = ai && tiers[tiers.indexOf(ai.difficulty) + 1];
   const playing = gamePhase === GamePhase.PLAYING;
   const guardReset = playing && (!playerColor || !!ai) && !!(gameState.canUndo || moveHistory.length);
   const loser = (playerColor || currentPlayer) === PlayerColor.RED ? '红方' : '黑方';
@@ -96,6 +98,9 @@ export function GameStatus({ className = '', spectating = false }: { className?:
         <ConfirmAction title="重开" detail="清空本局棋谱，保留双方武将，由红方先行。" required={guardReset} onConfirm={() => request('restart')}>
           <RotateCcw />{stage && !playing ? '再战本关' : ai && !playing ? '再来一局' : '重开'}
         </ConfirmAction>
+        {ai && !stage && !playing && harder && <button onClick={() => useGameStore.getState().startAiGame({ ...ai, difficulty: harder })}>
+          <Trophy />挑战{levels[harder].name}
+        </button>}
         {ai && !stage && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
         <ConfirmAction title={stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
           detail={stage ? '结束当前对局，已通关的记录会保留。' : ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
@@ -115,7 +120,7 @@ function CampaignResult({ won, draw, steps }: { won: boolean; draw: boolean; ste
   const next = nextStage(ai.heroId, progress, stage);
   const waiting = pending.some(v => v.stage === stage.key);
   return <section className="campaign-result">
-    <h3 className="brush">{won ? next ? '闯关成功' : '九关全胜' : draw ? '和棋' : '挑战未果'}</h3>
+    <h3 className="brush">{won ? next ? '闯关成功' : '全关制霸' : draw ? '和棋' : '挑战未果'}</h3>
     <p>{getHeroById(ai.heroId)!.name} · 已过 {cleared} 关{won && ' · 本局 ' + steps + ' 步'}</p>
     {won && <small role="status">{waiting ? syncing ? '正在同步…' : persistent ? '已存本机，待同步' : '尚未同步，请在离开前重试' : '最佳 ' + progress[stage.key] + ' 步 · 已同步'}</small>}
     {won && waiting && !syncing && <button className="sync-retry" onClick={() => void syncPlayer()}>重试同步</button>}

@@ -1,3 +1,4 @@
+import { relocate } from '@/lib/pieceEffects';
 import { expect, it } from 'vitest';
 import { startGame } from '../helpers/game';
 
@@ -18,6 +19,7 @@ it('tracks 舞剑 separately per player and resets it on restart', () => {
 
 it('护主 only triggers on an actual attack on the king and unlocks 赐爵 for either side', () => {
   const { game, state, move, skill } = startGame('hanxin', 'fankuai');
+  relocate(state, state.board.getPiece({ x: 4, y: 6 })!);
   const cannon = state.players[0].pieces[9];
   state.board.setPiece(cannon.position, null);
   state.board.setPiece({ x: 4, y: 7 }, cannon);
@@ -44,4 +46,24 @@ it('舞剑 can expose facing kings at the end of the turn', () => {
   const next = skill('fankuai_wujian', { pieceIds: ['red-pawn-13', 'black-pawn-13'] });
   expect(next.currentPlayer).toBe('black');
   expect(next.board.getAllPieces()).toHaveLength(30);
+});
+
+it('首步前不能同时移除双方中兵，其他兵仍可选，重开后恢复限制', () => {
+  const { game, state } = startGame('fankuai', 'fankuai');
+  const id = 'fankuai_wujian';
+  const target = { pieceIds: ['red-pawn-13', 'black-pawn-13'] };
+  expect(game.getSkillTargets(state, id)).not.toContainEqual(target);
+  expect(game.useSkill({ ...state, actionCount: 2 }, 'player1', id, target).success).toBe(false);
+  expect(game.getSkillTargets(state, id)).toContainEqual({ pieceIds: ['red-pawn-13', 'black-pawn-11'] });
+  expect(game.getSkillTargets(state, id)).toContainEqual({ pieceIds: ['red-pawn-12', 'black-pawn-13'] });
+  expect(game.useSkill(game.restartGame(state.players), 'player1', id, target).success).toBe(false);
+});
+
+it('红方先跳马后，黑方樊哙可以立即舞剑清中兵再飞将取胜', () => {
+  const { game, skill, move } = startGame('liubang', 'fankuai');
+  const opening = move({ x: 1, y: 9 }, { x: 2, y: 7 });
+  const target = { pieceIds: ['black-pawn-13', 'red-pawn-13'] };
+  expect(game.getSkillTargets(opening, 'fankuai_wujian')).toContainEqual(target);
+  skill('fankuai_wujian', target);
+  expect(move({ x: 4, y: 0 }, { x: 4, y: 9 }).winner).toBe('black');
 });

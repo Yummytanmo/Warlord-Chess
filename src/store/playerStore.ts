@@ -1,3 +1,5 @@
+import { addBattle, readRecord, type BattleRecord } from '@/lib/ai/record';
+import type { AiSettings } from '@/lib/ai/settings';
 import { create } from 'zustand';
 import { boardPath, cleanName, allStages, type Ranking, type Progress, type Victory } from '@/lib/ai/campaign';
 import { playerKey, normalizeCode, validCode, type PlayerProfile, type EmailAction } from '@/lib/player';
@@ -5,6 +7,7 @@ import { playerKey, normalizeCode, validCode, type PlayerProfile, type EmailActi
 const storageKey = 'warlord-chess.player.v1';
 
 interface PlayerData {
+  battles: BattleRecord;
   key: string;
   name: string;
   progress: Progress;
@@ -31,14 +34,14 @@ function read(): PlayerData | undefined {
       if (Number.isInteger(steps) && steps > 0 && steps <= 200) progress[key] = steps;
     }
     const pending = data.pending.filter((entry: Victory) => Object.hasOwn(progress, entry?.stage) && Array.isArray(entry?.actions));
-    return { key: data.key, name: cleanName(data.name), rename: !!data.rename, progress, pending,
+    return { battles: readRecord(data.battles), key: data.key, name: cleanName(data.name), rename: !!data.rename, progress, pending,
       emailBound: !!data.emailBound, backedUp: !!data.backedUp };
   } catch { return undefined; }
 }
 
-function write({ key, name, progress, pending, rename, emailBound, backedUp }: PlayerData) {
+function write({ battles, key, name, progress, pending, rename, emailBound, backedUp }: PlayerData) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ key, name, progress, pending, rename, emailBound, backedUp }));
+    localStorage.setItem(storageKey, JSON.stringify({ battles, key, name, progress, pending, rename, emailBound, backedUp }));
     return true;
   } catch { return false; }
 }
@@ -46,7 +49,7 @@ function write({ key, name, progress, pending, rename, emailBound, backedUp }: P
 function guest(): PlayerData {
   const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
   const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString(16).padStart(4, '0');
-  return { key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, emailBound: false, backedUp: false };
+  return { battles: readRecord(), key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, emailBound: false, backedUp: false };
 }
 
 const initial = read() ?? guest();
@@ -58,6 +61,10 @@ const player = usePlayer.getState;
 function update(changes: Partial<PlayerData>) {
   const persistent = write({ ...player(), ...changes });
   usePlayer.setState({ ...changes, persistent });
+}
+
+export function recordBattle(ai: AiSettings, result: 'win' | 'draw' | 'loss') {
+  update({ battles: addBattle(player().battles, ai, result) });
 }
 
 class InvalidRecord extends Error {}
@@ -190,7 +197,8 @@ function switchProfile(data: PlayerData) {
 async function signIn(request: object) {
   const { key, name, progress, emailBound, backedUp, issue } = await post(request, 25000);
   if (!playerKey.test(key) || !name || !progress) throw Error('档案读取失败，请重试。');
-  switchProfile({ key, name, progress, emailBound, backedUp, pending: [], rename: false });
+  const battles = 'op' in request && request.op === 'bindEmail' ? player().battles : readRecord();
+  switchProfile({ battles, key, name, progress, emailBound, backedUp, pending: [], rename: false });
   return issue as string | undefined;
 }
 

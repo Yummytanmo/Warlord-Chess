@@ -11,12 +11,12 @@ const key = () => crypto.randomUUID().replaceAll('-', '').repeat(2);
 const win = { op: 'win', key: key(), stage: 'liubang/xiangyu/normal', name: '棋友甲', actions };
 
 describe('武将闯关', () => {
-  it('七位武将独立闯三条路线，同一擂主按普通、困难、霸王依次解锁', () => {
-    expect(allStages()).toHaveLength(63);
+  it('七位武将独立闯六条路线，同一擂主按普通、困难、霸王依次解锁', () => {
+    expect(allStages()).toHaveLength(126);
     for (const { id } of getAllHeroes()) {
       const route = heroStages(id);
-      expect(route).toHaveLength(9);
-      expect(route.filter(s => unlocked(s, {})).map(s => s.boss)).toEqual(['xiangyu', 'liubang', 'yuji']);
+      expect(route).toHaveLength(18);
+      expect(route.filter(s => unlocked(s, {})).map(s => s.boss)).toEqual(['xiangyu', 'liubang', 'yuji', 'hanxin', 'zhangliang', 'fankuai']);
       const progress = { [route[0].key]: 15 };
       expect(nextStage(id, progress)).toBe(route[1]);
       expect(unlocked(route[2], progress)).toBe(false);
@@ -148,3 +148,12 @@ for (const store of boards) {
     expect(results.filter(Boolean)).toEqual([await store.emailOwner(hash)]);
   });
 }
+
+it('闯关榜拒绝首步前舞剑清中兵后飞将的棋谱', async () => {
+  const actions = [
+    { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } },
+    move(4, 9, 4, 0),
+  ];
+  expect(await leaderboard(new MemoryBoard(), { ...win, stage: 'fankuai/xiangyu/normal', actions }))
+    .toHaveProperty('error', '通关棋谱未通过校验');
+});

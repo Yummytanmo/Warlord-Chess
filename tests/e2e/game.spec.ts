@@ -36,7 +36,7 @@ test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换�
   await openHome(page);
   await button(page, 'AI 对战').click();
   await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
-  for (const name of ['项羽', '刘邦', '虞姬']) {
+  for (const name of ['韩信', '张良', '樊哙', '项羽', '刘邦', '虞姬']) {
     await button(page, name).click();
     await button(page, '擂主' + name).click();
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
@@ -804,7 +804,7 @@ test('手机查看武将，取消选点，再点兵、换位和悔棋', async ({
   await button(page, '悔棋').click();
   await expect(page.getByText('兵符 × 2')).toBeVisible();
   await button(page, '技能说明').click();
-  await expect(page.getByText(/开局无兵/)).toBeVisible();
+  await expect(page.getByText(/开局只留中兵/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
@@ -1039,4 +1039,58 @@ test('对手无需展开武将就能看到韩信兵符，点兵、失马和刷�
   await black.reload();
   await check(1);
   await black.close();
+});
+
+test('新擂主、随机抽取、升难度和个人战绩可在手机上使用', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await openHome(page);
+  await button(page, 'AI 对战').click();
+  await button(page, '随机擂主').click();
+  await expect(button(page, '擂主项羽')).toHaveAttribute('aria-pressed', 'false');
+  await button(page, '擂主韩信').click();
+  await button(page, '黑方后手').click();
+  await button(page, '新手').click();
+  await button(page, '开始挑战').click();
+  await expect(page.getByText('您的回合 · 黑方')).toBeVisible({ timeout: 12000 });
+  await button(page, '认输').click();
+  await button(page, '确认认输').click();
+  await button(page, '挑战普通').click();
+  await expect(page.getByRole('heading', { name: 'AI · 普通', level: 1 })).toBeVisible();
+  await page.reload();
+  await button(page, '玩家档案').click();
+  const record = page.locator('.battle-summary');
+  await record.locator('summary').click();
+  await expect(record).toContainText('0 胜 1 负 0 和');
+  await expect(record.getByRole('row').filter({ hasText: '韩信' }).locator('td')).toHaveText(['韩信', '1', '0', '0%']);
+});
+
+test('开局舞剑选中己方中兵后，对面只可选其余四卒', async ({ page }) => {
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '樊哙').click();
+  await button(page, '项羽').click();
+  await button(page, '开始游戏').click();
+  await page.getByRole('button', { name: /舞剑/ }).click();
+  await square(page, 4, 6);
+  await expect(page.locator('.stone.target')).toHaveCount(4);
+  await expect(page.getByText(/选择对方兵卒，全局首步前/).first()).toBeVisible();
+  await square(page, 2, 3);
+  await expect(page.getByText('樊哙 · 舞剑')).toBeVisible();
+});
+
+test('红方先跳马后，黑方樊哙可以舞剑移除双方中兵并飞将', async ({ page }) => {
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '刘邦').click();
+  await button(page, '樊哙').click();
+  await button(page, '开始游戏').click();
+  await square(page, 1, 9);
+  await square(page, 2, 7);
+  await page.getByRole('button', { name: /舞剑/ }).click();
+  await square(page, 4, 3);
+  await expect(page.locator('.stone.target')).toHaveCount(5);
+  await square(page, 4, 6);
+  await square(page, 4, 0);
+  await square(page, 4, 9);
+  await expect(page.getByText('黑方获胜')).toBeVisible();
 });

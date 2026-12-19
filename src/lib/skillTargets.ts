@@ -111,7 +111,10 @@ export function skillTargets(state: GameState, player: Player, id: string): Skil
     }
     case 'fankuai_wujian': {
       const enemy = state.players.find(p => p !== player)!.pieces;
-      return live.filter(p => p.type !== P.KING).flatMap(p => enemy.filter(q => q.isAlive && q.type === p.type)
+      // The restriction ends with the first actual move by either side.
+      const opening = state.moveHistory.length === 0;
+      return live.filter(p => p.type !== P.KING).flatMap(p => enemy.filter(q => q.isAlive && q.type === p.type &&
+        !(opening && p.type === P.PAWN && p.position.x === 4 && q.position.x === 4))
         .map(q => ({ pieceIds: [p.id, q.id] })));
     }
     case 'fankuai_cijue':

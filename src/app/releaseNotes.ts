@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
 const logo = '/art/logo.svg?v=2';
@@ -39,6 +39,55 @@ type Release = typeof debut & {
 // Prepend a new release to open it automatically. In-version changes go in its changelog.
 export const [release, ...pastReleases]: Release[] = [
   {
+    id: '0.4-beta-1',
+    version: '0.4 β',
+    date: '2026-12-19',
+    feature: {
+      tag: '测试版',
+      title: '群雄逐鹿',
+      image: logo,
+      description: '韩信、张良、樊哙加入擂台。七位武将各有 18 关，共 126 关，原有闯关记录保留。',
+    },
+    updates: [
+      { icon: Swords, title: '擂主应战', text: '更会防项羽连走、张良连招和樊哙换子。' },
+      { icon: Gauge, title: '自由对战', text: '可随机挑选擂主，局后可直接挑战更高难度。' },
+      { icon: Trophy, title: '本机战绩', text: '在玩家档案查看胜率、最高连胜和各擂主交手记录。' },
+    ],
+    changelog: [{
+      date: '2026-12-19',
+      title: '开局规则',
+      items: [
+        { icon: Flag, title: '韩信 · 点兵', text: '无论先后手，韩信开局只留中兵，仍有两枚兵符。双韩信对局中，红方首手仍不能吃将。' },
+        { icon: Flag, title: '樊哙 · 舞剑', text: '全局首步前不能同时移除双方中兵。红方走出第一步后，双方都可正常发动。' },
+      ],
+    }],
+  },
+  {
+    id: '0.3-campaign',
+    version: '0.3',
+    date: '2026-12-17',
+    feature: {
+      tag: '新玩法',
+      title: '武将闯关',
+      image: '/art/river.webp',
+      description: '从「AI 对战」进入「闯关模式」。七位武将各有九关，共 63 关。',
+    },
+    updates: [
+      { icon: Swords, title: '挑战擂主', text: '项羽、刘邦、虞姬各守普通、困难、霸王三关。每局可悔棋两次。' },
+      { icon: Trophy, title: '闯关榜', text: '总榜和武将榜先比通关数，再比总步数。每关只计最少步数。' },
+      { icon: UserRound, title: '玩家档案', text: '游客也能上榜。换设备前记得绑定邮箱或保存恢复码。' },
+    ],
+    changelog: [{
+      date: '2026-12-17',
+      title: '武将调整',
+      items: [
+        { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃时，每枚得一符。清线、弃子等移除不再给兵符。' },
+        { icon: Flower2, title: '虞姬 · 花魂', text: '己子被吃后，可在己方任一同名棋子的原位种花。点选棋盘上的空位即可，已有花的位置不能再种。' },
+        { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有标有「成」的棋子吃子后可再移动一步。' },
+      ],
+    }],
+  },
+  {
     id: '0.2-ai',
     version: '0.2',
     date: '2026-12-16',
@@ -53,15 +102,6 @@ export const [release, ...pastReleases]: Release[] = [
       { icon: Swords, title: '镜像对战', text: '七位武将任选。可与擂主选同一位，双方技能独立结算。' },
       { icon: ArrowLeftRight, title: '自由练习', text: '自选红黑或随机执方，不限时，可悔棋，局后还能换边再战。' },
     ],
-    changelog: [{
-      date: '2026-12-17',
-      title: '武将调整',
-      items: [
-        { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃时，每枚得一符。清线、弃子等移除不再给兵符。' },
-        { icon: Flower2, title: '虞姬 · 花魂', text: '己子被吃后，可在己方任一同名棋子的原位种花。点选棋盘上的空位即可，已有花的位置不能再种。' },
-        { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有标有「成」的棋子吃子后可再移动一步。' },
-      ],
-    }],
   },
   beta,
   debut,
