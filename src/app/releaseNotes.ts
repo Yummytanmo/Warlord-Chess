@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioLines, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
 const logo = '/art/logo.svg?v=2';
@@ -44,9 +44,9 @@ export const [release, ...pastReleases]: Release[] = [
     date: '2026-12-19',
     feature: {
       tag: '测试版',
-      title: '群雄逐鹿',
+      title: '三位新擂主',
       image: logo,
-      description: '韩信、张良、樊哙加入擂台。七位武将各有 18 关，共 126 关，原有闯关记录保留。',
+      description: '韩信、张良、樊哙加入擂台。擂主增至 6 位，每位武将可闯 18 关，共 126 关，保留原有进度。',
     },
     updates: [
       { icon: Swords, title: '擂主应战', text: '更会防项羽连走、张良连招和樊哙换子。' },
@@ -55,10 +55,15 @@ export const [release, ...pastReleases]: Release[] = [
     ],
     changelog: [{
       date: '2026-12-19',
-      title: '开局规则',
+      title: '武将与观战',
       items: [
         { icon: Flag, title: '韩信 · 点兵', text: '无论先后手，韩信开局只留中兵，仍有两枚兵符。双韩信对局中，红方首手仍不能吃将。' },
         { icon: Flag, title: '樊哙 · 舞剑', text: '全局首步前不能同时移除双方中兵。红方走出第一步后，双方都可正常发动。' },
+        { icon: Flower2, title: '虞姬 · 花魂', text: '仅己子被吃时可种花。「忠贞」结算后，可任选己方同名棋子的原位，须无子、无花。敌子经过或落在花上，花就消失，敌炮越过也算。' },
+        { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃，每枚得一枚兵符。「舞剑」、清线、弃子等直接移除不计。' },
+        { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有它吃子后可再走一步，不能再吃。双车归位时均不获「成也」。' },
+        { icon: Swords, title: '将帅照面', text: '将帅照面不会自动判负。同列且中间无子时，可直接飞将吃掉对方将帅，被「亲征」锁住也能飞将。' },
+        { icon: Eye, title: '好友观战', text: '双方入座后，点「邀请观战」分享链接或二维码。好友也可用完整房间链接观战，六位房间码仅用于入座。建房时可关闭观战。' },
       ],
     }],
   },

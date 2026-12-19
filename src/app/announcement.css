@@ -134,12 +134,14 @@
   .bulletin .sheet-body { padding-top: 10px; }
   .release-feature > div { width: 65%; padding: 14px 0 14px 12px; }
   .release-feature h3 { gap: 6px; }
-  .release-feature h3 .brush { font-size: clamp(21px, 6vw, 27px); }
+  .release-feature h3 .brush { font-size: clamp(20px, 6vw, 27px); }
   .release-feature p { font-size: 13px; line-height: 1.55; }
   .release-heading { margin: 12px 0 6px; }
   .release-changes { gap: 8px; }
   .release-changes li { font-size: 13px; gap: 0 5px; }
   .release-changes strong { white-space: nowrap; }
+  .release-log .release-changes li { grid-template-columns: auto 1fr; }
+  .release-log .release-changes span { grid-column: 2; text-wrap: pretty; }
   .feedback-group { margin-top: 12px; gap: 10px; padding: 10px; font-size: 13px; }
   .feedback-group > svg { width: min(26vw, 111px); flex-shrink: 0; }
   .group-number, .group-number button { gap: 3px; }
