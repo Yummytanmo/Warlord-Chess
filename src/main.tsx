@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
 import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import Home from './app/Home';
 import Room from './app/Room';
 import { installGameAudio } from './audio/gameAudio';
@@ -32,7 +33,10 @@ function App() {
     <>
       <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
       {roomId ? <Room key={roomId} roomId={roomId} /> : <Home openRoom={openRoom} />}
-      {import.meta.env.GAME_STATS && <Analytics beforeSend={redactTelemetryUrl} />}
+      {import.meta.env.GAME_STATS && <>
+        <Analytics beforeSend={redactTelemetryUrl} />
+        <SpeedInsights beforeSend={redactTelemetryUrl} />
+      </>}
     </>
   );
 }
