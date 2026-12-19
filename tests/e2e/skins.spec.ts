@@ -35,7 +35,7 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
   await button(page, '使用「赤金玄玉」').click();
   await expect(button(page, '正在使用')).toBeDisabled();
   await button(page, '关闭').click();
-  await page.getByRole('checkbox', { name: '今天不再弹出' }).check();
+  await page.getByRole('checkbox', { name: '不再提醒' }).check();
   await button(page, '知道了').click();
   await page.reload();
   await expect(button(page, '玩家档案')).toBeVisible();

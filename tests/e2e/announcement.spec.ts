@@ -29,7 +29,7 @@ test('默认每次进入都展示，支持复制群号、手动重看和取消�
   await dialog.getByRole('button', { name: '知道了' }).click();
   await page.reload();
   await expect(dialog).toBeVisible();
-  const mute = dialog.getByRole('checkbox', { name: '今天不再弹出' });
+  const mute = dialog.getByRole('checkbox', { name: '不再提醒' });
   await expect(mute).not.toBeChecked();
   await mute.check();
   await page.keyboard.press('Escape');
@@ -73,7 +73,7 @@ test('读过旧公告仍能看到最新测试版，历史页也能勾选今日�
   await expect(latest.getByText('v' + release.version)).toBeInViewport();
   await latest.getByRole('button', { name: '历史公告' }).click();
   expect(await history.locator('footer').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await history.getByRole('checkbox', { name: '今天不再弹出' }).check();
+  await history.getByRole('checkbox', { name: '不再提醒' }).check();
   await history.getByRole('button', { name: '知道了' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
@@ -116,7 +116,7 @@ test('按设备本地午夜恢复自动弹出，不等待满 24 小时', async (
   const page = await browser.newPage({ timezoneId: 'Asia/Shanghai' });
   await page.clock.setFixedTime(new Date('2026-12-19T23:59:00+08:00'));
   await page.goto('/');
-  const mute = page.getByRole('checkbox', { name: '今天不再弹出' });
+  const mute = page.getByRole('checkbox', { name: '不再提醒' });
   await mute.check();
   await page.getByRole('button', { name: '关闭公告' }).click();
   await page.reload();

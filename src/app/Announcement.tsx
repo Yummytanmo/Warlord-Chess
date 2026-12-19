@@ -164,7 +164,7 @@ export function Announcement({ canAutoOpen }: { canAutoOpen: boolean }) {
             </button>
             <label className="mute-today">
               <input type="checkbox" checked={muted} onChange={event => muteToday(event.target.checked)} />
-              今天不再弹出
+              不再提醒
             </label>
             <Dialog.Close className="primary">知道了</Dialog.Close>
           </footer>
