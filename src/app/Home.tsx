@@ -3,6 +3,7 @@ import { ChevronRight, Globe2, Play } from 'lucide-react';
 import { Guide, HeroSelection } from '@/components/game/HeroSelection';
 import { Match } from '@/components/game/Match';
 import { SoundSettings } from '@/components/game/SoundSettings';
+import { Tutorial } from '@/components/game/tutorial/Tutorial';
 import { createRoom, lastMatch, RoomCreationError, type CreationStage } from '@/lib/multiplayer/roomClient';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor } from '@/types/game';
@@ -96,6 +97,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
             <PlayerPanel gift="home" />
             <PlayerPanel profile />
             <Announcement canAutoOpen={match === null} />
+            <Tutorial />
             <SoundSettings />
           </div>
           <div className="menu">

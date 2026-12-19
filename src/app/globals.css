@@ -5,6 +5,7 @@
 @font-face {
   font-family: Brush;
   src: url('/art/brush.woff?v=3') format('woff');
+  unicode-range: U+4E00-9FFF;
   font-display: swap;
 }
 
@@ -209,8 +210,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .sheet header .brush, .lobby header .brush { white-space: nowrap; }
 .sheet header p, .lobby header p { color: var(--muted-ink); font-size: 14px; }
 .sheet header button { margin-left: auto; padding: 5px; }
-.rules { display: grid; gap: 6px; color: var(--muted-ink); line-height: 1.75; }
-.rules h3 { margin-top: 6px; color: var(--red); font-weight: bold; }
 .hero-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(7px, 1.2vw, 15px); }
 .hero-card {
   position: relative;
@@ -869,6 +868,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .watch-option { justify-content: flex-start; padding: 4px 0 14px; cursor: pointer; }
 .watch-option input { width: 16px; height: 16px; accent-color: #176451; }
 .watch-tool { min-height: 36px; color: #17584b; white-space: nowrap; }
+.room .sound-nav { flex: none; white-space: nowrap; }
 .watch-tool:hover { text-decoration: underline; text-underline-offset: 4px; }
 .watch-badge {
   display: inline-block;
@@ -887,11 +887,22 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .watch-lobby .red { color: var(--red); background: #fae7d4; }
 .watch-lobby .black { color: var(--ink); background: #e6eadc; }
 .tactics > .skills + .skills { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+@media (max-width: 990px) {
+  .room .game-head:has(.watch-tool) h1 .font-mono { display: none; }
+}
+@media (min-width: 721px) and (max-width: 990px) {
+  .room .game-head h1 { font-size: 23px; }
+  .room .sound-nav { gap: 7px; }
+  .room .tutorial-trigger svg { display: none; }
+}
 @media (max-width: 720px) {
   .watch-tool { font-size: 13px; gap: 3px; }
-  .room .game-head:has(.watch-tool) h1 .font-mono { display: none; }
 }
 @media (max-width: 380px) {
   .watch-tool svg { display: none; }
   .room .game-head:has(.watch-tool) h1 { font-size: 20px; }
+}
+@media (max-width: 355px) {
+  .room .game-head:has(.watch-badge) h1 { font-size: 0; }
+  .room .game-head h1 .font-mono { display: none; }
 }

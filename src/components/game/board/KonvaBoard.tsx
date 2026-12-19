@@ -35,7 +35,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
   }
 
   useEffect(() => {
-    void document.fonts.load('36px Brush').then(() => setLoaded(true), () => setLoaded(true));
+    void document.fonts.load('36px Brush', '楚河汉界').then(() => setLoaded(true), () => setLoaded(true));
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(container.current!);
     return () => observer.disconnect();

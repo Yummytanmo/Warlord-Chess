@@ -1,16 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, ChevronRight, Pencil, Play, ScrollText, Users, Volume2, X } from 'lucide-react';
+import { ChevronRight, Pencil, Play, ScrollText, Users, Volume2, X } from 'lucide-react';
 import { useSpeaking } from '@/audio/dialogue';
 import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
-import { campaignUndoLimit } from '@/lib/ai/campaign';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
-import { SkillType } from '@/types/game';
 import { HeroCard } from './HeroCard';
 import { HeroDetails } from './Portrait';
-import { SkillKind } from './SkillKind';
+import { Tutorial } from './tutorial/Tutorial';
 
 function Sheet({ title, description, children, footer }: {
   title: string; description: string; children: ReactNode; footer?: ReactNode;
@@ -134,40 +132,7 @@ export function Guide({ children }: { children?: ReactNode }) {
           <VoiceSamples hero={hero} />
         </Sheet>
       </Dialog.Root>
-      <Dialog.Root>
-        <Dialog.Trigger><BookOpen />玩法说明</Dialog.Trigger>
-        <Sheet title="玩法说明" description="一人执红，一人执黑，红方先行">
-          <div className="rules">
-            <a href="/guide-v0.4.pdf" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">查看图文玩法指南（PDF）</a>
-            <h3>第一次玩</h3>
-            <p>点「AI 对战」→「自由对战」，选新手难度，用项羽执红。点中兵，再点河对岸第一格。等对手走完，这枚兵就能先行动一步，再走到相邻空位。</p>
-            <h3>双人对弈与观战</h3>
-            <p>同屏对弈时，双方依次选将，共用一块棋盘。联机时，房主先选执方和用时，再发链接邀请好友。选将时点另一方可申请换边，双方确认武将后开局。黑方棋盘自动翻转。建房时可关闭观战。开启后，双方入座即可点「邀请观战」分享链接，观众只能看棋。</p>
-            <h3>武将闯关</h3>
-            <p>从「AI 对战」进入闯关模式。每位武将可挑战六位擂主，每位擂主都有普通、困难、霸王三关，逐级解锁。七位武将共 126 关。闯关执红，每局可悔棋 {campaignUndoLimit} 次。闯关榜先比通关数，再比双方合计的最少步数。自由对战不计榜。</p>
-            <h3>联机计时</h3>
-            <p>选将完成后红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
-            <h3>走棋与胜负</h3>
-            <p>点选己方棋子，再点绿点落子或点绿圈吃子。重选同一枚棋子或按 Esc 取消。将帅被吃且未获救，或无子可走也没有可用技能时落败。虞姬无兵即败。双方共走满 200 手仍未分胜负则和棋。</p>
-            <h3>将帅照面</h3>
-            <p>不强制应将，允许将帅照面。将帅同列且中间无子时，可直接吃掉对方将帅，称为「飞将」。被「亲征」锁住也可飞将。韩信开局只留中兵。双方都选韩信时，红方首手不能吃将。</p>
-            <h3>行动与移动</h3>
-            <p>行动可走空位或吃敌子，移动只能走空位。走到空位两者都算。技能直接移除不算吃子，不会给韩信增加兵符。复原指回到初始位置，恢复为普通棋子。</p>
-            <h3>虞姬的花</h3>
-            <p>己子被吃后，先结算「忠贞」，再点选己方任一同名棋子的原位种花。该处须无子、无花。花不挡路，也不当炮架。敌子经过或落在花上，花就消失，炮隔子吃子也算。换花需要空位。忠贞只能在新子一步可移到的空位复制。</p>
-            <h3>发动技能</h3>
-            <p>回合分为开始、行动、结束三个阶段。点「发动」后按提示选目标。可选的追加步可以跳过，结束阶段可发动技能或点「结束回合」。</p>
-            <div className="kind-guide">
-              {Object.values(SkillType).map(type => <SkillKind key={type} type={type} />)}
-              <span>悬停或点按标签查看说明</span>
-            </div>
-            <h3>悔棋与重开</h3>
-            <p>AI 对战中，悔棋会回到自己上个回合开始时，连同擂主的应手和技能结算一起撤回。同屏和联机对弈撤回最近一次操作。联机时悔棋、提和、重开和重选武将需对方同意。</p>
-            <h3>断线续局</h3>
-            <p>联机断线后，可从原浏览器首页继续未结束的对局。换设备时，请对手点「邀请对手回来」，把续局链接私发给你。双方离线后房间最多保留 24 小时，计时局仍会超时。</p>
-          </div>
-        </Sheet>
-      </Dialog.Root>
+      <Tutorial shortcut={!!children} />
     </nav>
   );
 }

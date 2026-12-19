@@ -7,6 +7,7 @@ import { SidePicker } from '@/components/game/SidePicker';
 import { Match } from '@/components/game/Match';
 import { RequestDialog } from '@/components/game/RequestDialog';
 import { SoundSettings } from '@/components/game/SoundSettings';
+import { Tutorial } from '@/components/game/tutorial/Tutorial';
 import { leaveRoom, sendAction } from '@/lib/multiplayer/roomClient';
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, type PlayerColor } from '@/types/game';
@@ -118,6 +119,7 @@ function JoinedRoom({ roomId }: { roomId: string }) {
             <button className="watch-tool" aria-pressed={flipView} onClick={() => setFlipView(!flipView)}>
               <ArrowUpDown size={16} />翻转棋盘
             </button>}
+          <Tutorial timed={!!room?.clock && phase === GamePhase.PLAYING} />
           <SoundSettings />
           <a href="/" className="text-sm underline underline-offset-4" onClick={event => {
             if (!spectating && room?.status === 'active' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {

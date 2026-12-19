@@ -314,6 +314,21 @@ async function startOnline(red: Page, black: Page, redHero = '张良', blackHero
   await expect(black.getByText('对手回合 · 红方')).toBeVisible();
 }
 
+test('计时局从教程查己方武将，对方仍可落子，关掉教程后继续对局', async ({ page: red, browser }) => {
+  const black = await browser.newPage({ viewport: { width: 320, height: 660 } });
+  await startOnline(red, black);
+  await button(black, '教程').click();
+  const tutorial = black.getByRole('dialog', { name: '游戏教程' });
+  await expect(tutorial).toContainText('联机棋钟继续计时');
+  await expect(button(black, '项羽')).toHaveAttribute('aria-pressed', 'true');
+  await square(red, 0, 6);
+  await square(red, 0, 5);
+  await expect(black.getByText('(1 步)')).toBeVisible();
+  await button(black, '关闭教程').click();
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await black.close();
+});
+
 test('双韩信各留中兵，点兵后刷新仍禁首手吃将，中路走空后可飞将', async ({ page: red, browser }) => {
   const black = await browser.newPage();
   await startOnline(red, black, '韩信', '韩信');
