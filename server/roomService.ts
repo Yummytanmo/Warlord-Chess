@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { advanceClock, clockAt, timeout } from '../src/lib/multiplayer/clock.js';
 import type { RoomCommand } from '../src/lib/multiplayer/protocol.js';
+import type { PieceSkin } from '../src/lib/player.js';
 import { GamePhase } from '../src/types/game.js';
 import { recallMinutes, type RealtimeConfig, type RoomResult } from '../src/types/multiplayer.js';
 import { applyAction } from './actions.js';
@@ -11,7 +12,8 @@ const heartbeatMs = 12_000;
 const stale = (seat: RoomData['players'][number], now: number) => seat.isConnected && now - seat.lastSeen >= 45_000;
 const fail = (error: string) => ({ success: false, error } as const);
 
-export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 'topic'>) {
+export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 'topic'>,
+  equippedSkin?: (key: string) => Promise<PieceSkin | undefined>) {
   return async function execute(command: RoomCommand): Promise<RoomResult> {
     if (command.op === 'spectate') {
       const { roomId, revision } = command;
@@ -35,7 +37,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       if (expired) timeout(gameState);
       const choosing = gameState.gamePhase === GamePhase.HERO_SELECTION;
       const players = data.players.map(p => ({
-        color: p.color, displayName: p.displayName, isConnected: p.isConnected && !stale(p, now),
+        color: p.color, displayName: p.displayName, pieceSkin: p.pieceSkin, isConnected: p.isConnected && !stale(p, now),
         ready: choosing && !!gameState.players.find(seat => seat.color === p.color)?.hero.id,
       }));
       // Show readiness only until the two choices are locked.
@@ -60,11 +62,21 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         return { success: true, yourColor: player.color };
       }
     }
+    // Only the verified cosmetic travels with the seat, including after swaps and recalls.
+    let skin: Promise<PieceSkin | undefined> | undefined;
+    function seatSkin(key?: string) {
+      if (!key || !equippedSkin) return;
+      // A profile outage should not prevent either player from taking a seat.
+      return skin ??= equippedSkin(key).catch(() => undefined);
+    }
     for (let i = 0; i < 5; i++) {
       const now = Date.now();
       if (command.op === 'create') {
         const key = hash(session + command.requestId);
-        const data = await store.create(key, Room.create(command, now).data);
+        const hostSkin = await seatSkin(command.playerKey);
+        const room = Room.create(command, Date.now());
+        room.players[0].pieceSkin = hostSkin;
+        const data = await store.create(key, room.data);
         if (!data) continue; // Six-digit code collision.
         if (data.players[0].sessionHash !== session) return fail('seat_lost');
         return { success: true, yourColor: data.players[0].color, room: new Room(data).view() };
@@ -124,6 +136,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         const joined = room.join(command, now);
         if (!joined.success) return data.allowSpectators ? { ...joined, canSpectate: true } : joined;
         player = joined.player;
+        player.pieceSkin = await seatSkin(command.playerKey);
         changed = true;
       }
 

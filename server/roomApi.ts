@@ -5,18 +5,26 @@ import type { RoomResult } from '../src/types/multiplayer.js';
 import { roomService } from './roomService.js';
 import { databaseUrl } from './database.js';
 import { MemoryStore, PostgresStore } from './roomStore.js';
+import { playerBoard } from './leaderboardApi.js';
+import { hash } from './roomManager.js';
+
+async function equippedSkin(key: string) {
+  const skin = await playerBoard().equippedSkin(hash(key), key.startsWith('d1_'));
+  // The default appearance is identical for guests and registered players.
+  return skin === 'jade' ? skin : undefined;
+}
 
 function configure() {
   const env = process.env;
   const database = databaseUrl();
   if (!database) {
     if (env.VERCEL) throw new Error('Missing POSTGRES_URL');
-    return roomService(new MemoryStore());
+    return roomService(new MemoryStore(), undefined, equippedSkin);
   }
   const url = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const store = new PostgresStore(database, env.VERCEL_ENV === 'preview');
-  return roomService(store, url && key ? { url, key } : undefined);
+  return roomService(store, url && key ? { url, key } : undefined, equippedSkin);
 }
 
 export function createHandler(execute?: ReturnType<typeof roomService>) {

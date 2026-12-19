@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Crown, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
+import { Crown, Gift, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { cleanName, heroStages, allStages, type Ranking } from '@/lib/ai/campaign';
 import { bosses } from '@/lib/ai/settings';
 import { getAllHeroes, getHeroById } from '@/lib/heroes';
@@ -8,6 +8,7 @@ import { loadRanking, renamePlayer, syncPlayer, usePlayer } from '@/store/player
 import { Portrait } from '@/components/game/Portrait';
 import { PlayerAccess } from './PlayerAccess';
 import './campaign.css';
+import { GiftLabel, PieceWardrobe } from './PieceWardrobe';
 
 function BattleSummary() {
   const record = usePlayer(s => s.battles);
@@ -27,8 +28,8 @@ function BattleSummary() {
   </details>;
 }
 
-function Profile({ startBinding, bindOnly }: { startBinding: boolean; bindOnly: boolean }) {
-  const { name, persistent, syncing, pending, error, progress } = usePlayer();
+function Profile({ startForm, bindOnly, showSkins }: { startForm?: 'bind' | 'login'; bindOnly: boolean; showSkins(): void }) {
+  const { name, persistent, syncing, pending, error, progress, pieceSkin } = usePlayer();
   const [edited, setDraft] = useState<string>();
   const draft = edited ?? name;
   const [saved, setSaved] = useState(false);
@@ -47,7 +48,8 @@ function Profile({ startBinding, bindOnly }: { startBinding: boolean; bindOnly: 
       <button className="primary" disabled={!cleanName(draft) || name === draft}>保存</button>
     </form>
     <p className="profile-note" role="status">{saved ? '昵称已保存。' : ''}最多 12 个字，在联机房间和闯关榜展示。</p>
-    <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startBinding={startBinding} />
+    <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startForm={startForm} />
+    {!pieceSkin && <button className="gift-row" onClick={showSkins}><GiftLabel /></button>}
     <BattleSummary />
     <div className="profile-total">
       <div><b>闯关进度</b><span>{cleared} / {total} 关</span></div>
@@ -114,37 +116,51 @@ function Leaderboard() {
   </>;
 }
 
-export function PlayerPanel({ profile = false, result = false, bindOnly = false }: {
-  profile?: boolean; result?: boolean; bindOnly?: boolean;
+type Tab = 'profile' | 'ranking' | 'skins' | 'bind' | 'login';
+
+export function PlayerPanel({ profile = false, result = false, bindOnly = false, gift }: {
+  profile?: boolean; result?: boolean; bindOnly?: boolean; gift?: 'home' | 'announcement';
 }) {
   const name = usePlayer(state => state.name);
   const identity = usePlayer(state => state.key);
+  const bound = usePlayer(s => s.emailBound);
+  const chosen = usePlayer(s => s.pieceSkin);
   const suggestBinding = usePlayer(s => s.firstWin && !s.backedUp && !s.emailBound && s.persistent);
-  const [showProfile, setShowProfile] = useState(profile);
-  const [startBinding, setStartBinding] = useState(false);
+  const initial = gift ? 'skins' : profile ? 'profile' : 'ranking';
+  const [tab, setTab] = useState<Tab>(initial);
+  const startForm = tab === 'bind' || tab === 'login' ? tab : undefined;
+  const current = startForm ? (bound ? 'skins' : 'profile') : tab;
+  const [open, setOpen] = useState(false);
+  const hasGift = !chosen;
+  if (gift && !hasGift && !open) return null;
   return (
-    <Dialog.Root onOpenChange={open => { if (!open) { setShowProfile(profile); setStartBinding(false); } }}>
-      {profile ? <Dialog.Trigger className="notice-toggle player-trigger" aria-label="玩家档案">
+    <Dialog.Root open={open} onOpenChange={next => { setOpen(next); if (!next) setTab(initial); }}>
+      {gift ? <Dialog.Trigger className={gift === 'home' ? 'gift-badge' : 'gift-row'}>
+        <GiftLabel compact={gift === 'home'} />
+      </Dialog.Trigger> : profile ? <Dialog.Trigger className="notice-toggle player-trigger" aria-label="玩家档案">
         <UserRound size={16} /><span>{name}</span>
       </Dialog.Trigger> : <Dialog.Trigger className="rank-trigger"><Trophy size={17} />闯关榜</Dialog.Trigger>}
       {result && suggestBinding && <div className="save-prompt">
-        <Dialog.Trigger onClick={() => { setShowProfile(true); setStartBinding(true); }}>绑定邮箱</Dialog.Trigger>
-        ，换设备也能找回进度和排名
+        <Dialog.Trigger onClick={() => setTab('bind')}>绑定邮箱</Dialog.Trigger>
+        ，保存进度和排名，获赠「赤金玄玉」棋子
       </div>}
       <Dialog.Portal>
         <Dialog.Overlay className="sheet-shade player-shade" />
         <Dialog.Content className="sheet paper player-sheet">
           <header>
-            <Dialog.Title className="brush">{showProfile ? '玩家档案' : '闯关榜'}</Dialog.Title>
-            <Dialog.Description className="sr-only">本机玩家身份、个人通关进度与全服排名</Dialog.Description>
+            <Dialog.Title className="brush">{current === 'ranking' ? '闯关榜' : current === 'skins' ? '棋子外观' : '玩家档案'}</Dialog.Title>
+            <Dialog.Description className="sr-only">玩家身份、通关进度、棋子外观与全服排名</Dialog.Description>
             <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
           </header>
           <div className="mode-tabs">
-            <button aria-pressed={showProfile} onClick={() => setShowProfile(true)}><UserRound size={16} />我的档案</button>
-            <button aria-pressed={!showProfile} onClick={() => { setShowProfile(false); setStartBinding(false); }}><Trophy size={16} />排行榜</button>
+            <button aria-pressed={current === 'profile'} onClick={() => setTab('profile')}><UserRound size={16} />我的档案</button>
+            <button aria-pressed={current === 'skins'} onClick={() => setTab('skins')}><Gift size={16} />棋子外观</button>
+            <button aria-pressed={current === 'ranking'} onClick={() => setTab('ranking')}><Trophy size={16} />排行榜</button>
           </div>
-          <div className="sheet-body" key={String(showProfile)}>{showProfile ?
-            <Profile key={identity} startBinding={startBinding} bindOnly={bindOnly} /> : <Leaderboard />}</div>
+          <div className="sheet-body" key={current}>
+            {current === 'profile' ? <Profile key={identity} startForm={startForm} bindOnly={bindOnly} showSkins={() => setTab('skins')} /> :
+              current === 'skins' ? <PieceWardrobe key={identity} bind={() => setTab('bind')} login={bindOnly ? undefined : () => setTab('login')} /> : <Leaderboard />}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -13,9 +13,12 @@ export function validCode(code: string) {
 export const minPasswordLength = 10;
 export const maxPasswordLength = 128;
 export type EmailAction = 'bind' | 'login' | 'password';
+export const pieceSkins = ['classic', 'jade'] as const;
+export type PieceSkin = typeof pieceSkins[number];
 export interface PlayerProfile {
   name?: string;
   progress: Progress;
   emailBound: boolean;
+  pieceSkin?: PieceSkin;
   backedUp: boolean;
 }

@@ -25,15 +25,15 @@
   border-radius: 50%;
   font: 400 5.625cqw/1 Brush, KaiTi, serif;
   background: linear-gradient(145deg, #fffbed 10%, #ffe6b3 55%, #d5964d 96%);
-  box-shadow: inset 0 0 0 .28cqw #764724, inset 0 .55cqw .45cqw #fff9dfaa,
-    0 .48cqw #8b4e20, 0 .8cqw .85cqw #3c210c77;
-  text-shadow: 0 .14cqw #fff9df;
+  box-shadow: inset 0 0 0 .05em #764724, inset 0 .1em .08em #fff9dfaa,
+    0 .085em #8b4e20, 0 .14em .15em #3c210c77;
+  text-shadow: 0 .025em #fff9df;
 }
 .stone::before {
   content: '';
   position: absolute;
   inset: 8%;
-  box-shadow: inset 0 0 0 max(1px, .28cqw) currentColor;
+  box-shadow: inset 0 0 0 max(1px, .05em) currentColor;
   border-radius: inherit;
 }
 .chengye-mark {
@@ -55,6 +55,45 @@
   background: linear-gradient(145deg, #fff9d8, #ffda7a 60%, #df9133);
   transform: translateY(-5%) scale(1.035);
 }
+/* Inlay and brass rim scale with the glyph, from the small gift badge to the board. */
+:where([data-red-skin=jade]) .stone[data-side=red] {
+  --lacquer: #df5232, #ad2318 52%, #650e12 83%, #350907;
+  --letter: #ffedaf;
+}
+:where([data-black-skin=jade]) .stone[data-side=black] {
+  --lacquer: #23655f, #0c3a39 48%, #071e25 80%, #030d14;
+  --letter: #fff1c7;
+}
+:where([data-red-skin=jade]) .stone[data-side=red],
+:where([data-black-skin=jade]) .stone[data-side=black] {
+  background:
+    conic-gradient(from -45deg, #fff6be, #c47d2c 10%, #ffe899 19%, #96511e 31%, #fff0ae 47%,
+      #ba6920 57%, #f8c660 74%, #ffe5a1 81%, #884316 89%, #fff6be);
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 max(.7px, .023em) #532a12, inset 0 .036em .02em #fff9cf,
+    0 .04em #c58b43, 0 .088em #51250e, 0 .14em .15em #2b1209a8;
+}
+.stone-glyph {
+  color: var(--letter, inherit);
+  position: relative;
+}
+:where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]) .stone-glyph {
+  text-shadow: 0 -.018em #fffbe6, 0 .025em #b2722f, 0 .05em .045em #190704;
+}
+:where([data-red-skin=jade]) .stone[data-side=red]::before,
+:where([data-black-skin=jade]) .stone[data-side=black]::before {
+  inset: 5.5%;
+  box-shadow: inset 0 0 0 .02em #48220d, 0 0 0 .012em #ffe695;
+  background:
+    url('./inlay.svg') center / 108% no-repeat,
+    radial-gradient(circle, transparent 60%, #ffdf9399 61%, #36190ed4 63%, transparent 66%),
+    radial-gradient(ellipse 44% 22% at 40% 11%, #fffed04a, transparent),
+    radial-gradient(circle at 36% 27%, var(--lacquer));
+}
+:where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]).selected {
+  outline: max(1px, .055em) solid #fff5bd;
+  filter: brightness(1.16);
+}
 .stone.target {
   outline: max(2.5px, .72cqw) solid #10745a;
   box-shadow: inset 0 0 0 .38cqw #ecfff2, 0 0 0 .94cqw #eaffc8, 0 .55cqw 1.1cqw #145044;
@@ -73,7 +112,7 @@
 .impact { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .stone-cell { transition: translate var(--travel) cubic-bezier(.24,.68,.28,1); }
-  .stone { transition: transform 110ms ease-out; animation: stone-appear 175ms ease-out; }
+  .piece-layer .stone { transition: transform 110ms ease-out; animation: stone-appear 175ms ease-out; }
   .stone.checked::after { animation: check-ring 550ms ease-out 2; }
   .impact { display: grid; }
   .impact::after {

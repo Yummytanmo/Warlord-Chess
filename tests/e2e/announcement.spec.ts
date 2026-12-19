@@ -11,13 +11,16 @@ test('房间已过期时，同一次打开首页就能看到未读公告', async
   expect(await page.evaluate(() => localStorage.getItem('warlord-chess.resume'))).toBeNull();
 });
 
-test('新公告自动展示，支持复制群号、关闭、重看和下一期提醒', async ({ page, context }) => {
+test('默认每次进入都展示，支持复制群号、手动重看和取消今日静默', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   const dialog = page.getByRole('dialog', { name: '游戏公告' });
   await expect(dialog.getByText('v' + release.version)).toBeVisible();
   await expect(dialog.getByText(release.feature.title, { exact: true })).toBeVisible();
-  for (const update of release.updates) await expect(dialog.getByText(update.title)).toBeVisible();
+  const highlights = dialog.locator('.sheet-body > .release-changes');
+  for (const update of release.updates) await expect(highlights.getByText(update.title, { exact: true })).toBeVisible();
+  await expect(highlights).toContainText('AI 升级');
+  await expect(highlights).toContainText('好友观战');
   await expect(dialog.getByRole('link', { name: '加入 QQ 群' })).toHaveAttribute('href', feedbackGroup.url);
   await expect(dialog.getByLabel('QQ 群号')).toHaveValue(feedbackGroup.number);
   await dialog.getByRole('button', { name: '复制群号' }).click();
@@ -25,23 +28,29 @@ test('新公告自动展示，支持复制群号、关闭、重看和下一期�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(feedbackGroup.number);
   await dialog.getByRole('button', { name: '知道了' }).click();
   await page.reload();
+  await expect(dialog).toBeVisible();
+  const mute = dialog.getByRole('checkbox', { name: '今天不再弹出' });
+  await expect(mute).not.toBeChecked();
+  await mute.check();
+  await page.keyboard.press('Escape');
+  await page.reload();
   const trigger = page.getByRole('button', { name: '公告与反馈' });
   await expect(trigger).toBeVisible();
   await expect(dialog).toBeHidden();
   await trigger.click();
-  await expect(dialog).toBeVisible();
+  await expect(mute).toBeChecked();
+  await mute.uncheck();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
-  await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', 'older'));
   await page.reload();
   await dialog.getByRole('button', { name: '关闭公告' }).click();
   await expect(dialog).toBeHidden();
 });
 
-test('读过旧公告仍能看到最新测试版，回看历史不改变最新公告的已读状态', async ({ page }) => {
+test('读过旧公告仍能看到最新测试版，历史页也能勾选今日静默', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('warlord-chess.announcement', 'beta-ai-1'));
+  await page.evaluate(id => localStorage.setItem('warlord-chess.announcement', id), release.id);
   await page.reload();
   const latest = page.getByRole('dialog', { name: '游戏公告' });
   const history = page.getByRole('dialog', { name: '历史公告' });
@@ -63,6 +72,8 @@ test('读过旧公告仍能看到最新测试版，回看历史不改变最新�
   await history.getByRole('button', { name: '返回最新公告' }).click();
   await expect(latest.getByText('v' + release.version)).toBeInViewport();
   await latest.getByRole('button', { name: '历史公告' }).click();
+  expect(await history.locator('footer').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await history.getByRole('checkbox', { name: '今天不再弹出' }).check();
   await history.getByRole('button', { name: '知道了' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
@@ -71,14 +82,15 @@ test('读过旧公告仍能看到最新测试版，回看历史不改变最新�
   await expect(latest.getByText('v' + release.version)).toBeVisible();
 });
 
-test('已读玩家可展开最新及历史武将日志，版本和已读标记保持不变', async ({ page }) => {
+test('当天手动查看平衡性调整，观战仅在亮点中，历史日志保持原样', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(id => localStorage.setItem('warlord-chess.announcement', id), release.id);
+  await page.addInitScript(() => localStorage.setItem('warlord-chess.announcement', new Date().toDateString()));
   await page.goto('/');
   await page.getByRole('button', { name: '公告与反馈' }).click();
-  await page.getByText('更新日志', { exact: true }).click();
+  await page.getByText('平衡性调整', { exact: true }).click();
   const log = page.locator('.release-log');
-  for (const title of ['韩信 · 点兵', '樊哙 · 舞剑', '虞姬 · 花魂', '韩信 · 益善', '萧何 · 成也', '将帅照面', '好友观战']) {
+  await expect(log).not.toContainText('观战');
+  for (const title of ['韩信 · 点兵', '樊哙 · 舞剑', '虞姬 · 花魂', '韩信 · 益善', '萧何 · 成也', '将帅照面']) {
     await expect(log.getByText(title, { exact: true })).toBeVisible();
   }
   await expect(log).toContainText('敌炮越过也算');
@@ -97,7 +109,24 @@ test('已读玩家可展开最新及历史武将日志，版本和已读标记�
   await toggle.click();
   await expect(dialog.getByText('虞姬 · 花魂')).toBeHidden();
   await dialog.getByRole('button', { name: '知道了' }).click();
-  expect(await page.evaluate(() => localStorage.getItem('warlord-chess.announcement'))).toBe(release.id);
+  expect(await page.evaluate(() => localStorage.getItem('warlord-chess.announcement') === new Date().toDateString())).toBe(true);
+});
+
+test('按设备本地午夜恢复自动弹出，不等待满 24 小时', async ({ browser }) => {
+  const page = await browser.newPage({ timezoneId: 'Asia/Shanghai' });
+  await page.clock.setFixedTime(new Date('2026-12-19T23:59:00+08:00'));
+  await page.goto('/');
+  const mute = page.getByRole('checkbox', { name: '今天不再弹出' });
+  await mute.check();
+  await page.getByRole('button', { name: '关闭公告' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '公告与反馈' })).toBeVisible();
+  await expect(mute).toBeHidden();
+  await page.clock.setFixedTime(new Date('2026-12-20T00:01:00+08:00'));
+  await page.reload();
+  await expect(mute).toBeVisible();
+  await expect(mute).not.toBeChecked();
+  await page.close();
 });
 
 test('小屏能查看加群码，剪贴板不可用时选中群号', async ({ page }) => {

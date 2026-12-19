@@ -3,6 +3,7 @@ import { heroStages, nextStage, allStages, unlocked } from '@/lib/ai/campaign';
 import { getAllHeroes } from '@/lib/heroes';
 import { MemoryBoard, leaderboard } from '../../server/leaderboard';
 import { PostgresBoard } from '../../server/boardStore';
+import { digest } from '../../server/emailAuth';
 
 const move = (x: number, y: number, tx: number, ty: number) => ({ type: 'move', from: { x, y }, to: { x: tx, y: ty } });
 const actions = [move(1, 7, 4, 7), move(0, 3, 0, 4), move(4, 7, 4, 3), move(3, 0, 4, 1), move(4, 3, 4, 0)];
@@ -69,6 +70,26 @@ afterAll(async () => {
 });
 
 for (const store of boards) {
+  it(store.constructor.name + ' 仅已绑定邮箱的档案可装备赠礼，旧账号和新设备共享选择', async () => {
+    const guestKey = key(), guest = digest(guestKey), account = key();
+    const first = 'd1_' + key(), second = 'd1_' + key();
+    const equip = (key: string, skin: string) => leaderboard(store, { op: 'equip', key, skin });
+    await store.backup(guest, '棋友', key());
+    expect(await equip(guestKey, 'jade')).toHaveProperty('error');
+    expect(await store.equippedSkin(guest, false)).toBeUndefined();
+    await store.signIn({ kind: 'bind', guest, name: '棋友', hash: account }, digest(first));
+    expect(await equip(first, 'unknown')).toHaveProperty('error');
+    expect(await equip(first, 'jade')).toEqual({ ok: true });
+    await store.signIn({ kind: 'login', hash: account }, digest(second));
+    expect(await store.equippedSkin(digest(second), true)).toBe('jade');
+    expect(await leaderboard(store, { op: 'profile', key: second })).toMatchObject({ pieceSkin: 'jade' });
+    await store.logout(digest(first));
+    expect(await store.equippedSkin(digest(first), true)).toBeUndefined();
+    expect(await equip(first, 'classic')).toHaveProperty('error');
+    expect(await equip(second, 'classic')).toEqual({ ok: true });
+    expect(await store.equippedSkin(guest, false)).toBe('classic');
+  });
+
   it(store.constructor.name + ' 按身份合并最佳步数、同名分榜、改名和武将筛选', async () => {
     const other = key();
     const board = (id: string, hero?: string) => leaderboard(store, { op: 'board', key: id, hero });

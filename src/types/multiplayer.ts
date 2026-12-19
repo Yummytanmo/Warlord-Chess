@@ -1,5 +1,6 @@
 import type { GameAction } from '../lib/multiplayer/protocol.js';
 import type { Clock, TimeControl } from '../lib/multiplayer/clock.js';
+import type { PieceSkin } from '../lib/player.js';
 import type { Board, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
 
 export const ROOM_PATH = '/api/room';
@@ -39,7 +40,7 @@ export interface RoomView {
   reply?: { kind: RequestKind; accepted: boolean; from: PlayerColor; revision: number };
   id: string;
   status: 'waiting' | 'active' | 'ended';
-  players: { color: PlayerColor; displayName: string; isConnected: boolean; ready?: boolean }[];
+  players: { color: PlayerColor; displayName: string; isConnected: boolean; ready?: boolean; pieceSkin?: PieceSkin }[];
   gameState: GameSnapshot;
   availableSkillIds: string[];
   pending?: { kind: RequestKind; from: PlayerColor };

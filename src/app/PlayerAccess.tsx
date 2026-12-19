@@ -8,9 +8,9 @@ import { PlayerEmail } from './PlayerEmail';
 type View = 'backup' | 'recover' | 'logout' | EmailAction;
 const submitLabel = { backup: '确认生成', recover: '确认恢复', logout: '确认退出' };
 
-export function PlayerAccess({ unsaved, bindOnly, startBinding }: { unsaved: boolean; bindOnly: boolean; startBinding: boolean }) {
+export function PlayerAccess({ unsaved, bindOnly, startForm }: { unsaved: boolean; bindOnly: boolean; startForm?: 'bind' | 'login' }) {
   const { name, emailBound, backedUp, syncing, persistent } = usePlayer();
-  const [view, setView] = useState<View | undefined>(startBinding && !emailBound ? 'bind' : undefined);
+  const [view, setView] = useState<View | undefined>(emailBound ? undefined : startForm);
   const [input, setInput] = useState('');
   const [generated, setGenerated] = useState('');
   const [busy, setBusy] = useState(false);

@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { isSpectating, useGameStore } from '@/store/gameStore';
+import { usePlayer } from '@/store/playerStore';
+import type { RoomView } from '@/types/multiplayer';
 import { isHanxinMirrorOpening } from '@/lib/heroes';
 import { marksPerWave } from '@/lib/pieceEffects';
 import { optionalChoice } from '@/lib/skillTargets';
@@ -130,7 +132,9 @@ function ActionHint() {
   );
 }
 
-export function Match({ flipView = false }: { flipView?: boolean }) {
+export function Match({ flipView = false, seats }: { flipView?: boolean; seats?: RoomView['players'] }) {
+  const localSkin = usePlayer(s => s.emailBound ? s.pieceSkin : undefined);
+  const skin = (side: PlayerColor) => seats ? seats.find(p => p.color === side)?.pieceSkin : localSkin;
   const spectating = useGameStore(isSpectating);
   const players = useGameStore(state => state.gameState?.players);
   const playerColor = useGameStore(state => state.playerColor);
@@ -153,7 +157,7 @@ export function Match({ flipView = false }: { flipView?: boolean }) {
         <GameStatus spectating={spectating} />
         <div className="play-area">
           <ActionHint />
-          <div className="board-frame">
+          <div className="board-frame" data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
             <Suspense fallback={<p>正在加载棋盘…</p>}>
               <Board flipBoard={spectating ? flipView : playerColor === PlayerColor.BLACK} />
             </Suspense>

@@ -3,17 +3,17 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Copy, History, Megaphone, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { feedbackGroup as group, pastReleases, release } from './releaseNotes';
+import { PlayerPanel } from './PlayerPanel';
 import './announcement.css';
 
-const readKey = 'warlord-chess.announcement';
+const hiddenDayKey = 'warlord-chess.announcement';
 let dismissedInMemory = false;
 
-function isUnread() {
-  if (dismissedInMemory) return false;
+function hiddenToday() {
   try {
-    return localStorage.getItem(readKey) !== release.id;
+    return localStorage.getItem(hiddenDayKey) === new Date().toDateString();
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -76,11 +76,11 @@ function ReleaseContent({ post }: { post: typeof release }) {
       </section>
       <h3 className="release-heading">版本亮点</h3>
       <ReleaseChanges items={updates} />
+      {post === release && <PlayerPanel gift="announcement" />}
       {changelog?.map(entry => (
         <details key={entry.date} className="release-log">
           <summary>
-            <strong>更新日志</strong>
-            <span>{entry.title}</span>
+            {post === release ? <strong>{entry.title}</strong> : <><strong>更新日志</strong><span>{entry.title}</span></>}
             <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time>
             <ChevronDown size={16} aria-hidden />
           </summary>
@@ -108,19 +108,31 @@ function ReleaseHistory() {
 export function Announcement({ canAutoOpen }: { canAutoOpen: boolean }) {
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState(false);
+  const [muted, setMuted] = useState(hiddenToday);
   useEffect(() => {
     // A slow room check must not cover a menu the player has already opened.
-    if (canAutoOpen && document.activeElement === document.body && isUnread()) setOpen(true);
+    if (canAutoOpen && document.activeElement === document.body && !dismissedInMemory && !hiddenToday()) {
+      setMuted(false);
+      setOpen(true);
+    }
   }, [canAutoOpen]);
+
+  function muteToday(checked: boolean) {
+    setMuted(checked);
+    try {
+      if (checked) localStorage.setItem(hiddenDayKey, new Date().toDateString());
+      else localStorage.removeItem(hiddenDayKey);
+    } catch { /* Storage is optional. */ }
+  }
 
   function changeOpen(next: boolean) {
     setOpen(next);
     if (next) {
       setHistory(false);
+      setMuted(hiddenToday());
       return;
     }
     dismissedInMemory = true;
-    try { localStorage.setItem(readKey, release.id); } catch { /* Storage is optional. */ }
   }
 
   return (
@@ -150,6 +162,10 @@ export function Announcement({ canAutoOpen }: { canAutoOpen: boolean }) {
             <button className="history-toggle" onClick={() => setHistory(!history)}>
               {history ? <><ArrowLeft size={16} />返回最新公告</> : <><History size={16} />历史公告</>}
             </button>
+            <label className="mute-today">
+              <input type="checkbox" checked={muted} onChange={event => muteToday(event.target.checked)} />
+              今天不再弹出
+            </label>
             <Dialog.Close className="primary">知道了</Dialog.Close>
           </footer>
         </Dialog.Content>

@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { PieceType, type GameState, type Piece, type PlayerColor, type Position } from '@/types/game';
-import { BOARD_HEIGHT, BOARD_WIDTH, COLORS, GRID_SIZE, getDisplayPos, gridToPixel, pieceText } from './constants';
-import './pieces.css';
+import { BOARD_HEIGHT, BOARD_WIDTH, GRID_SIZE, getDisplayPos, gridToPixel } from './constants';
+import { StoneFace } from './StoneFace';
 
 const travelMs = 190;
 const origin = gridToPixel(0, 0);
@@ -46,11 +46,7 @@ const Stone = memo(function Stone({ x, y, type, side, selected, target, checked,
 
   return (
     <div ref={cell} className="stone-cell" style={place({ x, y })}>
-      <span className={'stone' + (selected ? ' selected' : '') + (target ? ' target' : '') + (checked ? ' checked' : '')}
-        style={{ color: COLORS[side] }}>
-        {pieceText(type, side)}
-        {chengye && <span className="chengye-mark">成</span>}
-      </span>
+      <StoneFace type={type} side={side} chengye={chengye} selected={selected} target={target} checked={checked} />
     </div>
   );
 });
@@ -108,9 +104,7 @@ function BoardEffects({ pieces, game, flipBoard }: BoardProps) {
       onAnimationEnd={event => {
         if (i === 0 && event.animationName === 'landing-ring') setImpacts([]);
       }}>
-      {removed && <span className="stone" style={{ color: COLORS[removed.color] }}>
-        {pieceText(removed.type, removed.color)}
-      </span>}
+      {removed && <StoneFace type={removed.type} side={removed.color} />}
     </div>
   ));
 }

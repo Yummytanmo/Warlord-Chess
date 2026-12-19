@@ -11,6 +11,11 @@ function configure() {
   return new MemoryBoard();
 }
 
+let shared: BoardStore | undefined;
+export function playerBoard() {
+  return shared ??= configure();
+}
+
 export function createBoardHandler(store?: BoardStore) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     function send(status: number, data: unknown) {
@@ -21,7 +26,7 @@ export function createBoardHandler(store?: BoardStore) {
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415, { error: '请使用 JSON' });
     const body = await readBody(req, 192 * 1024).catch(() => null);
     try {
-      store ??= configure();
+      store ??= playerBoard();
       const result = await leaderboard(store, body);
       send('error' in result ? 400 : 200, result);
     } catch (error) {
