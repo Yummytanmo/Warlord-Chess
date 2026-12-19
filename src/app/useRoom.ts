@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { playCue } from '@/audio/player';
 import { watchRoom } from '@/lib/multiplayer/roomClient';
+import type { ChatSnapshot } from '@/lib/multiplayer/chat';
 import { useGameStore } from '@/store/gameStore';
 import { requestNames, type RoomView } from '@/types/multiplayer';
 
@@ -15,6 +16,7 @@ const errors: Record<string, string> = {
 
 export function useRoom(roomId: string, spectating: boolean) {
   const [room, setRoom] = useState<RoomView>();
+  const [chat, setChat] = useState<ChatSnapshot>();
   const [canSpectate, setCanSpectate] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -36,7 +38,7 @@ export function useRoom(roomId: string, spectating: boolean) {
       setCanSpectate(!!allowed);
       if (errors[reason]) setRoom(undefined);
       setError(errors[reason] ?? reason);
-    }, spectating);
+    }, spectating, setChat);
 
     return () => {
       stop();
@@ -44,5 +46,5 @@ export function useRoom(roomId: string, spectating: boolean) {
     };
   }, [roomId, spectating]);
 
-  return { room, error, canSpectate };
+  return { room, error, canSpectate, chat };
 }

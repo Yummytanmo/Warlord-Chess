@@ -3,7 +3,8 @@ import { GamePhase } from '@/types/game';
 import { usePlayer } from '@/store/playerStore';
 import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult, type RoomSettings } from '@/types/multiplayer';
 import type { RoomCommand } from './protocol';
-import { forgetMatch, getIdentity, rememberMatch, roomIdentity, savedMatch } from './sessionUtils';
+import type { ChatContent, ChatSnapshot } from './chat';
+import { forgetMatch, getIdentity, rememberMatch, roomIdentity, savedMatch, viewerIdentity } from './sessionUtils';
 
 export class RoomCreationError extends Error {}
 export type CreationStage = '连接中…' | '重连中…' | '创建中…' | '加入中…';
@@ -87,6 +88,11 @@ export async function createRoom(signal: AbortSignal, progress: (stage: Creation
 
 type Joined = Extract<RoomResult, { success: true }>;
 let active: ((action: GameAction) => Promise<void>) | undefined;
+let chatSender: ((message: ChatContent) => Promise<void>) | undefined;
+export async function sendRoomMessage(message: ChatContent) {
+  if (!chatSender) throw new RoomCreationError('房间尚未连接');
+  return chatSender(message);
+}
 export function sendAction(action: GameAction) {
   return active?.(action);
 }
@@ -103,10 +109,14 @@ async function subscribe(config: RealtimeConfig, signal: AbortSignal, wake: () =
     .subscribe(state => status(state === 'SUBSCRIBED'));
 }
 
-export function watchRoom(roomId: string, update: (result: Joined) => void, onError: (reason: string, canSpectate?: boolean) => void, spectating = false) {
+export function watchRoom(roomId: string, update: (result: Joined) => void,
+  onError: (reason: string, canSpectate?: boolean) => void, spectating = false,
+  onChat?: (chat: ChatSnapshot) => void) {
   const controller = new AbortController();
   const { signal } = controller;
   const identity = spectating ? null : roomIdentity(roomId);
+  const watcher = spectating ? viewerIdentity() : undefined;
+  let chatVersion = -1;
   let revision = 0;
   let synced = false;
   let realtime = false;
@@ -118,10 +128,18 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
   let sending = false;
   let failures = 0;
 
+  function acceptChat(chat?: ChatSnapshot) {
+    if (chat && chat.version > chatVersion) {
+      chatVersion = chat.version;
+      onChat?.(chat);
+    }
+  }
+
   function accept(result: Joined) {
     failures = 0;
     synced = true;
     onError('');
+    acceptChat(result.chat);
     if (!result.room || result.room.revision <= revision) return;
     revision = result.room.revision;
     clearTimeout(flagTimer);
@@ -157,9 +175,9 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     polling = true;
     again = false;
     try {
-      const result = await post(!identity ? { op: 'spectate', roomId, revision } : revision
-        ? { op: 'sync', ...identity, roomId, revision }
-        : { op: 'join', ...entryIdentity(identity), roomId }, signal);
+      const result = await post(!identity ? { op: 'spectate', roomId, revision, watcher, chatVersion } : revision
+        ? { op: 'sync', ...identity, roomId, revision, chatVersion }
+        : { op: 'join', ...entryIdentity(identity), roomId, chatVersion }, signal);
       if (signal.aborted) return;
       if (!result.success) {
         if (!identity) {
@@ -197,6 +215,24 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     }
   }
 
+  chatSender = async message => {
+    if (signal.aborted || !synced) throw new RoomCreationError('正在重连，请稍后再发');
+    const sender = identity ? { sessionId: identity.sessionId } : watcher!;
+    const result = await post({ op: 'chat', roomId, message, sender }, signal);
+    if (!result.success) {
+      wake();
+      throw new RoomCreationError(result.error);
+    }
+    if (!signal.aborted) acceptChat(result.chat);
+  };
+
+  function leaveWatch() {
+    if (!watcher || !revision) return;
+    const body = JSON.stringify({ op: 'spectate', roomId, revision, chatVersion, watcher: { ...watcher, leaving: true } });
+    void fetch(ROOM_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })
+      .catch(() => { /* Unreachable viewers expire automatically. */ });
+  }
+
   active = !identity ? undefined : async action => {
     if (signal.aborted || !synced) return void toast.error('连接已断开，正在尝试重连');
     if (sending) return;
@@ -219,13 +255,17 @@ export function watchRoom(roomId: string, update: (result: Joined) => void, onEr
     }
   };
   window.addEventListener('online', wake, { signal });
+  window.addEventListener('pagehide', leaveWatch, { signal });
+  window.addEventListener('pageshow', wake, { signal });
   window.addEventListener('offline', disconnected, { signal });
   document.addEventListener('visibilitychange', wake, { signal });
   schedule(0);
   return () => {
+    leaveWatch();
     controller.abort();
     clearTimeout(timer);
     clearTimeout(flagTimer);
     active = undefined;
+    chatSender = undefined;
   };
 }

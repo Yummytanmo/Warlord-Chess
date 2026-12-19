@@ -6,6 +6,20 @@ const resumeKey = 'warlord-chess.resume';
 const seatKey = (roomId: string) => 'warlord-chess.seat.' + roomId;
 interface SavedMatch { roomId: string; sessionId: string }
 
+// One count per browser, one expiring presence per tab. Never reuse a seat credential.
+export function viewerIdentity() {
+  const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  const key = 'warlord-chess.viewer';
+  let viewerId = token();
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved && /^[a-f0-9]{32}$/.test(saved)) viewerId = saved;
+    else localStorage.setItem(key, viewerId);
+  } catch { /* Private browsing can still watch and chat. */ }
+  return { viewerId, tabId: token() };
+}
+
 export function savedMatch(): SavedMatch | undefined {
   try {
     const entry = JSON.parse(localStorage.getItem(resumeKey) ?? 'null');
