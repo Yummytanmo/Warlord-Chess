@@ -4,6 +4,26 @@ import { getAllHeroes } from '../../src/lib/heroes';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+test('教程中萧何、张良、樊哙的头像只显示图集下排', async ({ page }) => {
+  await openHome(page);
+  await button(page, '教程').click();
+  await button(page, '武将技能').click();
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const name of ['萧何', '张良', '樊哙']) {
+      const portrait = button(page, name).locator('.portrait');
+      const crop = await portrait.evaluate(async frame => {
+        const img = frame.querySelector('img')!;
+        await img.decode();
+        const box = frame.getBoundingClientRect();
+        const sheet = img.getBoundingClientRect();
+        return [box.top - (sheet.top + sheet.height / 2), box.bottom - sheet.bottom];
+      });
+      for (const offset of crop) expect(Math.abs(offset), name + ' @ ' + width).toBeLessThan(1);
+    }
+  }
+});
+
 test('教程按两份指南提供七将全部技能、棋例、关键词定位和可读的 PDF', async ({ page }) => {
   await openHome(page);
   await button(page, '教程').click();

@@ -129,8 +129,6 @@
   font-weight: 600;
   line-height: 2;
 }
-.lesson-heroes .portrait { aspect-ratio: 1.28; }
-.lesson-heroes .portrait img { transform: translateY(-3%); }
 .lesson-heroes button[aria-pressed=true] {
   color: var(--paper);
   background: var(--red);
@@ -220,8 +218,6 @@
   .tutorial-nav button { font-size: 14px; }
   .lesson-practice, .lesson-case { font-size: 14px; }
   .lesson-practice h4 { font-size: 17px; }
-  .lesson-heroes .portrait { aspect-ratio: 1; }
-  .lesson-heroes .portrait img { transform: none; }
 }
 @media (max-width: 560px) {
   .cover-tools .tutorial-trigger { padding-inline: 10px; }
