@@ -75,6 +75,32 @@ it('成也待选和选定状态可重连，悔棋重放保留同一枚棋子', a
   expect(undone.gameState).toEqual(selected.gameState);
 });
 
+it('联机刎别重连后仍须选两枚不同的己方卒，两端同步扣兵', async () => {
+  const { red, black, id } = await pair();
+  await act(red, black, { type: 'select', heroId: 'liubang' });
+  await act(black, red, { type: 'select', heroId: 'yuji' });
+  const move = (x: number, y: number, tx: number, ty: number) =>
+    ({ type: 'move' as const, from: { x, y }, to: { x: tx, y: ty } });
+  await act(red, black, move(1, 7, 4, 7));
+  await act(black, red, move(0, 3, 0, 4));
+  await act(red, black, move(4, 7, 4, 3));
+  await act(black, red, { type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-11'] } });
+  await act(black, red, { type: 'skip' });
+  await act(black, red, move(3, 0, 4, 1));
+  const pending = await act(red, black, move(4, 3, 4, 0));
+  expect(pending.availableSkillIds).toEqual(['yuji_wenbie']);
+  const resumed = connect('black', 1);
+  expect(joined(await resumed.join(id)).gameState).toEqual(pending.gameState);
+  const pay = (...pieceIds: string[]) => ({ type: 'skill' as const, skillId: 'yuji_wenbie', target: { pieceIds } });
+  for (const invalid of [pay('black-pawn-14'), pay('black-pawn-14', 'black-pawn-14'), pay('black-pawn-11', 'black-pawn-14')]) {
+    expect((await resumed.act(invalid)).success).toBe(false);
+  }
+  const settled = await act(resumed, red, pay('black-pawn-15', 'black-pawn-14'));
+  expect(settled.gameState.players[1].pieces.filter(p => p.type === 'pawn' && p.isAlive).map(p => p.id)).toEqual(['black-pawn-12']);
+  expect(settled.gameState.currentPlayer).toBe('black');
+  await act(resumed, red, move(2, 3, 2, 4));
+});
+
 it('restores a pending 忠贞 choice on reconnect and again on undo', async () => {
   const { red, black, id } = await pair();
   await act(red, black, { type: 'select', heroId: 'liubang' });

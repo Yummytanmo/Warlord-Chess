@@ -141,6 +141,28 @@ describe('擂主选招', () => {
     expect(result.success && result.state.currentPlayer).toBe(BLACK);
   });
 
+  it('虞姬擂主为刎别选择两兵，同一对兵只搜索一次', () => {
+    const { state, game, move } = startGame('liubang', 'yuji');
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 2 });
+    const hit = move({ x: 4, y: 2 }, { x: 4, y: 0 });
+    expect(actions(game, hit)).toHaveLength(10);
+    const action = chooseAction(hit, 'novice');
+    expect(action).toMatchObject({ type: 'skill', skillId: 'yuji_wenbie' });
+    const result = game.playAction(hit, action!);
+    if (!result.success) throw Error(result.error);
+    expect(result.state.players[1].pieces.filter(p => p.isAlive && p.type === 'pawn')).toHaveLength(3);
+    expect(result.state.currentPlayer).toBe(BLACK);
+  });
+
+  it('虞姬剩两兵时，擂主能识别吃将获胜', () => {
+    const { state, game } = startGame('liubang', 'yuji');
+    state.players[1].pieces.slice(13).forEach(piece => relocate(state, piece));
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 2 });
+    const action = chooseAction(state, 'normal');
+    expect(action).toEqual(move(4, 2, 4, 0));
+    expect(game.playAction(state, action!)).toMatchObject({ success: true, state: { winner: RED } });
+  });
+
   it('虞姬剩一兵时，擂主能识别直接吃兵获胜', () => {
     const { state, game } = startGame('xiangyu', 'yuji');
     state.players[1].pieces.slice(12).forEach(piece => relocate(state, piece));

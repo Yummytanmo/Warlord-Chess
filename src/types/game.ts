@@ -145,6 +145,8 @@ export interface GameState {
   turnOwner?: PlayerColor;
   decisions?: Decision[];
   flowers?: Flower[];
+  // Fixed at round start so restored rooms and their undo histories use the same rule.
+  wenbieCost?: 1 | 2;
   // A restart creates a new round. Undo restores the prior action count, including skills and skips.
   roundId?: number;
   actionCount?: number;

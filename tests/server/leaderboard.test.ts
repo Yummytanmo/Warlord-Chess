@@ -47,9 +47,10 @@ describe('武将闯关', () => {
     const skip = { type: 'skip' };
     const fight = [...actions.slice(0, 3), discard(11), plant, actions[3], move(4, 3, 8, 3), discard(12), skip, skip,
       move(6, 3, 6, 4), move(8, 3, 4, 3), move(0, 0, 0, 1), actions[4]];
-    expect(await leaderboard(store, { ...win, stage, actions: fight })).toHaveProperty('error');
+    // Only one pawn remains. The king capture ends the game immediately.
+    expect(await leaderboard(store, { ...win, stage, actions: fight })).toEqual({ ok: true });
     const sacrifice = { type: 'skill', skillId: 'yuji_wenbie', target: { pieceIds: ['black-pawn-14'] } };
-    expect(await leaderboard(store, { ...win, stage, actions: [...fight, sacrifice] })).toEqual({ ok: true });
+    expect(await leaderboard(store, { ...win, stage, actions: [...fight, sacrifice] })).toHaveProperty('error');
     expect(await leaderboard(store, { op: 'board', key: win.key })).toMatchObject({ progress: { [stage]: 9 } });
   });
 

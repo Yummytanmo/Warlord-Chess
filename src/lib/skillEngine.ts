@@ -1,9 +1,10 @@
 import { PieceType as P, type GameState, type Move, type Player, type SkillTarget, type TurnState } from '../types/game.js';
-import { alignment, chengyeCandidates, homeOf, kingOf } from './skillTargets.js';
+import { alignment, chengyeCandidates, homeOf, kingOf, defaultWenbieCost } from './skillTargets.js';
 import { addPiece, enqueue, onCapture, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
   for (const player of state.players) {
+    if (player.hero.id === 'yuji') state.wenbieCost = defaultWenbieCost;
     if (player.hero.id !== 'hanxin') continue;
     (state.markers ??= {})[player.color] = 2;
     // 未上阵的兵不算阵亡，也不触发「益善」。
@@ -74,12 +75,13 @@ export function afterMove(state: GameState, player: Player, move: Move) {
 
 export function activate(state: GameState, player: Player, skillId: string, target: SkillTarget) {
   const skill = player.hero.skills.find(s => s.id === skillId)!;
-  const [a, b] = (target.pieceIds ?? []).map(id => state.players.flatMap(p => p.pieces).find(p => p.id === id)!);
+  const pieces = (target.pieceIds ?? []).map(id => state.players.flatMap(p => p.pieces).find(p => p.id === id)!);
   const choice = state.decisions?.shift();
   if (choice) {
-    resolveChoice(state, player, choice, a, target.position, target.option === 'original');
+    resolveChoice(state, player, choice, pieces, target.position, target.option === 'original');
     return;
   }
+  const [a, b] = pieces;
   state.notice = player.hero.name + ' · ' + skill.name;
   if (skillId !== 'hanxin_dianbing') skill.isUsed = true;
   switch (skillId) {

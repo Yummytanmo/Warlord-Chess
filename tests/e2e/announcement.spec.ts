@@ -92,10 +92,11 @@ test('当天手动查看平衡性调整，观战仅在亮点中，历史日志�
   await page.getByText('平衡性调整', { exact: true }).click();
   const log = page.locator('.release-log');
   await expect(log).not.toContainText('观战');
-  for (const title of ['韩信 · 点兵', '樊哙 · 舞剑', '虞姬 · 花魂', '韩信 · 益善', '萧何 · 成也', '将帅照面']) {
+  for (const title of ['韩信 · 点兵', '樊哙 · 舞剑', '虞姬 · 花魂', '虞姬 · 刎别', '韩信 · 益善', '萧何 · 成也', '将帅照面']) {
     await expect(log.getByText(title, { exact: true })).toBeVisible();
   }
   await expect(log).toContainText('敌炮越过也算');
+  await expect(log).toContainText('被将军不扣兵');
   await expect(log).toContainText('被「亲征」锁住也能飞将');
   expect(await log.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('button', { name: '历史公告' }).click();

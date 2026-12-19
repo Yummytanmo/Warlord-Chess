@@ -21,11 +21,6 @@ export function skillCue(before: GameState, after: GameState): SkillCue | undefi
     const used = owner.hero.skills.find(s => s.isUsed && !previous.hero.skills.some(old => old.id === s.id && old.isUsed));
     if (used) return { id: used.id, owner };
   }
-  const sacrifice = after.decisions?.find(d => d.kind === 'sacrifice');
-  if (sacrifice && !before.decisions?.some(d => d.kind === 'sacrifice')) {
-    return { id: 'yuji_wenbie', owner: after.players.find(p => p.color === sacrifice.color)! };
-  }
-
   const owner = after.players.find(p => p.color === before.currentPlayer)!;
   const previous = before.players.find(p => p.color === before.currentPlayer)!;
   const choice = before.decisions?.[0];
@@ -47,6 +42,12 @@ export function skillCue(before: GameState, after: GameState): SkillCue | undefi
 
   const move = after.moveHistory.at(-1);
   if (move && after.moveHistory.length === before.moveHistory.length + 1) {
+    // A forced sacrifice can end the game without a pending selection.
+    const target = before.board.getPiece(move.to);
+    if (target?.type === PieceType.KING && !move.capturedPiece) {
+      const defender = after.players.find(p => p.color === target.color)!;
+      if (defender.hero.id === 'yuji') return { id: 'yuji_wenbie', owner: defender };
+    }
     const extra = after.turnState?.sourceSkillId;
     if (extra && extra !== before.turnState?.sourceSkillId) return { id: extra, owner };
     // Passive skills only trigger when the move needs their exception.

@@ -1,6 +1,6 @@
 import { PieceType as P, PlayerColor, type GameState, type Player } from '../../types/game';
 import { GameManager } from '../gameManager';
-import { alignment, kingOf } from '../skillTargets';
+import { alignment, kingOf, defaultWenbieCost } from '../skillTargets';
 import { distance, value } from './targets';
 
 function strength(game: GameManager, state: GameState, player: Player) {
@@ -87,7 +87,8 @@ function strength(game: GameManager, state: GameState, player: Player) {
   }
   // 护主 and 刎别 may prevent a king capture.
   if (game.isPlayerInCheck(state, color)) {
-    if (!guard && !(hero.id === 'yuji' && pawns > 1)) score -= state.currentPlayer === color ? 65 : 8000;
+    const canSave = hero.id === 'yuji' && pawns > (state.wenbieCost ?? defaultWenbieCost);
+    if (!guard && !canSave) score -= state.currentPlayer === color ? 65 : 8000;
   }
   return score;
 }

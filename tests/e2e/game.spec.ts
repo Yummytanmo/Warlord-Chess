@@ -959,6 +959,32 @@ async function plantBlackFlower(page: Page) {
   await square(page, 4, 4);
 }
 
+test('虞姬刎别可重选第一兵，选齐两兵后一起移除并正常行棋', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openHome(page);
+  for (const name of ['同屏对弈', '刘邦', '虞姬', '开始游戏']) await button(page, name).click();
+  // 红炮吃中卒，黑方忠贞弃边卒，随后上士成为红炮吃将的炮架。
+  for (const [x, y] of [[1, 7], [4, 7], [0, 3], [0, 4], [4, 7], [4, 3], [0, 4]]) await square(page, x, y);
+  await button(page, '跳过').click();
+  for (const [x, y] of [[3, 0], [4, 1], [4, 3], [4, 0]]) await square(page, x, y);
+  const first = page.getByText('黑方 · 刎别 · 选择第一枚兵抵命');
+  const pawns = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '卒' });
+  await expect(first).toBeVisible();
+  await expect(pawns).toHaveCount(3);
+  await square(page, 2, 3);
+  await expect(page.getByText('黑方 · 刎别 · 选择第二枚兵抵命')).toBeVisible();
+  await expect(pawns).toHaveCount(3);
+  await button(page, '上一步').click();
+  await expect(first).toBeVisible();
+  await square(page, 8, 3);
+  await square(page, 6, 3);
+  await expect(pawns).toHaveCount(1);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await square(page, 2, 3);
+  await square(page, 2, 4);
+  await expect(page.getByText('红方行棋')).toBeVisible();
+});
+
 test('虞姬失卒种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await plantBlackFlower(page);

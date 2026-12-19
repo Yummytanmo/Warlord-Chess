@@ -163,19 +163,73 @@ it.each(['横', '纵'])('炮%s向隔子吃子，清除炮架前后、炮架和�
   expect(game.undoLastMove(after)?.flowers).toEqual(before.flowers);
 });
 
-it.each([1, 2])('刎别 saves the king using a chosen pawn from a pool of %i', count => {
-  const { state, skill, move } = startGame('liubang', 'yuji');
+function attackKing(count: number) {
+  const match = startGame('liubang', 'yuji');
+  const { state, move } = match;
   const [red, black] = state.players;
   for (const pawn of black.pieces.slice(11 + count)) relocate(state, pawn);
   relocate(state, black.pieces[4], { x: 4, y: 1 });
-  relocate(state, red.pieces[0], { x: 4, y: 2 });
-  const attacked = move({ x: 4, y: 2 }, { x: 4, y: 1 });
+  relocate(state, red.pieces[0], { x: 3, y: 2 });
+  const check = move({ x: 3, y: 2 }, { x: 4, y: 2 });
+  expect(check.inCheck).toBe(true);
+  expect(check.decisions).toBeUndefined();
+  expect(check.players[1].pieces.filter(p => p.isAlive && p.type === P.PAWN)).toHaveLength(count);
+  move({ x: 1, y: 0 }, { x: 2, y: 2 });
+  move({ x: 4, y: 2 }, { x: 4, y: 1 });
+  return match;
+}
+
+it.each([3, 5])('刎别有 %i 兵时将军不扣兵，吃将后续局可自选两兵，抵命不占回合', count => {
+  const match = attackKing(count);
+  const { state: attacked, game, skill } = match;
   expect(attacked.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
   expect(attacked.players[0].pieces[0].isAlive).toBe(false);
   expect(attacked.decisions?.[0]?.kind).toBe('sacrifice');
-  const next = skill('yuji_wenbie', { pieceIds: ['black-pawn-11'] });
-  expect(next.gamePhase).toBe(count === 1 ? GamePhase.GAME_OVER : GamePhase.PLAYING);
-  expect(next.winner).toBe(count === 1 ? C.RED : undefined);
+  expect(game.skipExtraMove(attacked).success).toBe(false);
+  const first = 'black-pawn-11', last = 'black-pawn-' + (10 + count);
+  for (const pieceIds of [[first], [first, first], [first, 'red-pawn-11'], [first, 'black-horse-7'], [first, last, 'black-pawn-12']]) {
+    expect(game.useSkill(attacked, 'player2', 'yuji_wenbie', { pieceIds }).success).toBe(false);
+  }
+  const resumed = restoreGame(JSON.parse(JSON.stringify(attacked)));
+  match.state = resumed;
+  const next = skill('yuji_wenbie', { pieceIds: [last, first] });
+  expect(next.board.getPiece({ x: 0, y: 3 })).toBeNull();
+  expect(next.board.getPiece({ x: (count - 1) * 2, y: 3 })).toBeNull();
+  expect(next.players[1].pieces.filter(p => p.isAlive && p.type === P.PAWN)).toHaveLength(count - 2);
+  expect(next.decisions).toBeUndefined();
+  expect(next.currentPlayer).toBe(C.BLACK);
+  expect(next.gamePhase).toBe(GamePhase.PLAYING);
+  expect(game.undoLastMove(next)).toEqual(resumed);
+  expect(match.move({ x: 2, y: 3 }, { x: 2, y: 4 }).currentPlayer).toBe(C.RED);
+});
+
+it('只剩两兵时自动抵命并无兵判负，只有一兵时无法发动刎别', () => {
+  const { state: two } = attackKing(2);
+  expect(two).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: C.RED, endReason: '黑方虞姬无兵' });
+  expect(two.decisions).toBeUndefined();
+  expect(two.players[1].pieces.some(p => p.type === P.PAWN && p.isAlive)).toBe(false);
+  expect(two.players[0].pieces[0].isAlive).toBe(false);
+  expect(two.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
+  const { state: one } = attackKing(1);
+  expect(one).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: C.RED, endReason: '黑方将被吃掉' });
+  expect(one.decisions).toBeUndefined();
+  expect(one.board.getPiece({ x: 4, y: 1 })?.type).toBe(P.CHARIOT);
+  expect(one.players[1].pieces[11].isAlive).toBe(true);
+});
+
+it.each([C.RED, C.BLACK])('虞姬执 %s 遭飞将也扣两兵，用尽最后两兵时优先判无兵落败', color => {
+  for (const count of [2, 3]) {
+    const { state, move } = startGame('yuji', 'yuji');
+    const [defender, attacker] = color === C.RED ? state.players : [state.players[1], state.players[0]];
+    state.currentPlayer = attacker.color;
+    for (const side of state.players) relocate(state, side.pieces[13]);
+    const pawns = defender.pieces.filter(p => p.type === P.PAWN && p.isAlive);
+    for (const p of pawns.slice(count)) relocate(state, p);
+    const next = move(attacker.pieces[4].position, defender.pieces[4].position);
+    expect(next.winner).toBe(count === 2 ? attacker.color : color);
+    expect(next.decisions).toBeUndefined();
+    expect(next.players.find(p => p.color === color)!.pieces.filter(p => p.type === P.PAWN && p.isAlive)).toHaveLength(count - 2);
+  }
 });
 
 it('loses immediately when the last soldier disappears without a king attack', () => {

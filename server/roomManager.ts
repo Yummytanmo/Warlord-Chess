@@ -88,6 +88,7 @@ export class Room {
     const { roundId = 1, players, moveHistory } = this.gameState;
     const game = new GameManager(roundId - 1);
     let state = game.restartGame(players);
+    state.wenbieCost = this.gameState.wenbieCost;
     this.data.turns.pop();
     for (const action of this.data.turns) {
       const result = game.playAction(state, action);

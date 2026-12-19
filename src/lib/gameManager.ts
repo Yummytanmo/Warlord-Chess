@@ -244,15 +244,14 @@ export class GameManager {
   }
 
   private defeated(state: GameState) {
-    for (const side of state.players) {
-      const label = side.color === PlayerColor.RED ? '红方' : '黑方';
-      const winner = state.players.find(p => p !== side)!.color;
-      if (!kingOf(side)) return { isGameOver: true, winner, reason: label + '将被吃掉' };
-      if (side.hero.id === 'yuji' && !side.pieces.some(p => p.type === PieceType.PAWN && p.isAlive)) {
-        return { isGameOver: true, winner, reason: label + '虞姬无兵' };
-      }
-    }
-    return undefined;
+    // 飞将触发刎别时，若虞姬用尽最后两兵，无兵判负优先，不受红黑顺序影响。
+    const outOfPawns = state.players.find(p => p.hero.id === 'yuji' &&
+      !p.pieces.some(piece => piece.type === PieceType.PAWN && piece.isAlive));
+    const side = outOfPawns ?? state.players.find(p => !kingOf(p));
+    if (!side) return;
+    const label = side.color === PlayerColor.RED ? '红方' : '黑方';
+    const winner = state.players.find(p => p !== side)!.color;
+    return { isGameOver: true, winner, reason: label + (outOfPawns ? '虞姬无兵' : '将被吃掉') };
   }
 
   checkGameEnd(state: GameState): { isGameOver: boolean; winner?: PlayerColor; reason?: string } {

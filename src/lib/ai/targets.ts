@@ -11,6 +11,8 @@ const aligned = (a: Position, b: Position) => a.x === b.x || a.y === b.y;
 // Score targets before limiting breadth. In particular, a late 赐爵 can have
 // thousands of targets, and their original order depends on the roster.
 export function skillOptions(game: GameManager, state: GameState, id: string, targets: SkillTarget[], width: number) {
+  // Swapping the two sacrificed pawns leads to the same position.
+  if (id === 'yuji_wenbie' && state.wenbieCost !== 1) targets = targets.filter(t => t.pieceIds![0] < t.pieceIds![1]);
   if (targets.length <= 1) return targets;
   const us = game.getCurrentPlayer(state);
   const them = game.getOpponentPlayer(state);
@@ -52,6 +54,7 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
       return pressure(b, a.position, enemy) - pressure(b, b.position, enemy) + exposure(b) + value[b.type] * .03;
     }
     if (id === 'xiaohe_yuexia') return value[b.type] + exposure(a);
+    if (id === 'yuji_wenbie') return exposure(a) + (b ? exposure(b) : 0);
     if (!at) return 0;
     const shield = aligned(own, at) ? (state.inCheck ? 400 : 16) : 0;
     if (id === 'fankuai_cijue') {
