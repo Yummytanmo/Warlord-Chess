@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Globe2, Play } from 'lucide-react';
+import { ChevronRight, Globe2, LogIn, Play } from 'lucide-react';
 import { Guide, HeroSelection } from '@/components/game/HeroSelection';
 import { Match } from '@/components/game/Match';
 import { SoundSettings } from '@/components/game/SoundSettings';
@@ -127,7 +127,9 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
               <RoomSetup open={settingUp} close={() => setSettingUp(false)} create={enter} />
               {!entering ? (
                 <button type="button" className="join-code" disabled={!!stage}
-                  onClick={() => { setEntering(true); setError(''); }}>输入房间码加入</button>
+                  onClick={() => { setEntering(true); setError(''); }}>
+                  <LogIn size={17} aria-hidden />输入房间码加入
+                </button>
               ) : (
                 <form className="code-form" onSubmit={event => {
                   event.preventDefault();
