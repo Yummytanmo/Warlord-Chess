@@ -26,7 +26,8 @@ export function observePlay(emit: (played: boolean, match?: LocalMatch) => void)
       round = undefined;
       return;
     }
-    if (before === game || before.gamePhase !== GamePhase.PLAYING) return;
+    const rewound = before.gamePhase === GamePhase.GAME_OVER && game.gamePhase === GamePhase.PLAYING;
+    if (before === game || (!rewound && before.gamePhase !== GamePhase.PLAYING)) return;
     const acted = (game.actionCount ?? 0) > (before.actionCount ?? 0) &&
       (!next.playerColor || before.currentPlayer === next.playerColor);
     const key = usePlayer.getState().key;
@@ -48,7 +49,7 @@ export function observePlay(emit: (played: boolean, match?: LocalMatch) => void)
       moves: game.moveHistory.length, seconds: Math.min(604800, Math.max(0, Math.round((now-round.start)/1000))),
       result: finished ? game.winner ?? 'draw' : undefined,
     });
-    if (finished) round = undefined;
+    // A terminal capture may still be undone in the same round.
   };
 }
 

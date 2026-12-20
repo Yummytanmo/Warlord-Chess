@@ -105,7 +105,7 @@ export class PostgresStore implements RoomStore {
     const sql = this.sql;
     const [row] = await sql<RoomInfo[]>`select data->'players' as players, data->>'topic' as topic, social from ${this.rooms}
       where id = ${id} and expires_at > now() and data->>'revision' = ${String(revision)}
-      ${spectating ? sql`and data->>'allowSpectators' = 'true' and jsonb_array_length(data->'players') = 2` : sql``}
+      ${spectating ? sql`and data->>'allowSpectators' = 'true' and (jsonb_array_length(data->'players') = 2 or data->>'lobby' = 'true')` : sql``}
       and (data->'clock'->>'deadline' is null or (data->'clock'->>'deadline')::bigint > extract(epoch from now()) * 1000)`;
     return row;
   }

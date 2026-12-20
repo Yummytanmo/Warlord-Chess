@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowUpDown, Eye, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { MultiplayerHeroSelection } from '@/components/game/MultiplayerHeroSelection';
 import { SidePicker } from '@/components/game/SidePicker';
 import { Match } from '@/components/game/Match';
-import { RequestDialog } from '@/components/game/RequestDialog';
+import { ConfirmAction, RequestDialog } from '@/components/game/RequestDialog';
 import { SoundSettings } from '@/components/game/SoundSettings';
 import { Tutorial } from '@/components/game/tutorial/Tutorial';
-import { leaveRoom, sendAction } from '@/lib/multiplayer/roomClient';
+import { getHeroById } from '@/lib/heroes';
+import { Portrait } from '@/components/game/Portrait';
+import { changeSeat, RoomCreationError, leaveRoom, sendAction } from '@/lib/multiplayer/roomClient';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase, type PlayerColor } from '@/types/game';
-import { requestNames, type RoomView } from '@/types/multiplayer';
+import { GamePhase, PlayerColor } from '@/types/game';
+import { requestNames, type HeroPreviews, type RoomView } from '@/types/multiplayer';
 import { useRoom } from './useRoom';
 import { RoomChat, ViewerCount } from './RoomChat';
 import { InviteLink, RecallOpponent, ResumeSeat } from './Recovery';
 import { ControlLabel, RoomClock } from './RoomClock';
+import './seats.css';
 import type { TimeControl } from '@/lib/multiplayer/clock';
 
 const playerName = (name: string) => name.replace(/^Player ([12])$/, '玩家 $1');
@@ -61,11 +65,51 @@ function InviteViewers({ id, count }: { id: string; count: number }) {
   </Dialog.Root>;
 }
 
-function WatchLobby({ room }: { room: RoomView }) {
+function SeatLobby({ room, mine, watching, choose, busy }: {
+  room: RoomView; mine: PlayerColor | null; watching: boolean; busy: boolean;
+  choose(color: PlayerColor | null): void;
+}) {
+  const link = location.origin + location.pathname;
+  return <section className="paper invite seat-lobby">
+    <h2 className="brush">{mine ? '等待对手加入' : '选择席位'}</h2>
+    <ControlLabel control={room.clock?.control} />
+    <div className="seat-choices" role="group" aria-label="选择席位">
+      {[PlayerColor.RED, PlayerColor.BLACK].map(color => {
+        const player = room.players.find(p => p.color === color);
+        const label = color === PlayerColor.RED ? '红方先手' : '黑方后手';
+        return <button key={color} className={color} aria-pressed={mine === color} aria-label={label}
+          disabled={!!player || busy} data-vacant={!player} onClick={() => choose(color)}>
+          <strong className="brush">{color === PlayerColor.RED ? '帅' : '将'}</strong>
+          <b>{label}</b>
+          <span>{player ? playerName(player.displayName) + (mine === color ? '（我）' : '') : '空位 · 点击入座'}</span>
+        </button>;
+      })}
+      {(room.allowSpectators || watching) && <button disabled={watching || busy} aria-pressed={watching}
+        className="watch-seat" onClick={() => choose(null)}>
+        <Eye size={16} />{watching ? '已在观战席' : mine ? '让座并观战' : '进入观战席'}
+      </button>}
+    </div>
+    <p>双方入座后自动进入选将，可申请换边。</p>
+    <div className="invite-details">
+      <QRCodeSVG value={link} size={104} marginSize={3} title="扫码加入房间" />
+      <div><p>邀请好友扫码或输入房间码</p><strong aria-label="房间码">{room.code}</strong></div>
+    </div>
+    <InviteLink link={link} label="房间链接" />
+  </section>;
+}
+
+function WatchLobby({ room, previews }: { room: RoomView; previews: HeroPreviews }) {
   return <section className="invite paper watch-lobby">
     <h2 className="brush">等待双方选将</h2>
-    <div role="status">{room.players.map(p =>
-      <span key={p.color} className={p.color}>{p.color === 'red' ? '红方' : '黑方'} · {!p.isConnected ? '离线' : p.ready ? '已就绪' : '选将中'}</span>)}</div>
+    <div role="status">{room.players.map(p => {
+      const id = room.gameState.players.find(side => side.color === p.color)?.hero.id || previews[p.color];
+      const hero = id && getHeroById(id);
+      return <article key={p.color} className={p.color}>
+        <b>{p.color === 'red' ? '红方' : '黑方'} · {!p.isConnected ? '离线' : p.ready ? '已就绪' : '选将中'}</b>
+        {hero ? <Portrait hero={hero} /> : <div className="portrait empty-portrait">待选</div>}
+        <strong>{hero ? hero.name : '尚未选择'}</strong>
+      </article>;
+    })}</div>
     <p>双方确认后自动显示棋盘。</p>
   </section>;
 }
@@ -73,6 +117,7 @@ function WatchLobby({ room }: { room: RoomView }) {
 const resumeToken = () => new URLSearchParams(location.hash.slice(1)).get('resume');
 
 export default function Room({ roomId }: { roomId: string }) {
+  const [connection, reconnect] = useState(0);
   const [token, setToken] = useState(resumeToken);
   useEffect(() => {
     function readLink() {
@@ -86,14 +131,31 @@ export default function Room({ roomId }: { roomId: string }) {
     return () => window.removeEventListener('hashchange', readLink);
   }, []);
   if (token !== null) return <ResumeSeat key={token} roomId={roomId} token={token} onResume={() => setToken(null)} />;
-  return <JoinedRoom roomId={roomId} />;
+  return <JoinedRoom key={connection} roomId={roomId} enter={watch => {
+    history.replaceState(history.state, '', location.pathname + (watch ? '?watch=1' : ''));
+    reconnect(value => value + 1);
+  }} />;
 }
 
-function JoinedRoom({ roomId }: { roomId: string }) {
+function JoinedRoom({ roomId, enter }: { roomId: string; enter(watch: boolean): void }) {
   const spectating = new URLSearchParams(location.search).get('watch') === '1';
   const [flipView, setFlipView] = useState(false);
-  const { room, error, canSpectate, chat } = useRoom(roomId, spectating);
+  const [busy, setBusy] = useState(false);
+  const { room, error, canSpectate, chat, previews } = useRoom(roomId, spectating);
   const playerColor = useGameStore(state => state.playerColor);
+  async function choose(color: PlayerColor | null) {
+    if (!room || busy) return;
+    setBusy(true);
+    try {
+      if (color || playerColor) {
+        await changeSeat(roomId, spectating ? Math.floor(room.revision / 4) : room.revision, color);
+      }
+      enter(!color && !!room.allowSpectators);
+    } catch (cause) {
+      toast.error(cause instanceof RoomCreationError ? cause.message : '操作未确认，请检查连接后重试');
+      setBusy(false);
+    }
+  }
   const opponent = room?.players.find(p => p.color !== playerColor);
   const pending = room?.pending;
   const phase = room?.gameState.gamePhase;
@@ -117,18 +179,25 @@ function JoinedRoom({ roomId }: { roomId: string }) {
           {room?.status === 'active' && <ControlLabel control={room.clock?.control} />}
         </div>}
         <nav className="sound-nav">
-          {room?.allowSpectators && room.players.length === 2 && <InviteViewers id={room.id} count={chat?.viewers ?? 0} />}
+          {room?.allowSpectators && playerColor && <InviteViewers id={room.id} count={chat?.viewers ?? 0} />}
           {spectating && room && <ViewerCount count={chat?.viewers ?? 0} />}
           {spectating && room && phase !== GamePhase.HERO_SELECTION &&
             <button className="watch-tool flip-watch" aria-label="翻转棋盘" title="翻转棋盘" aria-pressed={flipView} onClick={() => setFlipView(!flipView)}>
               <ArrowUpDown size={16} /><span>翻转棋盘</span>
             </button>}
-          {room?.players.length === 2 && <RoomChat chat={chat} withViewers={spectating || !!room.allowSpectators}
+          {room && playerColor && (!room.lobby || !room.allowSpectators) && phase !== GamePhase.PLAYING &&
+            <div className="release-seat">
+              <ConfirmAction title="让出席位，返回选座" onConfirm={() => void choose(null)}
+                detail={phase === GamePhase.GAME_OVER ? '本局将结束，不能再悔棋。其他人可接替你的席位。' : '双方将取消准备，其他人可接替你的席位。'}>
+                返回选座
+              </ConfirmAction>
+            </div>}
+          {room && (playerColor || spectating) && <RoomChat chat={chat} withViewers={spectating || !!room.allowSpectators}
             timed={!!room.clock && phase === GamePhase.PLAYING} />}
           <Tutorial timed={!!room?.clock && phase === GamePhase.PLAYING} />
           <SoundSettings />
           <a href="/" className="text-sm underline underline-offset-4" onClick={event => {
-            if (!spectating && room?.status === 'active' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            if (playerColor && room && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
               leaveRoom(roomId, room.revision);
             }
           }}>返回首页</a>
@@ -139,12 +208,13 @@ function JoinedRoom({ roomId }: { roomId: string }) {
         <p role="alert">{error}</p>
         {canSpectate && <a className="primary" href="?watch=1"><Eye size={18} />进入观战</a>}
       </section> : !room ? <p className="invite paper">{spectating ? '正在连接观战…' : '正在加入房间…'}</p>
-        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} /> : <Match seats={room.players} flipView={flipView} />)
+        : room.lobby ? <SeatLobby room={room} mine={playerColor} watching={spectating} busy={busy} choose={choose} />
+        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} previews={previews} /> : <Match seats={room.players} flipView={flipView} />)
         : playerColor && (
         <>
           {room.status === 'active' && opponent?.isConnected === false && <RecallOpponent roomId={room.id} />}
           {room.status === 'waiting' ? <Invite code={room.code} color={playerColor} control={room.clock?.control} /> : room.gameState.gamePhase === GamePhase.HERO_SELECTION
-            ? <MultiplayerHeroSelection playerColor={playerColor} opponentConnected={opponent?.isConnected}
+            ? <MultiplayerHeroSelection key={room.gameState.roundId} share={room.allowSpectators} playerColor={playerColor} opponentConnected={opponent?.isConnected}
                 swapPending={pending?.kind === 'swap' && pending.from === playerColor} />
             : <Match seats={room.players} />}
           {pending && (pending.from === playerColor

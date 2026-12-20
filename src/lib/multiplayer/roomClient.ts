@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
-import { GamePhase } from '@/types/game';
+import { GamePhase, type PlayerColor } from '@/types/game';
 import { usePlayer } from '@/store/playerStore';
-import { ROOM_PATH, type GameAction, type RealtimeConfig, type RoomResult, type RoomSettings } from '@/types/multiplayer';
+import { ROOM_PATH, type GameAction, type HeroPreviews, type RealtimeConfig, type RoomResult, type RoomSettings } from '@/types/multiplayer';
 import type { RoomCommand } from './protocol';
 import type { ChatContent, ChatSnapshot } from './chat';
 import { forgetMatch, getIdentity, rememberMatch, roomIdentity, savedMatch, viewerIdentity } from './sessionUtils';
@@ -54,6 +54,17 @@ export async function resumeRoom(roomId: string, token: string, signal: AbortSig
   if (result.room?.gameState.gamePhase === GamePhase.PLAYING) rememberMatch(roomId, identity.sessionId);
 }
 
+export async function changeSeat(roomId: string, revision: number, color: PlayerColor | null) {
+  const identity = { ...roomIdentity(roomId), displayName: usePlayer.getState().name };
+  const result = await post({ op: 'seat', ...entryIdentity(identity), roomId, revision, color }, new AbortController().signal);
+  if (!result.success) throw new RoomCreationError(result.error);
+}
+
+export async function sharePreview(roomId: string, roundId: number, heroId: string, signal: AbortSignal) {
+  const { sessionId } = roomIdentity(roomId);
+  await post({ op: 'preview', roomId, roundId, heroId, sessionId }, signal);
+}
+
 export function leaveRoom(roomId: string, revision: number) {
   const body = JSON.stringify({ op: 'leave', roomId, revision, ...roomIdentity(roomId) });
   void fetch(ROOM_PATH, {
@@ -67,7 +78,7 @@ export async function createRoom(signal: AbortSignal, progress: (stage: Creation
   const identity = entryIdentity();
   const command: RoomCommand = typeof setup === 'string'
     ? { op: 'join', roomId: setup, ...identity }
-    : { op: 'create', requestId, ...identity, ...setup };
+    : { op: 'create', lobby: true, requestId, ...identity, ...setup };
   progress(command.op === 'join' ? '加入中…' : '创建中…');
   for (let i = 0; i < 2; i++) {
     const result = await post(command, signal).catch(() => null);
@@ -111,7 +122,7 @@ async function subscribe(config: RealtimeConfig, signal: AbortSignal, wake: () =
 
 export function watchRoom(roomId: string, update: (result: Joined) => void,
   onError: (reason: string, canSpectate?: boolean) => void, spectating = false,
-  onChat?: (chat: ChatSnapshot) => void) {
+  onChat?: (chat: ChatSnapshot) => void, onPreviews?: (heroes: HeroPreviews) => void) {
   const controller = new AbortController();
   const { signal } = controller;
   const identity = spectating ? null : roomIdentity(roomId);
@@ -121,6 +132,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void,
   let synced = false;
   let realtime = false;
   let inLobby = true;
+  let browsing = false;
   let timer: ReturnType<typeof setTimeout>;
   let flagTimer: ReturnType<typeof setTimeout> | undefined;
   let polling = false;
@@ -140,8 +152,10 @@ export function watchRoom(roomId: string, update: (result: Joined) => void,
     synced = true;
     onError('');
     acceptChat(result.chat);
+    if (watcher) onPreviews?.(result.previews ?? {});
     if (!result.room || result.room.revision <= revision) return;
     revision = result.room.revision;
+    browsing = !!identity && result.yourColor === null;
     clearTimeout(flagTimer);
     const { clock, gameState } = result.room;
     if (clock && gameState.gamePhase === GamePhase.PLAYING) {
@@ -175,9 +189,9 @@ export function watchRoom(roomId: string, update: (result: Joined) => void,
     polling = true;
     again = false;
     try {
-      const result = await post(!identity ? { op: 'spectate', roomId, revision, watcher, chatVersion } : revision
+      const result = await post(!identity ? { op: 'spectate', roomId, revision, watcher, chatVersion } : revision && !browsing
         ? { op: 'sync', ...identity, roomId, revision, chatVersion }
-        : { op: 'join', ...entryIdentity(identity), roomId, chatVersion }, signal);
+        : { op: 'join', ...entryIdentity(identity), roomId, chatVersion, revision: revision || undefined }, signal);
       if (signal.aborted) return;
       if (!result.success) {
         if (!identity) {
@@ -235,7 +249,7 @@ export function watchRoom(roomId: string, update: (result: Joined) => void,
 
   active = !identity ? undefined : async action => {
     if (signal.aborted || !synced) return void toast.error('连接已断开，正在尝试重连');
-    if (sending) return;
+    if (browsing || sending) return;
     sending = true;
     try {
       const result = await post({ op: 'act', ...identity, roomId, action, revision }, signal);

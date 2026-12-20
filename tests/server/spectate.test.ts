@@ -34,7 +34,7 @@ it('观战只接受完整房间链接，不接受身份、行动或六位码，�
   }
 });
 
-it('观众只看就绪状态，不获取座位、响应请求或干扰离线召回', async () => {
+it('观众可见双方选将及就绪状态，不获取座位、响应请求或干扰离线召回', async () => {
   const { id: roomId, store, run, join, watch } = await create(true);
   const { revision } = joined(await join('guest'));
   const picked = joined(await run({ op: 'act', roomId, sessionId: 'host', revision,
@@ -42,7 +42,8 @@ it('观众只看就绪状态，不获取座位、响应请求或干扰离线召�
   const lobby = await watch();
   expect(lobby).toMatchObject({ yourColor: null, realtime: { topic: expect.any(String) } });
   expect(joined(lobby).players).toMatchObject([{ ready: true }, { ready: false }]);
-  expect(JSON.stringify(lobby)).not.toMatch(/liubang|刘邦|sessionHash|lastSeen|turns/);
+  expect(joined(lobby).gameState.players[0].hero.id).toBe('liubang');
+  expect(JSON.stringify(lobby)).not.toMatch(/sessionHash|lastSeen|turns/);
   const started = joined(await run({ op: 'act', roomId, sessionId: 'guest', revision: picked.revision,
     action: { type: 'select', heroId: 'xiangyu' } }));
   const pending = joined(await run({ op: 'act', roomId, sessionId: 'guest', revision: started.revision,

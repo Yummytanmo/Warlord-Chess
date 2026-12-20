@@ -440,6 +440,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 }
 .voice-samples button:enabled:hover, .voice-samples button[data-playing=true] { color: var(--paper); background: #284e48; }
 .voice-samples button:disabled { opacity: .5; }
+/* A short-lived notice can overlap profile tabs on small screens. */
+.game-notices * { pointer-events: none !important; }
 .invite { max-width: 520px; margin: 15vh auto 0; padding: 32px 24px; }
 .invite-details { display: flex; align-items: center; gap: clamp(12px, 4vw, 24px); margin-block: 18px; color: var(--muted-ink); font-size: 14px; }
 .invite-details strong { display: block; font: bold clamp(24px, 7vw, 36px)/1.65 monospace; letter-spacing: .12em; color: var(--ink); }
@@ -883,7 +885,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #197169; outline-offs
 .watch-lobby h2 { color: var(--ink); }
 .watch-lobby a { margin-top: 18px; }
 .watch-lobby > div { display: flex; margin: 24px 0; gap: 12px; }
-.watch-lobby span { flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 12px 0; font-weight: 600; }
+.watch-lobby article { flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 12px 0; font-weight: 600; }
 .watch-lobby .red { color: var(--red); background: #fae7d4; }
 .watch-lobby .black { color: var(--ink); background: #e6eadc; }
 .tactics > .skills + .skills { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }

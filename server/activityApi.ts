@@ -44,7 +44,7 @@ export async function recordActivity(sql: ReturnType<typeof connectDatabase>, ev
     where d.last_seen < now()-interval '20 seconds' or (excluded.played and not d.played)
   `;
   if (!m) return;
-  // A finish can arrive before the initial beacon. Never overwrite a final result.
+  // A finish can arrive before the initial beacon. Only a later finish after undo can replace a result.
   await sql`
     insert into warlord_chess.match_stats as g
       (mode,match_key,started_at,red,black,human,difficulty,moves,result,seconds)
@@ -53,7 +53,7 @@ export async function recordActivity(sql: ReturnType<typeof connectDatabase>, ev
       ${m.result ?? null},${m.result ? m.seconds : null})
     on conflict(mode,match_key) do update
       set moves=excluded.moves, result=excluded.result, seconds=excluded.seconds
-      where g.result is null and excluded.result is not null
+      where excluded.result is not null and (g.result is null or excluded.seconds >= g.seconds)
   `;
 }
 

@@ -9,10 +9,14 @@ type Turn = Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>;
 type Seat = RoomView['players'][number] & {
   sessionHash: string;
   lastSeen: number;
+  previewId?: string;
+  leftRevision?: number;
   recall?: { digest: string; expiresAt: number };
 };
 export interface RoomData {
   allowSpectators?: boolean;
+  lobby?: boolean;
+  creatorHash?: string;
   clock?: RunningClock;
   id: string;
   code: string;
@@ -47,11 +51,13 @@ export class Room {
     this.gameState = restoreGame(data.gameState);
   }
 
-  static create(host: Identity & Partial<RoomSettings>, now: number) {
+  static create(host: Identity & Partial<RoomSettings> & { lobby?: boolean }, now: number) {
     return new Room({
       id: randomUUID(), code: String(randomInt(100000, 1000000)), topic: randomUUID(),
       allowSpectators: host.allowSpectators === true,
-      revision: 1, players: [seat(host, host.color ?? PlayerColor.RED, now, 1)],
+      lobby: host.lobby, creatorHash: host.lobby ? hash(host.sessionId) : undefined,
+      revision: 1, players: host.lobby && host.allowSpectators && host.watchFirst
+        ? [] : [seat(host, host.color ?? PlayerColor.RED, now, 1)],
       clock: initialClock(host.timeControl),
       gameState: new GameManager().createNewGame(), turns: [],
     });
@@ -69,10 +75,40 @@ export class Room {
   join(guest: Identity, now: number) {
     if (this.status === 'ended') return { success: false, error: 'room_ended' } as const;
     if (this.players.length >= 2) return { success: false, error: 'room_full' } as const;
-    const color = this.players[0].color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
+    const color = this.players[0]?.color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
     const player = seat(guest, color, now, 2);
     this.players.push(player);
     return { success: true, player } as const;
+  }
+
+  // A vacant seat is claimed against the revision the visitor actually saw.
+  changeSeat(guest: Identity, color: PlayerColor | null, now: number) {
+    const mine = this.players.find(p => p.sessionHash === hash(guest.sessionId));
+    if (this.gameState.gamePhase === GamePhase.PLAYING) return '对局中不能更换席位';
+    if (color === null) {
+      if (!mine) return '只有棋手能让座';
+      this.data.players = this.players.filter(p => p !== mine && p.isConnected && now - p.lastSeen < 45_000);
+      this.data.lobby = true;
+      this.data.turns = [];
+      this.gameState = this.game.resetToHeroSelection(this.gameState.players);
+      this.data.clock = initialClock(this.data.clock?.control);
+      for (const player of this.players) delete player.previewId;
+    } else {
+      if (!this.data.lobby) return '席位已满，请等待棋手让座';
+      const occupant = this.players.find(p => p.color === color);
+      if (occupant && occupant !== mine) return '该席位已有人，请重新选择';
+      if (mine) {
+        mine.color = color;
+        mine.isConnected = true;
+        mine.lastSeen = now;
+      } else {
+        this.players.push(seat(guest, color, now, this.players.length ? 2 : 1));
+      }
+      if (this.players.length === 2) this.data.lobby = false;
+    }
+    this.data.pending = undefined;
+    this.data.reply = undefined;
+    return undefined;
   }
 
   swapSides() {
@@ -103,7 +139,8 @@ export class Room {
   view(): RoomView {
     const player = this.game.getCurrentPlayer(this.gameState);
     return {
-      id: this.data.id, revision: this.data.revision, status: this.status,
+      id: this.data.id, revision: this.data.revision, status: this.status, lobby: this.data.lobby,
+      roundKey: hash('capture:' + this.data.id + ':' + this.gameState.roundId).slice(0, 24),
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,

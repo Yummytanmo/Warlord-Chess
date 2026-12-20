@@ -46,8 +46,11 @@ const message = z.discriminatedUnion('kind', [
 ]);
 export const commandSchema = z.discriminatedUnion('op', [
   z.strictObject({ ...entry, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
+    lobby: z.literal(true).optional(), watchFirst: z.boolean().optional(),
     color: z.enum(PlayerColor).optional(), timeControl: z.enum(controlIds).optional() }),
-  z.strictObject({ ...entry, op: z.literal('join'), roomId, chatVersion }),
+  z.strictObject({ ...entry, op: z.literal('join'), roomId, chatVersion, revision: revision.optional() }),
+  z.strictObject({ ...entry, op: z.literal('seat'), roomId: z.uuid(), revision, color: z.enum(PlayerColor).nullable() }),
+  z.strictObject({ op: z.literal('preview'), roomId: z.uuid(), sessionId: identity.sessionId, roundId: revision, heroId: id }),
   z.strictObject({ op: z.literal('spectate'), roomId: z.uuid(), revision, chatVersion,
     watcher: watcher.extend({ leaving: z.literal(true).optional() }).optional() }),
   z.strictObject({ op: z.literal('chat'), roomId: z.uuid(), message,

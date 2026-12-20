@@ -1,0 +1,8 @@
+.capture-filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 12px 0; }
+.capture-filters button { color: var(--muted-ink); background: #e9d5b675; padding: 8px 0; border-radius: 5px; font-size: 13px; }
+.capture-filters [aria-pressed=true] { background: #215449; color: #fff7e7; }
+.capture-summary li { display: grid; grid-template-columns: 36px 1fr 55px 54px; align-items: center; gap: 6px; margin-block: 7px; text-align: right; font-variant-numeric: tabular-nums; }
+.capture-summary li b { text-align: center; font-size: 15px; color: #633922; }
+.capture-summary li > div { height: 8px; border-radius: 5px; background: #e9d5b680; overflow: hidden; }
+.capture-summary i { display: block; height: 100%; border-radius: inherit; background: #276859; }
+.capture-summary li:first-child i { background: #a0301e; }

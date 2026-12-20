@@ -73,7 +73,7 @@ begin
   update warlord_chess.match_stats
     set moves = moves_now, result = outcome,
         seconds = case when outcome is not null then greatest(0,round(extract(epoch from now()-started_at)))::integer end
-    where mode = 'online' and match_key = game_key and result is null and (moves <> moves_now or outcome is not null);
+    where mode = 'online' and match_key = game_key and (moves <> moves_now or result is distinct from outcome);
   return null;
 exception when others then
   raise warning 'Room metrics unavailable (%)', sqlstate;

@@ -1,3 +1,4 @@
+import { undoable } from '../src/lib/kingCapture.js';
 import { createHeroCopy, getHeroById } from '../src/lib/heroes.js';
 import { GamePhase, PlayerColor } from '../src/types/game.js';
 import type { GameAction, Result } from '../src/types/multiplayer.js';
@@ -43,12 +44,13 @@ export function applyAction(room: Room, color: PlayerColor, action: GameAction):
     if (action.type === 'request') {
       if (room.pending) return fail('已有待处理请求');
       if (!room.players.every(p => p.isConnected)) return fail('对手已离线');
-      if (action.kind === 'undo' && !state.canUndo) return fail('暂无走棋记录');
-      if (room.status === 'ended' && (action.kind === 'draw' || action.kind === 'undo')) return fail('游戏已结束');
+      if (action.kind === 'undo' && (!undoable(state) || !room.data.turns.length)) return fail('暂无走棋记录');
+      if (room.status === 'ended' && action.kind === 'draw') return fail('游戏已结束');
       room.pending = { kind: action.kind, from: color };
       return ok;
     }
     if (!room.pending || room.pending.from === color || action.kind !== room.pending.kind) return fail('请求已失效');
+    if (action.kind === 'undo' && action.accept && (!undoable(state) || !room.data.turns.length)) return fail('无法悔棋');
     room.pending = undefined;
     if (!action.accept) return ok;
     if (action.kind === 'restart' || action.kind === 'reselect') room.data.turns = [];

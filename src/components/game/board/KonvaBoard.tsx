@@ -1,3 +1,4 @@
+import { CheckEffect } from './CheckEffect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Stage } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
@@ -101,6 +102,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}
           selectedPieceId={active?.id} flipBoard={flipBoard} />
         <SkillEffects game={gameState} flip={flipBoard} />
+        <CheckEffect game={gameState} flip={flipBoard} />
       </>}
     </div>
   );

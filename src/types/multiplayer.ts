@@ -20,6 +20,7 @@ export type { GameAction };
 
 export interface RoomSettings {
   allowSpectators?: boolean;
+  watchFirst?: boolean;
   color: PlayerColor;
   timeControl: TimeControl;
 }
@@ -34,6 +35,8 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 };
 
 export interface RoomView {
+  roundKey?: string;
+  lobby?: boolean;
   allowSpectators?: boolean;
   clock?: Clock;
   revision: number;
@@ -54,8 +57,10 @@ export interface RealtimeConfig {
   topic: string;
 }
 
+export type HeroPreviews = Partial<Record<PlayerColor, string>>;
+
 export type RoomResult =
-  | { success: true; yourColor: PlayerColor | null; room?: RoomView; realtime?: RealtimeConfig; chat?: ChatSnapshot;
+  | { success: true; yourColor: PlayerColor | null; room?: RoomView; previews?: HeroPreviews; realtime?: RealtimeConfig; chat?: ChatSnapshot;
       recall?: { token: string; expiresAt: number }; summary?: { hero: string; moves: number } }
   | { success: false; error: string; canSpectate?: boolean };
 
