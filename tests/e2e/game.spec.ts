@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openHome } from './home';
+import { openHome, takeSeat } from './home';
 import { BOARD_WIDTH, gridToPixel } from '../../src/components/game/board/constants';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -148,10 +148,26 @@ test('移开中兵后允许照面，黑将可点选红帅飞将取胜', async ({
     await square(page, tx, ty);
   }
   await expect(page.locator('.stone.checked')).toHaveText('将');
+  await expect(page.locator('.check-effect[data-hero="liubang"]')).toBeVisible();
   await square(page, 4, 0);
   await expect(page.locator('.stone.target')).toHaveText('帅');
   await square(page, 4, 9);
   await expect(page.getByText('黑方获胜')).toBeVisible();
+  await button(page, '悔棋').click();
+  await expect(page.getByText('游戏进行中')).toBeVisible();
+  await expect(page.locator('.stone.checked')).toHaveText('将');
+  await expect(page.locator('.check-effect')).toHaveCount(0);
+  await square(page, 4, 0);
+  await square(page, 4, 9);
+  await expect(page.getByText('黑方获胜')).toBeVisible();
+  await button(page, '返回首页').click();
+  await button(page, '玩家档案').click();
+  const stats = page.locator('.capture-summary');
+  await expect(stats.locator('summary')).toContainText('我的合计 · 0 次');
+  await stats.locator('summary').click();
+  await button(page, '同屏双方').click();
+  await expect(stats.locator('li').first()).toHaveText('将帅1 次100%');
+  await expect(stats.locator('li')).toHaveCount(7);
 });
 
 test('双方可单独换将，重新开局前可取消并保留棋谱', async ({ page }) => {
@@ -307,6 +323,7 @@ async function startOnline(red: Page, black: Page, redHero = '张良', blackHero
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await expect(red.getByLabel('房间链接')).toHaveValue(red.url());
   await black.goto(red.url());
+  await takeSeat(black);
   await button(red, redHero).click();
   await button(black, blackHero).click();
   await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
@@ -351,6 +368,11 @@ test('双韩信各留中兵，点兵后刷新仍禁首手吃将，中路走空�
   await expect(black.locator('.stone.target')).toHaveText('帅');
   await square(black, 4, 0);
   for (const page of [red, black]) await expect(page.getByText('黑方获胜')).toBeVisible();
+  await black.reload();
+  await button(red, '悔棋').click();
+  await button(black, '同意悔棋').click();
+  for (const page of [red, black]) await expect(page.getByText('游戏进行中')).toBeVisible();
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
   await black.close();
 });
 
@@ -390,6 +412,7 @@ test('建房选黑方和超快棋，手机开局可见双钟，换手加秒且�
   await expect(button(black, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
   const red = await browser.newPage();
   await red.goto(black.url());
+  await takeSeat(red);
   await expect(red.getByText('5 分钟 + 3 秒')).toBeVisible();
   await expect(red.getByRole('timer')).toHaveCount(0);
   await button(red, '刘邦').click();
@@ -492,6 +515,7 @@ test('换设备时即使续局响应丢失，也能找回已准备的座位', as
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
+  await takeSeat(black);
   await button(black, '项羽').click();
   await button(black, '确认选择').click();
   await expect(red.getByText('对手已就绪')).toBeVisible();
@@ -523,6 +547,7 @@ test('选将时撤回再同意换边，保留已准备的武将并按新视角�
   await button(host, '创建房间').click();
   await expect(host.getByText('等待对手加入')).toBeVisible();
   await guest.goto(host.url());
+  await takeSeat(guest);
   await button(guest, '刘邦').tap();
   await button(host, '项羽').click();
   await button(host, '确认选择').click();
@@ -560,6 +585,7 @@ test('刷新后可以取消准备再换将，双方看到的就绪状态同步',
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
+  await takeSeat(black);
   await button(red, '韩信').click();
   await button(black, '项羽').tap();
   await button(black, '确认选择').tap();
@@ -638,6 +664,7 @@ test('观战链接同步选将、落子、翻转、悔棋和离线，不修改�
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
+  await takeSeat(black);
   await button(red, '邀请观战').click();
   const link = await red.getByLabel('观战链接').inputValue();
   expect(link).toBe(red.url() + '?watch=1');
@@ -646,9 +673,11 @@ test('观战链接同步选将、落子、翻转、悔棋和离线，不修改�
   await viewer.goto(link);
   await expect(viewer.getByText('等待双方选将')).toBeVisible();
   await button(red, '张良').click();
+  await expect(viewer.getByText('张良')).toBeVisible();
+  await expect(viewer.getByText('红方 · 选将中')).toBeVisible();
   await button(red, '确认选择').click();
   await expect(viewer.getByText('红方 · 已就绪')).toBeVisible();
-  await expect(viewer.getByText('张良')).toHaveCount(0);
+  await expect(viewer.getByText('张良')).toBeVisible();
   await button(black, '项羽').click();
   await button(black, '确认选择').click();
   const board = viewer.getByTestId('chess-board');
@@ -746,6 +775,7 @@ test('关闭观战的房间不提供邀请，直接打开观战地址也无法�
   await expect(page.getByText('等待对手加入')).toBeVisible();
   const guest = await browser.newPage();
   await guest.goto(page.url());
+  await takeSeat(guest);
   await expect(button(page, '刘邦')).toBeVisible();
   await expect(button(page, '邀请观战')).toHaveCount(0);
   const third = await browser.newPage();
@@ -866,6 +896,7 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
   await button(red, '创建房间').click();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
+  await takeSeat(black);
   await button(red, '张良').click();
   await button(black, '樊哙').click();
   await Promise.all([button(red, '确认选择').click(), button(black, '确认选择').click()]);
@@ -1109,7 +1140,7 @@ test('新擂主、随机抽取、升难度和个人战绩可在手机上使用',
   await expect(page.getByRole('heading', { name: 'AI · 普通', level: 1 })).toBeVisible();
   await page.reload();
   await button(page, '玩家档案').click();
-  const record = page.locator('.battle-summary');
+  const record = page.locator('.battle-summary').filter({ hasText: '本机 AI 战绩' });
   await record.locator('summary').click();
   await expect(record).toContainText('0 胜 1 负 0 和');
   await expect(record.getByRole('row').filter({ hasText: '韩信' }).locator('td')).toHaveText(['韩信', '1', '0', '0%']);

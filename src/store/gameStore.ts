@@ -1,5 +1,6 @@
 import { campaignUndoLimit, currentStage, unlocked } from '@/lib/ai/campaign';
-import { usePlayer, recordVictory, recordBattle } from './playerStore';
+import { undoable } from '@/lib/kingCapture';
+import { usePlayer, recordVictory, recordBattle, recordLocalEnd, undoLocalEnd } from './playerStore';
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { GamePhase, PlayerColor, type GameError, type GameState, type Piece, type Position, type Skill } from '@/types/game';
@@ -64,7 +65,7 @@ const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: 
 
 // Find the start of the last turn the human played, including any replies and skills.
 function undoTarget({ gameState, ai, campaignUndosLeft }: GameStore) {
-  if (gameState?.gamePhase !== GamePhase.PLAYING || !gameState.canUndo) return null;
+  if (!gameState || !undoable(gameState)) return null;
   if (ai?.campaign && campaignUndosLeft <= 0) return null;
   let previous = game.undoLastMove(gameState);
   if (!ai) return previous;
@@ -97,9 +98,7 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
 
 function localTurn(store: GameStore, state: GameState, action: BoardAction) {
   const changes = { ...turnSelection(state, store.playerColor), gameState: state };
-  if (store.ai && state.gamePhase === GamePhase.GAME_OVER) {
-    recordBattle(store.ai, !state.winner ? 'draw' : state.winner === store.ai.color ? 'win' : 'loss');
-  }
+  if (state.gamePhase === GamePhase.GAME_OVER) recordLocalEnd(state, store.ai);
   const stage = store.ai && currentStage(store.ai);
   if (!stage) return changes;
   const campaignLog = [...store.campaignLog, action];
@@ -195,6 +194,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (store.isOnline) return;
     const previous = undoTarget(store);
     if (!previous) return;
+    if (store.gameState) undoLocalEnd(store.gameState);
     // The replay also contains skills and skips. The allowance stays outside the restored position.
     const campaign = store.ai?.campaign ? {
       campaignLog: store.campaignLog.slice(0, previous.actionCount ?? 0),
@@ -317,6 +317,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const store = get();
     if (isSpectating(store)) return false;
     if (store.ai) return !!undoTarget(store);
-    return store.gameState?.gamePhase === GamePhase.PLAYING && !!store.gameState.canUndo;
+    return !!store.gameState && undoable(store.gameState);
   },
 }));

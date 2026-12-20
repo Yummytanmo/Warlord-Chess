@@ -1,0 +1,53 @@
+.check-effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: hidden;
+  container-type: inline-size;
+  animation: check-fade 1250ms both;
+}
+.check-effect svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px #34160894); }
+.check-mark { animation: check-strike .72s cubic-bezier(.18,.83,.28,1.2) both; }
+.check-effect[data-hero=xiangyu] .check-mark { animation-name: check-slash; }
+.check-effect[data-hero=yuji] .check-mark, .check-effect[data-hero=xiaohe] .check-mark { animation-name: check-bloom; animation-duration: 1.2s; }
+.check-effect[data-hero=zhangliang] .check-mark { animation-name: check-spin; }
+.check-effect[data-hero=fankuai] .check-mark { animation-name: check-spark; }
+.check-effect[data-hero=liubang] .check-mark { animation-name: check-seal; }
+.check-call {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 9cqw;
+  display: flex;
+  gap: 1.8cqw;
+  align-items: center;
+  color: #fff4ce;
+  background: linear-gradient(90deg, transparent, var(--check-ink) 19%, #241910 86%, transparent);
+  text-shadow: 0 2px 4px #260d01;
+  animation: check-call .45s cubic-bezier(.16,.84,.33,1.25) both;
+  font: 700 3.3cqw/1 KaiTi, serif;
+  white-space: nowrap;
+}
+.check-call .portrait { width: 10cqw; height: 10cqw; border-radius: 50%; border: .45cqw solid #f8d597; }
+.check-call b { font: 700 7.8cqw/1.24 Brush, KaiTi, serif; letter-spacing: .12em; }
+.action-hint:has(.check-stamp) { background: linear-gradient(90deg, transparent, #f4b56e70, transparent); }
+.action-hint .check-stamp.check-alert {
+  font: 700 clamp(15px, 2.1vw, 22px)/1.2 KaiTi, serif;
+  border: 3px double #ffde99;
+  color: #fff6d3;
+  background: #a52718;
+  padding: 4px 10px;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px #8b230638;
+}
+.stone-cell .stone.checked::after { border: .72cqw solid #c82913; box-shadow: 0 0 0 .3cqw #ffefa1, 0 0 2.2cqw #de2b0d; }
+@keyframes check-fade { 0% { opacity: 0; } 13%, 73% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes check-call { from { transform: translate(-78%, -50%) scale(.55); } }
+@keyframes check-slash { from { transform: rotate(-120deg) scale(1.6); } }
+@keyframes check-strike { from { transform: scale(2.1); } 65% { transform: scale(.85); } }
+@keyframes check-bloom { from { transform: scale(.45) rotate(-45deg); } to { transform: scale(1.2) rotate(30deg); } }
+@keyframes check-spin { from { transform: rotate(130deg); } }
+@keyframes check-spark { from { transform: scale(.4); } 55% { transform: scale(1.45); } }
+@keyframes check-seal { from { transform: rotate(45deg) scale(2); } 70% { transform: scale(.91); } }

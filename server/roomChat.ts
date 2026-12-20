@@ -60,7 +60,7 @@ export async function syncChat(store: RoomStore, room: Pick<RoomData, 'id' | 'to
     // A concurrent move or presence update won. Never retry with an unverified new seat.
     if (!watcher) return;
     const latest = await store.load(room.id);
-    if (!latest?.data.allowSpectators || latest.data.players.length !== 2) return;
+    if (!latest?.data.allowSpectators || (!latest.data.lobby && latest.data.players.length !== 2)) return;
     room = latest.data;
     state = latest.social ?? empty;
   }
@@ -72,7 +72,7 @@ export async function sendChat(store: RoomStore, { roomId, sender, message }: Ch
   const self = publicId(roomId, sender);
   for (let attempt = 0; attempt < 5; attempt++) {
     const saved = await store.load(roomId);
-    if (!saved || saved.data.players.length !== 2) return { success: false, error: '房间聊天暂不可用' };
+    if (!saved || (!saved.data.lobby && saved.data.players.length !== 2)) return { success: false, error: '房间聊天暂不可用' };
     const { data } = saved;
     const state = saved.social ?? empty;
     const now = Date.now();

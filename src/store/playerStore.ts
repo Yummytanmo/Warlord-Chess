@@ -1,3 +1,5 @@
+import { kingCapture } from '@/lib/kingCapture';
+import { GamePhase, type GameState, type PlayerColor } from '@/types/game';
 import { addBattle, readRecord, type BattleRecord } from '@/lib/ai/record';
 import type { AiSettings } from '@/lib/ai/settings';
 import { create } from 'zustand';
@@ -67,6 +69,50 @@ function update(changes: Partial<PlayerData>) {
 
 export function recordBattle(ai: AiSettings, result: 'win' | 'draw' | 'loss') {
   update({ battles: addBattle(player().battles, ai, result) });
+}
+
+// A round can end again with another piece. Reconcile it even after a page refresh.
+export function syncOnlineCapture(round: string, game: GameState, color: PlayerColor) {
+  const before = player().battles.recentCaptures[round];
+  const piece = kingCapture(game);
+  const type = piece?.color === color ? piece.type : undefined;
+  if (type === before || game.gamePhase === GamePhase.HERO_SELECTION) return;
+  const battles = readRecord(player().battles);
+  const counts = battles.captures.online;
+  if (before) counts[before] = Math.max(0, (counts[before] ?? 0) - 1);
+  delete battles.recentCaptures[round];
+  if (type) {
+    counts[type] = (counts[type] ?? 0) + 1;
+    battles.recentCaptures[round] = type;
+    const keys = Object.keys(battles.recentCaptures);
+    if (keys.length > 100) delete battles.recentCaptures[keys[0]];
+  }
+  update({ battles });
+}
+
+const terminalRecords = new WeakMap<GameState, { key: string; previous: BattleRecord }>();
+export function recordLocalEnd(game: GameState, ai: AiSettings | null) {
+  const { key, battles: previous } = player();
+  const piece = kingCapture(game);
+  if (!piece && !ai) return;
+  const battles = ai ? addBattle(previous, ai, !game.winner ? 'draw' : game.winner === ai.color ? 'win' : 'loss')
+    : readRecord(previous);
+  if (piece) {
+    terminalRecords.set(game, { key, previous });
+    if (!ai || piece.color === ai.color) {
+      const counts = battles.captures[ai ? 'ai' : 'local'];
+      counts[piece.type] = (counts[piece.type] ?? 0) + 1;
+    }
+  }
+  update({ battles });
+}
+
+export function undoLocalEnd(game: GameState) {
+  const saved = terminalRecords.get(game);
+  if (!saved || saved.key !== player().key) return;
+  terminalRecords.delete(game);
+  const { captures, recentCaptures } = player().battles;
+  update({ battles: { ...saved.previous, recentCaptures, captures: { ...saved.previous.captures, online: captures.online } } });
 }
 
 class InvalidRecord extends Error {}

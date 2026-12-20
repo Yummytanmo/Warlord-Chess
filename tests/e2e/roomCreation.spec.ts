@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openHome } from './home';
+import { openHome, takeSeat } from './home';
 
 async function launch(page: Page) {
   await page.getByRole('button', { name: '联机对弈', exact: true }).click();
@@ -28,6 +28,7 @@ test('禁用 WebSocket 仍能创建房间、扫码展示、输入房间码加入
   await guest.getByLabel('房间码').fill(code);
   await guest.getByRole('button', { name: '加入', exact: true }).click();
   await expect(guest).toHaveURL(page.url());
+  await takeSeat(guest);
   for (const client of [page, guest]) await expect(client.getByText('选择武将', { exact: true })).toBeVisible();
   await expect(black).toHaveAttribute('aria-pressed', 'true');
   await expect(guest.getByRole('button', { name: '红方先手' })).toHaveAttribute('aria-pressed', 'true');
@@ -93,6 +94,7 @@ test('离线给出提示，恢复网络后自动同步对手加入', async ({ pa
   await expect(page.getByRole('alert')).toContainText('重连');
   const guest = await browser.newPage();
   await guest.goto(page.url());
+  await takeSeat(guest);
   await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText('选择武将', { exact: true })).toBeVisible();
@@ -135,6 +137,7 @@ test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将'
   // Simulate a missed broadcast while the socket still looks healthy.
   const guest = await browser.newPage();
   await guest.goto(page.url());
+  await takeSeat(guest);
   await expect(guest.getByText('选择武将', { exact: true })).toBeVisible();
   await expect(page.getByText('选择武将', { exact: true })).toBeVisible({ timeout: 3000 });
   drop!();
@@ -149,4 +152,42 @@ test('实时通知只触发 HTTPS 同步，断开推送后仍能靠轮询选将'
   await expect(opponent).toBeInViewport();
   await expect(page.getByText('已选择 · 韩信')).toBeVisible();
   await guest.close();
+});
+
+test('房主从观战席建房，棋手让座后观众上场，原棋手留在观战席', async ({ page, browser }) => {
+  const red = await browser.newPage();
+  const black = await browser.newPage();
+  const click = (client: Page, name: string) => client.getByRole('button', { name, exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await openHome(page);
+  await click(page, '联机对弈');
+  await click(page, '观战席');
+  await click(page, '创建房间');
+  await expect(page.getByText('已在观战席')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  const url = await page.getByLabel('房间链接').inputValue();
+  await red.goto(url);
+  await click(red, '红方先手');
+  await expect(waiting(red)).toBeVisible();
+  await black.goto(url);
+  await takeSeat(black);
+  await click(red, '刘邦');
+  await expect(page.getByText('刘邦')).toBeVisible();
+  await click(red, '确认选择');
+  await click(black, '项羽');
+  await click(black, '确认选择');
+  await expect(page.getByTestId('chess-board')).toHaveAttribute('aria-disabled', 'true');
+  await click(red, '认输');
+  await click(red, '确认认输');
+  await expect(page.getByText('黑方获胜')).toBeVisible();
+  await click(red, '返回选座');
+  await click(red, '确认让出席位，返回选座');
+  await expect(red.getByText('已在观战席')).toBeVisible();
+  await click(page, '红方先手');
+  await expect(page.getByText('选择武将', { exact: true })).toBeVisible();
+  await expect(red.getByText('等待双方选将')).toBeVisible();
+  await click(page, '韩信');
+  await expect(red.getByText('韩信')).toBeVisible();
+  await expect(black.getByText('对手选将中')).toBeVisible();
+  await Promise.all([black.close(), red.close()]);
 });

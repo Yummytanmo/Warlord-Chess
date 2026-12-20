@@ -10,6 +10,7 @@ export function RoomSetup({ open, close, create }: {
   open: boolean; close(): void; create(settings: RoomSettings): void;
 }) {
   const [color, setColor] = useState(PlayerColor.RED);
+  const [watchFirst, setWatchFirst] = useState(false);
   const [allowSpectators, setAllowSpectators] = useState(true);
   const [timeControl, setTimeControl] = useState<TimeControl>('rapid');
   return (
@@ -21,8 +22,10 @@ export function RoomSetup({ open, close, create }: {
             <Dialog.Title className="brush">创建联机房间</Dialog.Title>
             <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
           </header>
-          <h3>我的执方</h3>
-          <SidePicker alone color={color} onChange={setColor} />
+          <h3>我的席位</h3>
+          <SidePicker alone color={watchFirst ? null : color}
+            onWatch={allowSpectators ? () => setWatchFirst(true) : undefined}
+            onChange={side => { setColor(side); setWatchFirst(false); }} />
           <h3><Clock3 aria-hidden size={16} />对局用时</h3>
           <div className="clock-presets" role="group" aria-label="对局用时">
             {controlIds.map(id => (
@@ -37,10 +40,10 @@ export function RoomSetup({ open, close, create }: {
             ? '双方均不限时。双方离线后，棋局保留 24 小时。'
             : '双方选将后开钟，每次换手给走棋方加秒。断线或等待回应时继续计时，超时判负。'}</Dialog.Description>
           <label className="watch-option">
-            <input type="checkbox" checked={allowSpectators} onChange={e => setAllowSpectators(e.target.checked)} />
-            允许持房间链接的好友观战和聊天
+            <input type="checkbox" checked={allowSpectators} onChange={e => { setAllowSpectators(e.target.checked); setWatchFirst(false); }} />
+            允许持房间链接的好友观战、查看选将和聊天
           </label>
-          <button className="primary" onClick={() => { close(); create({ color, timeControl, allowSpectators }); }}>创建房间</button>
+          <button className="primary" onClick={() => { close(); create({ color, timeControl, allowSpectators, watchFirst }); }}>创建房间</button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

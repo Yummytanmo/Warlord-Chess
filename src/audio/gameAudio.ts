@@ -9,6 +9,8 @@ type Sound = [cue: Cue, delay?: number];
 // Compare confirmed game states, never an outgoing command or a room's connection status.
 export function gameSounds(before: GameState, after: GameState, color: PlayerColor | null, reduced: boolean): Sound[] {
   if (after.gamePhase === GamePhase.HERO_SELECTION || before === after) return [];
+  if (before.gamePhase === GamePhase.GAME_OVER && after.gamePhase === GamePhase.PLAYING &&
+      before.roundId === after.roundId) return [['undo']];
   if (after.gamePhase === GamePhase.PLAYING &&
     (before.gamePhase !== GamePhase.PLAYING || before.roundId !== after.roundId)) return [['start']];
   if (before.gamePhase === GamePhase.GAME_OVER) return [];

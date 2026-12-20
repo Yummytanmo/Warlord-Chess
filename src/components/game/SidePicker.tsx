@@ -8,14 +8,15 @@ const sides = [
 ];
 
 interface Props {
-  color: PlayerColor;
+  color: PlayerColor | null;
   alone?: boolean;
+  onWatch?(): void;
   onChange?(color: PlayerColor): void;
   pending?: boolean;
   offline?: boolean;
 }
 
-export function SidePicker({ color, alone, onChange, pending, offline }: Props) {
+export function SidePicker({ color, alone, onChange, onWatch, pending, offline }: Props) {
   return (
     <div className="side-picker" role="group" aria-label="选择红黑方">
       {sides.map(side => {
@@ -31,6 +32,9 @@ export function SidePicker({ color, alone, onChange, pending, offline }: Props) 
           </button>
         );
       })}
+      {onWatch && <button type="button" data-side="watch" aria-pressed={!color} onClick={onWatch}>
+        {!color && <Check aria-hidden size={15} strokeWidth={3} />}观战席
+      </button>}
       {!alone && (pending ? (
         <button type="button" className="withdraw" onClick={() => void sendAction({ type: 'withdrawSwap' })}>
           撤回换边请求

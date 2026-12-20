@@ -7,6 +7,7 @@ import { getAllHeroes, getHeroById } from '@/lib/heroes';
 import { loadRanking, renamePlayer, syncPlayer, usePlayer } from '@/store/playerStore';
 import { Portrait } from '@/components/game/Portrait';
 import { PlayerAccess } from './PlayerAccess';
+import { CaptureSummary } from './CaptureSummary';
 import './campaign.css';
 import { GiftLabel, PieceWardrobe } from './PieceWardrobe';
 
@@ -51,6 +52,7 @@ function Profile({ startForm, bindOnly, showSkins }: { startForm?: 'bind' | 'log
     <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startForm={startForm} />
     {!pieceSkin && <button className="gift-row" onClick={showSkins}><GiftLabel /></button>}
     <BattleSummary />
+    <CaptureSummary />
     <div className="profile-total">
       <div><b>闯关进度</b><span>{cleared} / {total} 关</span></div>
       <progress aria-label="闯关进度" max={total} value={cleared} />

@@ -42,7 +42,7 @@ function useLastMatch(enabled: boolean) {
   return match;
 }
 
-export default function Home({ openRoom }: { openRoom(id: string): void }) {
+export default function Home({ openRoom }: { openRoom(id: string, watch?: boolean): void }) {
   const { active } = useEffects();
   const phase = useGameStore(state => state.gameState?.gamePhase);
   const match = useLastMatch(phase === GamePhase.HERO_SELECTION);
@@ -76,7 +76,7 @@ export default function Home({ openRoom }: { openRoom(id: string): void }) {
     try {
       const id = await createRoom(controller.signal, setStage, setup);
       if (controller.signal.aborted) return;
-      openRoom(id);
+      openRoom(id, typeof setup !== 'string' && setup.watchFirst && setup.allowSpectators);
       attempt.current = null;
     } catch (cause) {
       if (controller.signal.aborted) return;

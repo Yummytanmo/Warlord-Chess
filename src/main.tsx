@@ -19,14 +19,14 @@ function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function openRoom(id: string) {
-    history.pushState(null, '', `/room/${id}`);
+  function openRoom(id: string, watch = false) {
+    history.pushState(null, '', '/room/' + id + (watch ? '?watch=1' : ''));
     setRoomId(id);
   }
 
   return (
     <>
-      <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
+      <Toaster containerClassName="game-notices" position="top-center" toastOptions={{ duration: 3000 }} />
       {roomId ? <Room key={roomId} roomId={roomId} /> : <Home openRoom={openRoom} />}
     </>
   );

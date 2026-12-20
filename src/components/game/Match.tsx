@@ -99,6 +99,7 @@ function ActionHint() {
   }
   return (
     <div className="action-hint" role="status">
+      {!finished && inCheck && <strong className="check-stamp check-alert">{currentPlayer === PlayerColor.RED ? "红方" : "黑方"}被将军</strong>}
       {finished ? <b className="result-stamp">
         {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}
         {winner && gameState.endReason && gameState.endReason + ' · '}{result}
@@ -123,7 +124,6 @@ function ActionHint() {
         {!choice && <button onClick={cancelSkill}>取消选择</button>}
       </> : <>
         <b key={currentPlayer} className={'turn ' + currentPlayer}>{turn}</b>
-        {inCheck && <strong className="check-stamp">将军</strong>}
         <span className={'skill-notice' + (selectedPiece ? ' selecting' : '')} key={hint}>{hint}</span>
         {canAct && end && !choice && <button onClick={() => play({ type: 'skip' })}>结束回合</button>}
         {canAct && !choice && turnState?.phase === 'extra_move' && <button onClick={() => play({ type: 'skip' })}>跳过</button>}

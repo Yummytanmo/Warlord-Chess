@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { advanceClock, clockAt, timeout } from '../src/lib/multiplayer/clock.js';
 import type { RoomCommand } from '../src/lib/multiplayer/protocol.js';
+import { getHeroById } from '../src/lib/heroes.js';
 import type { PieceSkin } from '../src/lib/player.js';
 import { GamePhase } from '../src/types/game.js';
 import { recallMinutes, type RealtimeConfig, type RoomResult } from '../src/types/multiplayer.js';
@@ -12,6 +13,11 @@ import type { RoomStore } from './roomStore.js';
 const heartbeatMs = 12_000;
 const stale = (seat: RoomData['players'][number], now: number) => seat.isConnected && now - seat.lastSeen >= 45_000;
 const fail = (error: string) => ({ success: false, error } as const);
+
+function previews(seats: RoomData['players']) {
+  const picked = seats.filter(p => p.previewId);
+  return picked.length ? Object.fromEntries(picked.map(p => [p.color, p.previewId])) : undefined;
+}
 
 export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 'topic'>,
   equippedSkin?: (key: string) => Promise<PieceSkin | undefined>) {
@@ -28,17 +34,17 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         if (info && revision % 4 === info.players.filter(p => stale(p, Date.now())).length) {
           const chat = await syncChat(store, { id: roomId, topic: info.topic, revision: current },
             info.social, command.chatVersion, command.watcher, !!realtime);
-          return { ...unchanged, chat };
+          return { ...unchanged, chat, previews: previews(info.players) };
         }
       }
       const saved = await store.load(roomId);
-      if (!saved?.data.allowSpectators || saved.data.players.length !== 2) return fail('watch_unavailable');
+      if (!saved?.data.allowSpectators || (!saved.data.lobby && saved.data.players.length !== 2)) return fail('watch_unavailable');
       const { data } = saved;
       const chat = await syncChat(store, data, saved.social, command.chatVersion, command.watcher, !!realtime);
       const now = Date.now();
       const expired = data.clock?.deadline !== undefined && data.clock.deadline <= now;
       const version = data.revision * 4 + data.players.filter(p => stale(p, now)).length + Number(expired);
-      if (revision === version || command.watcher?.leaving) return { ...unchanged, chat };
+      if (revision === version || command.watcher?.leaving) return { ...unchanged, chat, previews: previews(data.players) };
 
       const gameState = { ...data.gameState };
       const clock = data.clock && clockAt(data.clock, gameState.currentPlayer, now);
@@ -48,16 +54,10 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         color: p.color, displayName: p.displayName, pieceSkin: p.pieceSkin, isConnected: p.isConnected && !stale(p, now),
         ready: choosing && !!gameState.players.find(seat => seat.color === p.color)?.hero.id,
       }));
-      // Show readiness only until the two choices are locked.
-      if (choosing) {
-        const [red, black] = gameState.players;
-        const hidden = { id: '', name: '未选择', skills: [], awakened: false };
-        gameState.players = [{ ...red, hero: hidden }, { ...black, hero: hidden }];
-      }
       return {
-        ...unchanged, chat,
-        room: { id: roomId, revision: version, clock, players, gameState, availableSkillIds: [],
-          status: gameState.gamePhase === GamePhase.GAME_OVER ? 'ended' : 'active' },
+        ...unchanged, chat, previews: choosing ? previews(data.players) : undefined,
+        room: { id: roomId, revision: version, code: data.lobby ? data.code : undefined, clock, players, gameState, availableSkillIds: [], lobby: data.lobby,
+          status: data.lobby ? 'waiting' : gameState.gamePhase === GamePhase.GAME_OVER ? 'ended' : 'active' },
         realtime: !revision && realtime ? { ...realtime, topic: data.topic } : undefined,
       };
     }
@@ -67,9 +67,9 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       const player = info?.players.find(p => p.sessionHash === session);
       const now = Date.now();
       if (info && player?.isConnected && now - player.lastSeen < heartbeatMs && !info.players.some(p => stale(p, now))) {
-        const chat = info.players.length === 2 ? await syncChat(store,
+        const chat = await syncChat(store,
           { id: command.roomId, revision: command.revision, topic: info.topic },
-          info.social, command.chatVersion, command, !!realtime) : undefined;
+          info.social, command.chatVersion, command, !!realtime);
         return { success: true, yourColor: player.color, chat };
       }
     }
@@ -86,11 +86,12 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         const key = hash(session + command.requestId);
         const hostSkin = await seatSkin(command.playerKey);
         const room = Room.create(command, Date.now());
-        room.players[0].pieceSkin = hostSkin;
+        if (room.players[0]) room.players[0].pieceSkin = hostSkin;
         const data = await store.create(key, room.data);
         if (!data) continue; // Six-digit code collision.
-        if (data.players[0].sessionHash !== session) return fail('seat_lost');
-        return { success: true, yourColor: data.players[0].color, room: new Room(data).view() };
+        const host = data.players.find(p => p.sessionHash === session);
+        if (!host && (!data.lobby || data.creatorHash !== session)) return fail('seat_lost');
+        return { success: true, yourColor: host?.color ?? null, room: new Room(data).view() };
       }
 
       if (command.op !== 'join' && command.roomId.length === 6) return fail('room_not_found');
@@ -98,6 +99,33 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       if (!saved) return fail('room_not_found');
       const { data } = saved;
       let player = data.players.find(p => p.sessionHash === session);
+      if (command.op === 'preview') {
+        if (!player?.isConnected || !data.allowSpectators || data.lobby || data.players.length !== 2 ||
+            data.gameState.gamePhase !== GamePhase.HERO_SELECTION || data.gameState.roundId !== command.roundId ||
+            !getHeroById(command.heroId) || data.gameState.players.some(p => p.color === player!.color && p.hero.id)) {
+          return fail('选将预览已失效');
+        }
+        // Preview changes do not invalidate either player's confirmation or seat request.
+        if (player.previewId !== command.heroId) {
+          player.previewId = command.heroId;
+          if (!await store.save(saved, !!realtime)) continue;
+        }
+        return { success: true, yourColor: player.color };
+      }
+      if (command.op === 'seat') {
+        if (command.revision !== data.revision) return fail('席位已变化，请重新选择');
+        const room = new Room(data);
+        const error = room.changeSeat(command, command.color, now);
+        if (error) return fail(error);
+        if (command.color && !player) {
+          const joined = data.players.find(p => p.sessionHash === session)!;
+          joined.pieceSkin = await seatSkin(command.playerKey);
+        }
+        data.gameState = room.gameState;
+        data.revision++;
+        if (!await store.save(saved, !!realtime)) continue;
+        return { success: true, yourColor: command.color, room: room.view() };
+      }
       // Settle an elapsed turn before processing a late move, request, or reconnection.
       if (data.clock?.deadline !== undefined && data.clock.deadline <= now && (player || command.op === 'resume')) {
         data.clock = clockAt(data.clock, data.gameState.currentPlayer, now);
@@ -120,7 +148,14 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       if (command.op === 'leave') {
         if (!player) return fail('seat_lost');
         if (player.isConnected && command.revision === data.revision) {
-          player.isConnected = false;
+          if (data.lobby || data.gameState.gamePhase === GamePhase.GAME_OVER) {
+            const room = new Room(data);
+            room.changeSeat(command, null, now);
+            data.gameState = room.gameState;
+          } else {
+            player.isConnected = false;
+            player.leftRevision = data.revision + 1;
+          }
           data.pending = undefined;
           data.revision++;
           if (!await store.save(saved, !!realtime)) continue;
@@ -142,6 +177,10 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         player = target;
       }
       if (!player) {
+        if (command.op === 'join' && data.lobby) {
+          return { success: true, yourColor: null, room: command.revision === data.revision ? undefined : room.view(),
+            realtime: !command.revision && realtime ? { ...realtime, topic: data.topic } : undefined };
+        }
         if (command.roomId.length === 6 && data.players.length > 1) return fail('room_not_found');
         if (command.op !== 'join') return fail('seat_lost');
         const joined = room.join(command, now);
@@ -159,6 +198,11 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         }
       }
       if (!player.isConnected) {
+        // A poll already in flight when the player left must not reclaim the seat.
+        if (command.op === 'sync' && command.revision && player.leftRevision && command.revision < player.leftRevision) {
+          return { success: true, yourColor: player.color, room: room.view() };
+        }
+        delete player.leftRevision;
         delete player.recall;
         player.isConnected = true;
         data.pending = undefined;
@@ -195,6 +239,10 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         };
         if (data.clock) data.clock = advanceClock(data.clock, data.gameState, room.gameState, action, now);
         data.gameState = room.gameState;
+        if (data.gameState.gamePhase !== GamePhase.HERO_SELECTION ||
+            (action.type === 'respond' && action.kind === 'reselect' && action.accept)) {
+          for (const seat of data.players) delete seat.previewId;
+        }
         changed = true;
       }
 
@@ -202,7 +250,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       // A competing function may have won the seat or turn. Re-read and revalidate.
       if ((changed || heartbeat) && !await store.save(saved, changed && !!realtime)) continue;
       const unchanged = command.op === 'sync' && command.revision === data.revision;
-      const chat = data.players.length === 2 && (command.op === 'sync' || command.op === 'join')
+      const chat = command.op === 'sync' || command.op === 'join'
         ? await syncChat(store, data, saved.social, command.chatVersion, command, !!realtime) : undefined;
       return {
         success: true, yourColor: player.color, room: unchanged ? undefined : room.view(), chat,

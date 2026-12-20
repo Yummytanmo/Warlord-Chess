@@ -67,17 +67,17 @@ export function GameStatus({ className = '', spectating = false }: { className?:
           </div>
         ))}
       </div>
-      {playing && !spectating && (
+      {(playing || canUndoMove()) && !spectating && (
         <div className="match-tools" role="group" aria-label="对局操作">
           <button disabled={!canUndoMove()} onClick={() => request('undo')}>
             <Undo2 />悔棋{stage && '（剩' + campaignUndosLeft + '次）'}
           </button>
-          {!ai && <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
+          {playing && !ai && <ConfirmAction title="提和" detail="双方同意后，本局将以平局结束。" required={!playerColor} onConfirm={() => request('draw')}>
             <Scale />提和
           </ConfirmAction>}
-          <ConfirmAction title="认输" detail={loser + '认输后，对方立即获胜，本局不能再悔棋。'} onConfirm={surrender}>
+          {playing && <ConfirmAction title="认输" detail={loser + '认输后，对方立即获胜，本局不能再悔棋。'} onConfirm={surrender}>
             <Flag />认输
-          </ConfirmAction>
+          </ConfirmAction>}
         </div>
       )}
       <section className="move-log">

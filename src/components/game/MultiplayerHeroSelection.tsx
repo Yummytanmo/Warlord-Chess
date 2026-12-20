@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { sharePreview } from '@/lib/multiplayer/roomClient';
+import { useEffect, useState } from 'react';
 import { Check, Clock3, WifiOff } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
@@ -17,11 +18,22 @@ interface Props {
   playerColor: PlayerColor;
   opponentConnected?: boolean;
   swapPending?: boolean;
+  share?: boolean;
 }
 
-export function MultiplayerHeroSelection({ playerColor, opponentConnected = true, swapPending }: Props) {
-  const { gameState, selectHero, cancelReady } = useGameStore();
+export function MultiplayerHeroSelection({ playerColor, opponentConnected = true, swapPending, share }: Props) {
+  const { gameState, roomId, selectHero, cancelReady } = useGameStore();
   const [preview, setPreview] = useState<HeroClass>();
+  const round = gameState?.roundId;
+  const ready = !!gameState?.players.find(p => p.color === playerColor)?.hero?.id;
+  useEffect(() => {
+    if (!roomId || !share || ready || !preview || round === undefined) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void sharePreview(roomId, round, preview.id, controller.signal).catch(() => { /* Preview is optional. */ });
+    }, 90);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [preview, ready, roomId, round, share]);
   if (gameState?.gamePhase !== GamePhase.HERO_SELECTION) return null;
   const me = gameState.players.find(p => p.color === playerColor)!;
   const other = gameState.players.find(p => p.color !== playerColor)!;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openHome } from './home';
+import { openHome, takeSeat } from './home';
 import { clips } from '../../src/audio/clips';
 import { quickVoices } from '../../src/lib/multiplayer/chat';
 import { lines } from '../../src/audio/voiceLines';
@@ -67,6 +67,7 @@ test('手机点按只触发一次落子，两端同步音效，刷新不重播',
   await button(red, '创建房间').tap();
   await expect(red.getByText('等待对手加入')).toBeVisible();
   await black.goto(red.url());
+  await takeSeat(black);
   await button(red, '项羽').tap();
   await expect.poll(() => redCount('voice')).toBe(1);
   await button(black, '刘邦').click();

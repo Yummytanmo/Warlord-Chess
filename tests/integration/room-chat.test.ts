@@ -34,7 +34,8 @@ it('两台服务同时写入聊天和选将，棋手与观众按独立版本增�
   ]));
   const observed = await viewer.send(watch);
   expect(observed).toMatchObject({ room: { revision: sync.revision * 4 }, chat: { messages: update.chat.messages } });
-  expect(JSON.stringify(observed)).not.toMatch(/liubang|刘邦|sessionHash|tabId|viewerId/);
+  expect(joined(observed).gameState.players[0].hero.id).toBe('liubang');
+  expect(JSON.stringify(observed)).not.toMatch(/sessionHash|tabId|viewerId/);
   expect(await viewer.send({ ...watch, revision: sync.revision * 4, chatVersion: update.chat.version }))
     .toEqual({ success: true, yourColor: null });
   expect(await red.send({ ...sync, chatVersion: update.chat.version })).toEqual({ success: true, yourColor: 'red' });
