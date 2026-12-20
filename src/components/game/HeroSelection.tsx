@@ -96,7 +96,7 @@ export function HeroSelection() {
 function VoiceSamples({ hero }: { hero: HeroClass }) {
   const line = useSpeaking(state => state.line);
   const disabled = useSound(state => state.muted || !state.voice);
-  const samples = [{ id: hero.id, name: '出场' }, ...hero.skills];
+  const samples = [{ id: hero.id, name: '出场' }, { id: hero.id + '_check', name: '将军' }, ...hero.skills];
   const playing = line && samples.some(s => s.id === line.key);
   return (
     <section className="voice-samples" aria-label="武将语音" data-audio-controls>
@@ -111,7 +111,7 @@ function VoiceSamples({ hero }: { hero: HeroClass }) {
         })}
       </div>
       <p aria-live="polite">{disabled ? '武将语音已关闭，可在声音设置中开启' :
-        playing ? '「' + lines[line.key][line.take] + '」' : '点击试听武将语音，再点一次切换台词'}</p>
+        playing ? '「' + lines[line.key][line.take] + '」' : '点击试听，出场和技能语音可再点切换'}</p>
     </section>
   );
 }
