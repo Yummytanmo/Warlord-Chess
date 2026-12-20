@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { GamePhase, type GameState } from '@/types/game';
 import { kingOf } from '@/lib/skillTargets';
 import { useEffects } from '@/effects/preferences';
+import { checkAttacker } from '@/effects/checkCue';
 import { Portrait } from '../Portrait';
 import { BOARD_HEIGHT, BOARD_WIDTH, getDisplayPos, gridToPixel } from './constants';
 import './checkEffect.css';
@@ -18,15 +19,10 @@ const marks = {
 };
 
 export function checkCue(before: GameState, game: GameState) {
-  if (before.gamePhase !== GamePhase.PLAYING || game.gamePhase !== GamePhase.PLAYING ||
-      game.roundId !== before.roundId || (game.actionCount ?? 0) <= (before.actionCount ?? 0)) return;
-  const move = game.moveHistory.length > before.moveHistory.length && game.moveHistory.at(-1);
-  const attacker = move && move.isCheck ? move.piece.color :
-    game.inCheck && (move || !before.inCheck || before.currentPlayer !== game.currentPlayer)
-      ? game.players.find(p => p.color !== game.currentPlayer)?.color : undefined;
+  const attacker = checkAttacker(before, game);
   if (!attacker) return;
-  const hero = game.players.find(p => p.color === attacker)!.hero;
-  const target = kingOf(game.players.find(p => p.color !== attacker)!);
+  const { hero } = attacker;
+  const target = kingOf(game.players.find(p => p.color !== attacker.color)!);
   const mark = marks[hero.id as keyof typeof marks];
   return target && mark ? { hero, mark, position: target.position, id: game.actionCount } : undefined;
 }

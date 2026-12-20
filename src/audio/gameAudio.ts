@@ -1,4 +1,5 @@
 import { useGameStore } from '@/store/gameStore';
+import { checkAttacker } from '@/effects/checkCue';
 import { GamePhase, type GameState, type PlayerColor } from '@/types/game';
 import type { Cue } from './clips';
 import { installPlayer, playCue, playVoice, setTrack } from './player';
@@ -7,7 +8,8 @@ import { skillVoice } from './skillVoice';
 type Sound = [cue: Cue, delay?: number];
 
 // Compare confirmed game states, never an outgoing command or a room's connection status.
-export function gameSounds(before: GameState, after: GameState, color: PlayerColor | null, reduced: boolean): Sound[] {
+export function gameSounds(before: GameState, after: GameState, color: PlayerColor | null, reduced: boolean,
+  checking = !!checkAttacker(before, after)): Sound[] {
   if (after.gamePhase === GamePhase.HERO_SELECTION || before === after) return [];
   if (before.gamePhase === GamePhase.GAME_OVER && after.gamePhase === GamePhase.PLAYING &&
       before.roundId === after.roundId) return [['undo']];
@@ -34,7 +36,7 @@ export function gameSounds(before: GameState, after: GameState, color: PlayerCol
   const awakened = after.players.some((p, i) => p.hero.awakened && !before.players[i].hero.awakened);
   const continuation = after.turnState && after.turnState.sourceSkillId !== before.turnState?.sourceSkillId;
 
-  if (after.inCheck && (delta === 1 || !before.inCheck)) sounds.push(['check', delta ? .24 : 0]);
+  if (checking) sounds.push(['check', delta ? .24 : 0]);
   else if (awakened) sounds.push(['awaken', .15]);
   else if (skill?.id === 'hanxin_yongbing' || skill?.id === 'liubang_qinzheng') sounds.push(['shift']);
   else if (skill?.id === 'fankuai_cijue' || actor.pieces.length > previous.pieces.length) sounds.push(['summon']);
@@ -67,7 +69,13 @@ export function installGameAudio() {
     }
     if (state && prev.gameState) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      for (const [cue, delay] of gameSounds(prev.gameState, state, next.playerColor, reduced)) playCue(cue, delay);
+      const attacker = checkAttacker(prev.gameState, state);
+      for (const [cue, delay] of gameSounds(prev.gameState, state, next.playerColor, reduced, !!attacker)) playCue(cue, delay);
+      // Announce a check instead of starting two voices on the same move.
+      if (attacker) {
+        playVoice(attacker.hero.id + '_check', { check: true });
+        return;
+      }
       // Wait for both choices to lock so a preview or pending selection stays private.
       if (prev.gameState.gamePhase === GamePhase.HERO_SELECTION && state.gamePhase === GamePhase.PLAYING &&
           state.roundId === prev.gameState.roundId && !state.actionCount) {

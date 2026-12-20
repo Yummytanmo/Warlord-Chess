@@ -7,10 +7,13 @@ import { relocate } from '@/lib/pieceEffects';
 import { startGame } from '../helpers/game';
 
 describe('武将配音', () => {
-  it('每个武将及其全部技能都对应两句不同的台词', () => {
-    const expected = AVAILABLE_HEROES.flatMap(hero => [hero.id, ...hero.skills.map(s => s.id)]);
+  it('每位武将的将军语音只喊「将军」，出场和技能各有两句不同的台词', () => {
+    const expected = AVAILABLE_HEROES.flatMap(hero => [hero.id, hero.id + '_check', ...hero.skills.map(s => s.id)]);
     expect(Object.keys(lines).sort()).toEqual(expected.sort());
-    for (const pair of Object.values(lines)) expect(new Set(pair).size).toBe(2);
+    for (const [key, takes] of Object.entries(lines)) {
+      if (key.endsWith('_check')) expect(takes).toEqual(['将军！']);
+      else expect(new Set(takes).size).toBe(2);
+    }
   });
 
   it('仅在技能真正改变走法时说话', () => {

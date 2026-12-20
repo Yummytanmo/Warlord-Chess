@@ -1,6 +1,7 @@
 import { relocate } from '@/lib/pieceEffects';
 import { describe, expect, it } from 'vitest';
 import { gameSounds } from '@/audio/gameAudio';
+import { checkAttacker } from '@/effects/checkCue';
 import { GamePhase, PlayerColor } from '@/types/game';
 import { startGame } from '../helpers/game';
 
@@ -56,8 +57,38 @@ describe('game audio', () => {
     const before = game.game.skipExtraMove(game.state).newGameState!;
     game.state = before;
     const after = game.move({ x: 1, y: 2 }, { x: 4, y: 2 });
+    expect(checkAttacker(before, after)?.hero.id).toBe('hanxin');
     expect(gameSounds(before, after, null, false)).toEqual([['move', .14], ['check', .24]]);
     expect(gameSounds(after, { ...after }, null, false)).toEqual([]);
+    expect(checkAttacker(after, before)).toBeUndefined();
+    expect(checkAttacker(before, { ...after, gamePhase: GamePhase.GAME_OVER })).toBeUndefined();
+    expect(checkAttacker(before, { ...after, roundId: 100 })).toBeUndefined();
+  });
+
+  it('项羽过河兵将军时立即播报，跳过追加移动不再重复', () => {
+    const game = startGame('xiangyu', 'liubang');
+    const before = game.state;
+    relocate(before, before.board.getPiece({ x: 0, y: 6 })!, { x: 4, y: 2 });
+    const after = game.move({ x: 4, y: 2 }, { x: 4, y: 1 });
+    expect(after.currentPlayer).toBe(PlayerColor.RED);
+    expect(checkAttacker(before, after)?.hero.id).toBe('xiangyu');
+    expect(gameSounds(before, after, null, true)).toEqual([['move', 0], ['check', .24]]);
+    const passed = game.game.skipExtraMove(after).newGameState!;
+    expect(passed.inCheck).toBe(true);
+    expect(checkAttacker(after, passed)).toBeUndefined();
+    expect(gameSounds(after, passed, null, true)).not.toContainEqual(['check', 0]);
+  });
+
+  it('韩信用兵换车将军时按进攻方播报，不因同一局面的同步而重播', () => {
+    const game = startGame('hanxin', 'yuji');
+    const pawn = game.state.board.getPiece({ x: 4, y: 6 })!;
+    const rook = game.state.board.getPiece({ x: 0, y: 9 })!;
+    relocate(game.state, pawn, { x: 4, y: 2 });
+    const before = game.move({ x: 1, y: 9 }, { x: 2, y: 7 });
+    const after = game.skill('hanxin_yongbing', { pieceIds: [pawn.id, rook.id] });
+    expect(checkAttacker(before, after)?.hero.id).toBe('hanxin');
+    expect(gameSounds(before, after, null, false)).toEqual([['check', 0]]);
+    expect(checkAttacker(after, { ...after })).toBeUndefined();
   });
 
   it('matches the outcome to the player and ignores repeated end screens', () => {

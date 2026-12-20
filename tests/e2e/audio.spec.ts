@@ -133,6 +133,12 @@ test('图鉴支持切换台词，悬停和关闭语音不加载配音', async ({
     await expect(page.getByText('「' + text + '」')).toBeVisible();
   }
   expect(loaded).toEqual(['yuji-1.mp3', 'yuji-2.mp3', 'yuji_huahun-1.mp3', 'yuji_huahun-2.mp3']);
+  for (const n of [1, 2]) {
+    await button(page, '试听将军').click();
+    await expect.poll(() => count('voice')).toBe(4 + n);
+    await expect(page.getByText('「将军！」', { exact: true })).toBeVisible();
+    expect(loaded.at(-1)).toBe('yuji_check-1.mp3');
+  }
   await button(page, '关闭').click();
   await button(page, '声音设置').click();
   await page.getByRole('slider', { name: '武将语音' }).fill('0');
@@ -145,8 +151,51 @@ test('图鉴支持切换台词，悬停和关闭语音不加载配音', async ({
   await button(page, '虞姬').click();
   await button(page, '开始游戏').click();
   await expect(page.getByTestId('chess-board')).toBeVisible();
-  expect(await count('voice')).toBe(4);
-  expect(loaded).toHaveLength(4);
+  expect(await count('voice')).toBe(6);
+  expect(loaded).toHaveLength(5);
+});
+
+test('关动效仍自动播放进攻方将军语音，再次将军复用首条录音，关闭语音保留音效', async ({ page }) => {
+  const count = await recordSounds(page);
+  const checks: string[] = [];
+  page.on('request', req => {
+    if (req.url().includes('_check-')) checks.push(req.url().split('/').pop()!);
+  });
+  await page.addInitScript(() => localStorage.setItem('warlord-chess.visual-effects', 'off'));
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '刘邦').click();
+  await expect.poll(() => count('voice')).toBe(1);
+  await button(page, '项羽').click();
+  await expect.poll(() => count('voice')).toBe(2);
+  await button(page, '开始游戏').click();
+  await expect.poll(() => count('voice'), { timeout: 8000 }).toBe(4);
+  const board = page.getByTestId('chess-board');
+  const scale = (await board.boundingBox())!.width / BOARD_WIDTH;
+  async function square(x: number, y: number) {
+    const p = gridToPixel(x, y);
+    await board.click({ position: { x: p.x * scale, y: p.y * scale } });
+  }
+  for (const [x, y] of [[4, 6], [4, 5], [4, 3], [4, 4], [4, 5], [4, 4], [0, 3], [0, 4]]) {
+    await square(x, y);
+  }
+  const initial = await count('voice');
+  expect(checks).toEqual([]);
+  for (const n of [1, 2, 3]) {
+    if (n === 3) {
+      await button(page, '声音设置').click();
+      await page.getByRole('slider', { name: '武将语音' }).fill('0');
+      await button(page, '关闭声音设置').click();
+    }
+    await square(4, 4);
+    await square(3, 4);
+    await expect.poll(() => count('check')).toBe(n);
+    await expect.poll(() => count('voice')).toBe(initial + Math.min(2, n));
+    await expect(page.locator('.check-effect')).toHaveCount(0);
+    await button(page, '悔棋').click();
+    await expect.poll(() => count('undo')).toBe(n);
+  }
+  expect(checks).toEqual(['liubang_check-1.mp3']);
 });
 
 test('同屏点选和换将时立即说话，开局时双方依次播放下一句', async ({ page }) => {
@@ -208,13 +257,13 @@ test('房间快捷语音均可解码，有声音且不超过三秒', async ({ pa
   expect(invalid).toEqual([]);
 });
 
-test('所有武将与技能的两条台词均可在浏览器里解码', async ({ page }) => {
+test('所有武将的出场、将军和技能语音均可在浏览器里解码', async ({ page }) => {
   await openHome(page);
-  const invalid = await page.evaluate(async keys => {
+  const invalid = await page.evaluate(async entries => {
     const context = new AudioContext();
     const bad: string[] = [];
-    for (const key of keys) {
-      for (const n of [1, 2]) {
+    for (const [key, takes] of entries) {
+      for (let n = 1; n <= takes.length; n++) {
         const url = '/audio/voices/' + key + '-' + n + '.mp3';
         const buffer = await context.decodeAudioData(await (await fetch(url)).arrayBuffer());
         if (buffer.duration < .5 || !buffer.getChannelData(0).some(value => Math.abs(value) > .1)) bad.push(url);
@@ -222,6 +271,6 @@ test('所有武将与技能的两条台词均可在浏览器里解码', async ({
     }
     await context.close();
     return bad;
-  }, Object.keys(lines));
+  }, Object.entries(lines));
   expect(invalid).toEqual([]);
 });

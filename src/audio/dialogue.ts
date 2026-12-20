@@ -3,7 +3,7 @@ import { quickVoices } from '@/lib/multiplayer/chat';
 import { lines, type Take, type VoiceKey } from './voiceLines';
 
 type Playing = { key: VoiceKey; take: Take };
-export type VoiceOptions = { take?: Take; skill?: boolean; nextHero?: string; chat?: 'auto' | 'replay' };
+export type VoiceOptions = { take?: Take; skill?: boolean; check?: boolean; nextHero?: string; chat?: 'auto' | 'replay' };
 export const useSpeaking = create<{ line?: Playing }>(() => ({}));
 
 export function createDialogue(context: AudioContext, decode: (name: string) => Promise<AudioBuffer>) {
@@ -40,7 +40,7 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
     if (pending && performance.now() - pending.time < 8000) void play(pending.key, { chat: 'auto' });
   }
 
-  async function play(key: string, { take, skill, nextHero, chat }: VoiceOptions = {}) {
+  async function play(key: string, { take, skill, check, nextHero, chat }: VoiceOptions = {}) {
     if (!Object.hasOwn(chat ? quickVoices : lines, key) || document.hidden) return;
     const time = performance.now();
     // Hold only the newest automatic reply while a hero is speaking. Explicit replay wins.
@@ -54,22 +54,24 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
     playing = chat ? 'chat' : 'hero';
     if (chat) queued = undefined;
     const request = generation;
-    const index = take ?? (lastTake.get(key) === 0 ? 1 : 0);
+    const hasVariants = !chat && lines[key as VoiceKey].length > 1;
+    const index = hasVariants ? (take ?? (lastTake.get(key) === 0 ? 1 : 0)) : 0;
     const name = chat ? 'chat/' + key : 'voices/' + key + '-' + (index + 1);
     const loading = clips.get(name) ?? decode(name);
     clips.set(name, loading);
     try {
       const buffer = await loading;
       if (generation !== request) return;
-      if (document.hidden || context.state !== 'running' ||
-          ((skill || chat === 'auto') && performance.now() - time > 1800)) return finish();
+      const age = performance.now() - time;
+      if (document.hidden || context.state !== 'running' || (check && age > 950) ||
+          ((skill || chat === 'auto') && age > 1800)) return finish();
 
       const source = context.createBufferSource();
       const fade = context.createGain();
       source.buffer = buffer;
       source.connect(fade).connect(level);
       current = { source, fade };
-      if (!chat) lastTake.set(key, index);
+      if (hasVariants) lastTake.set(key, index);
       if (skill) lastSkill = { key, take, time };
       source.onended = () => {
         fade.disconnect();
@@ -80,7 +82,7 @@ export function createDialogue(context: AudioContext, decode: (name: string) => 
         finish(nextHero);
       };
       backing.gain.setTargetAtTime(.54, context.currentTime, .022);
-      source.start(context.currentTime + (skill ? .11 : .04));
+      source.start(context.currentTime + (check ? Math.max(0, .16 - age / 1000) : skill ? .11 : .04));
       if (!chat) useSpeaking.setState({ line: { key: key as VoiceKey, take: index } });
     } catch {
       clips.delete(name);
