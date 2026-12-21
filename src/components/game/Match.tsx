@@ -25,7 +25,7 @@ const Board = lazy(() => import('./board/KonvaBoard'));
 const turnHints: Record<string, string> = {
   zhangliang_yunchou: '运筹 · 可再移动一枚非车棋子，不能吃子',
   zhangliang_juesheng: '决胜 · 额外行动一次将帅',
-  xiangyu_beishui: '背水 · 此兵可再移动一步，不能吃子',
+  xiangyu_beishui: '背水 · 此兵可再行动一步，可吃子',
   xiaohe_chengye: '成也 · 可再走一步，不能吃子',
   xiaohe_baiye: '败也 · 将帅须再行动一次，可吃子',
 };
@@ -84,15 +84,19 @@ function ActionHint() {
   const choice = gameState.decisions?.[0];
   const end = turnState?.phase === 'end';
   const finished = gamePhase === GamePhase.GAME_OVER;
-  let hint = choice ? '等待对手结算技能' : end ? (canAct ? '可发动技能或结束回合' : '等待对手结束回合') : turnHints[turnState?.sourceSkillId ?? ''] || notice ||
+  const extraHint = turnState?.sourceSkillId === 'xiangyu_beishui' && turnState.noCapture
+    ? '背水 · 旧局追加步不能吃子' : turnHints[turnState?.sourceSkillId ?? ''];
+  const actionNotice = gameState.restingPieceIds?.length ? '标「休」的新子本回合不能行动' : notice;
+  let hint = choice ? '等待对手结算技能' : end ? (canAct ? '可发动技能或结束回合' : '等待对手结束回合') : extraHint || actionNotice ||
     (!canAct ? '等待对手落子' : inCheck ? (gameState.mode === 'classic' ? '必须应将' : '可应将，也可走其他子') : '点选己方棋子');
   if (spectating) hint = choice ? '正在选择技能目标' : end ? '回合结算中'
-    : turnHints[turnState?.sourceSkillId ?? ''] || notice || '已走 ' + gameState.moveHistory.length + ' 步';
+    : extraHint || actionNotice || '已走 ' + gameState.moveHistory.length + ' 步';
   if (selectedPiece && !picker && !turnState?.requiredPieceId) {
     const captures = validMoves.filter(pos => gameState.board.getPiece(pos)).length;
     const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
       : captures === validMoves.length ? '点绿圈吃子' : '绿点走，绿圈吃';
-    hint = pieceText(selectedPiece.type, selectedPiece.color) + ' · ' + destinations;
+    hint = gameState.restingPieceIds?.includes(selectedPiece.id) ? '花魂 · 此子下回合可行动'
+      : pieceText(selectedPiece.type, selectedPiece.color) + ' · ' + destinations;
   }
   if (isHanxinMirrorOpening(gameState)) {
     if (!selectedPiece) hint = '双韩信 · 各留一枚中兵';

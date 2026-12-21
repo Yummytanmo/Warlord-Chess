@@ -131,7 +131,7 @@ export interface Flower {
 }
 
 export type Decision = { color: PlayerColor } & (
-  | { kind: 'sacrifice' }
+  | { kind: 'sacrifice'; attackerId?: string }
   | { kind: 'discard'; type: PieceType }
   | { kind: 'plant' | 'bloom'; flower: Flower }
   | { kind: 'copy'; pieceId: string }
@@ -149,6 +149,9 @@ export interface GameState {
   turnOwner?: PlayerColor;
   decisions?: Decision[];
   flowers?: Flower[];
+  // 花魂 and its 忠贞 copy are on the board but cannot act until the turn ends.
+  restingPieceIds?: string[];
+  heroRulesVersion?: 1 | 2;
   // Fixed at round start so restored rooms and their undo histories use the same rule.
   wenbieCost?: 1 | 2;
   // A restart creates a new round. Undo restores the prior action count, including skills and skips.

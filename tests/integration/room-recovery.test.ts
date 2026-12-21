@@ -101,6 +101,36 @@ it('联机刎别重连后仍须选两枚不同的己方卒，两端同步扣兵'
   await act(resumed, red, move(2, 3, 2, 4));
 });
 
+it('花魂双马同步休整，重连后服务端仍拦截两匹马，悔棋恢复休整状态', async () => {
+  const { red, black, id } = await pair();
+  const move = (x: number, y: number, tx: number, ty: number) =>
+    ({ type: 'move' as const, from: { x, y }, to: { x: tx, y: ty } });
+  await act(red, black, { type: 'select', heroId: 'liubang' });
+  await act(black, red, { type: 'select', heroId: 'yuji' });
+  await act(red, black, move(1, 7, 1, 0));
+  await act(black, red, { type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-horse-7'] } });
+  await act(black, red, { type: 'skill', skillId: 'yuji_huahun', target: { position: { x: 7, y: 0 } } });
+  await act(black, red, move(8, 3, 8, 4));
+  await act(red, black, move(4, 6, 4, 5));
+  await act(black, red, { type: 'skill', skillId: 'yuji_huahun', target: { option: 'original' } });
+  const copied = await act(black, red, { type: 'skill', skillId: 'yuji_zhongzhen', target: { position: { x: 8, y: 2 } } });
+  expect(copied.gameState.restingPieceIds).toHaveLength(2);
+  const resumed = connect('black');
+  expect(joined(await resumed.join(id)).gameState).toEqual(copied.gameState);
+  const moves = [move(7, 0, 6, 2), move(8, 2, 7, 4)];
+  for (const action of moves) {
+    expect(await resumed.act(action)).toMatchObject({ success: false, error: '花魂新子本回合不能行动' });
+  }
+  const next = await act(resumed, red, move(0, 3, 0, 4));
+  expect(next.gameState.restingPieceIds).toBeUndefined();
+  await act(resumed, red, { type: 'request', kind: 'undo' });
+  const undone = await act(red, resumed, { type: 'respond', kind: 'undo', accept: true });
+  expect(undone.gameState.restingPieceIds).toEqual(copied.gameState.restingPieceIds);
+  await act(resumed, red, move(0, 3, 0, 4));
+  await act(red, resumed, move(8, 6, 8, 5));
+  await act(resumed, red, moves[0]);
+});
+
 it('restores a pending 忠贞 choice on reconnect and again on undo', async () => {
   const { red, black, id } = await pair();
   await act(red, black, { type: 'select', heroId: 'liubang' });

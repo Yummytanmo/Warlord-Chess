@@ -102,6 +102,7 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
         第{cursor.y + 1}行第{cursor.x + 1}列，
         {focused ? (focused.color === PlayerColor.RED ? '红' : '黑') + pieceText(focused.type, focused.color) : '空位'}
         {focused && gameState?.players.some(p => p.chengyePieceId === focused.id) && '，成也'}
+        {focused && gameState?.restingPieceIds?.includes(focused.id) && '，花魂新子，本回合不能行动'}
       </>}</span>
       {loaded && gameState && <>
         <Stage width={width} height={BOARD_HEIGHT * scale} scaleX={scale} scaleY={scale}

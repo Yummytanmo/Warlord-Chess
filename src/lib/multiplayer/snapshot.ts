@@ -7,6 +7,9 @@ import { createHeroCopy, getHeroById } from '../heroes.js';
 export function restoreGame(snapshot: GameSnapshot): GameState {
   const board = new ChessBoard();
   board.grid = snapshot.board.grid;
+  // Keep unfinished rooms on the rules that produced their move history.
+  const heroRulesVersion = snapshot.heroRulesVersion ?? (snapshot.gamePhase !== GamePhase.HERO_SELECTION &&
+    snapshot.players.every(p => p.hero.id) ? 1 : undefined);
   // Before the two-pawn rule, ongoing rounds did not store a cost.
   const wenbieCost = snapshot.wenbieCost ?? (snapshot.gamePhase === GamePhase.PLAYING &&
     snapshot.players.some(p => p.hero.id === 'yuji') ? 1 : undefined);
@@ -17,7 +20,9 @@ export function restoreGame(snapshot: GameSnapshot): GameState {
     const hero = createHeroCopy(template);
     hero.awakened = player.hero.awakened;
     for (const skill of hero.skills) {
-      skill.isUsed = player.hero.skills.find(s => s.id === skill.id)?.isUsed ?? false;
+      const saved = player.hero.skills.find(s => s.id === skill.id);
+      skill.isUsed = saved?.isUsed ?? false;
+      if (heroRulesVersion === 1 && saved) skill.description = saved.description;
       if (skill.id === 'yuji_wenbie' && wenbieCost === 1) {
         skill.description = '本局沿用旧规则。将帅被吃时，移除一枚己方兵和进攻棋子，复原将帅。无兵立即落败。';
       }
@@ -25,5 +30,5 @@ export function restoreGame(snapshot: GameSnapshot): GameState {
     return { ...player, hero };
   }
 
-  return { ...snapshot, wenbieCost, board, players: [restorePlayer(snapshot.players[0]), restorePlayer(snapshot.players[1])] };
+  return { ...snapshot, heroRulesVersion, wenbieCost, board, players: [restorePlayer(snapshot.players[0]), restorePlayer(snapshot.players[1])] };
 }

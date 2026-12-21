@@ -110,7 +110,9 @@ describe('Xiangyu Skills Properties', () => {
 
     expect(moveValidator.validateMove(move, gameState, ruleContext).isValid).toBe(true);
     board.setPiece(move.to, { ...blocker, id: 'target', color: PlayerColor.BLACK });
-    expect(moveValidator.validateMove(move, gameState, ruleContext).isValid).toBe(false);
+    expect(moveValidator.validateMove(move, gameState, ruleContext).isValid).toBe(true);
+    expect(moveValidator.validateMove(move, gameState).isValid).toBe(false);
+    expect(moveValidator.validateMove(move, { ...gameState, heroRulesVersion: 1 }, ruleContext).isValid).toBe(false);
   });
 
   it('Property: Horse can act on consecutive turns (Ba Wang)', () => {

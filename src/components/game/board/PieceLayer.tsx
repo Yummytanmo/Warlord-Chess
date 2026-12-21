@@ -24,9 +24,10 @@ interface StoneProps extends Position {
   target: boolean;
   checked: boolean;
   chengye: boolean;
+  resting: boolean;
 }
 
-const Stone = memo(function Stone({ x, y, type, side, selected, target, checked, chengye }: StoneProps) {
+const Stone = memo(function Stone({ x, y, type, side, selected, target, checked, chengye, resting }: StoneProps) {
   const cell = useRef<HTMLDivElement>(null);
   const previous = useRef({ x, y });
 
@@ -46,7 +47,7 @@ const Stone = memo(function Stone({ x, y, type, side, selected, target, checked,
 
   return (
     <div ref={cell} className="stone-cell" style={place({ x, y })}>
-      <StoneFace type={type} side={side} chengye={chengye} selected={selected} target={target} checked={checked} />
+      <StoneFace type={type} side={side} chengye={chengye} resting={resting} selected={selected} target={target} checked={checked} />
     </div>
   );
 });
@@ -121,6 +122,7 @@ export function PieceLayer({ pieces, selectedPieceId, targets, flipBoard, game }
         const point = getDisplayPos(piece.position.x, piece.position.y, flipBoard);
         return <Stone key={piece.id} {...point} type={piece.type} side={piece.color} target={targets.has(piece.id)}
           chengye={game.players.some(p => p.chengyePieceId === piece.id)}
+          resting={!!game.restingPieceIds?.includes(piece.id)}
           checked={piece.type === PieceType.KING && piece.color === inCheck} selected={piece.id === selectedPieceId} />;
       })}
     </div>

@@ -1,5 +1,5 @@
 import { PieceType as P, type Decision, type GameState, type Piece, type Player, type Position } from '../types/game.js';
-import { homeOf, livePawns, sameSquare, defaultWenbieCost } from './skillTargets.js';
+import { homeOf, kingOf, livePawns, sameSquare, defaultWenbieCost } from './skillTargets.js';
 
 export const marksPerWave = 5;
 
@@ -34,10 +34,11 @@ export function relocate(state: GameState, piece: Piece, to?: Position, teleport
   if (to) state.board.setPiece(to, piece);
 }
 
-export function addPiece(state: GameState, player: Player, type: P, position: Position, { copy = false, converted = false } = {}) {
+export function addPiece(state: GameState, player: Player, type: P, position: Position, { copy = false, converted = false, resting = false } = {}) {
   const id = player.color + '-summoned-' + player.pieces.length;
   const piece: Piece = { id, type, position, origin: position, color: player.color, isAlive: false, summoned: true };
   if (converted) piece.converted = true;
+  if (resting) state.restingPieceIds = [...(state.restingPieceIds ?? []), id];
   player.pieces.push(piece);
   relocate(state, piece, position);
   if (!copy && player.hero.id === 'yuji') (state.decisions ??= []).unshift({ color: player.color, kind: 'copy', pieceId: id });
@@ -109,9 +110,16 @@ export function protectKing(state: GameState, attacker: Piece, king: Piece) {
     const cost = state.wenbieCost ?? defaultWenbieCost;
     if (pawns.length < cost) return false;
     trample(state, attacker, king.position);
+    // Keep the attacker on the board until both pawns have been selected.
+    // In particular, removing a flying king earlier would end the game mid-choice.
+    if (state.heroRulesVersion !== 1 && pawns.length > cost) {
+      enqueue(state, { kind: 'sacrifice', color: king.color, attackerId: attacker.id });
+      state.notice = '刎别 · 选择两枚兵抵命';
+      return true;
+    }
     relocate(state, attacker);
     restore(state, king);
-    // The last pair or a flying king ends the game. Settle the cost before checking victory.
+    // There is only one possible pair, or the room predates manual selection on a flying capture.
     if (pawns.length === cost || attacker.type === P.KING) {
       for (const pawn of pawns.slice(0, cost)) relocate(state, pawn);
       state.notice = '刎别 · 将帅复原';
@@ -130,6 +138,13 @@ export function resolveChoice(state: GameState, player: Player, choice: Decision
       player.chengyePieceId = pieces[0].id;
       break;
     case 'sacrifice':
+      for (const pawn of pieces) relocate(state, pawn);
+      if (choice.attackerId) {
+        const attacker = state.players.find(p => p !== player)!.pieces.find(p => p.id === choice.attackerId)!;
+        relocate(state, attacker);
+        restore(state, kingOf(player)!);
+      }
+      break;
     case 'discard':
       for (const piece of pieces) relocate(state, piece);
       break;
@@ -138,11 +153,14 @@ export function resolveChoice(state: GameState, player: Player, choice: Decision
       break;
     case 'bloom':
       state.flowers = state.flowers?.filter(f => !sameSquare(f.position, choice.flower.position));
-      addPiece(state, player, original ? choice.flower.type : P.PAWN, choice.flower.position, { converted: true });
+      addPiece(state, player, original ? choice.flower.type : P.PAWN, choice.flower.position,
+        { converted: true, resting: state.heroRulesVersion !== 1 });
       break;
     case 'copy': {
       const source = player.pieces.find(p => p.id === choice.pieceId)!;
-      addPiece(state, player, source.type, position!, { copy: true, converted: source.converted });
+      addPiece(state, player, source.type, position!, {
+        copy: true, converted: source.converted, resting: state.restingPieceIds?.includes(source.id),
+      });
       break;
     }
     case 'deploy':

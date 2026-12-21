@@ -47,8 +47,7 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
       const evades = state.inCheck && !game.isPlayerInCheck(probe, us.color);
       probe.board.setPiece(a.position, left);
       probe.board.setPiece(b.position, right);
-      return (check ? 4000 : 0) + (evades ? 2000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy) + exposure(a) - exposure(b) * .2
-        + (them.hero.id === 'yuji' && b.type === P.PAWN ? 200 : 0);
+      return (check ? 4000 : 0) + (evades ? 2000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy) + exposure(a) - exposure(b) * .2;
     }
     if (id === 'hanxin_yongbing') {
       return pressure(b, a.position, enemy) - pressure(b, b.position, enemy) + exposure(b) + value[b.type] * .03;
@@ -66,7 +65,7 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
     const battery = us.pieces.some(p => p.isAlive && p.type === P.CANNON && aligned(p.position, at) && aligned(at, enemy)
       && aligned(p.position, enemy) && distance(p.position, enemy) === distance(p.position, at) + distance(at, enemy)
       && !state.board.isPathBlocked(p.position, enemy));
-    const block = them.pieces.some(p => p.isAlive && p.type === P.HORSE && distance(p.position, at) === 1);
+    const block = them.hero.id !== 'xiangyu' && them.pieces.some(p => p.isAlive && p.type === P.HORSE && distance(p.position, at) === 1);
     return shield + center * 3 + (battery ? 180 : 0) + (block ? 20 : 0)
       + (forward ? 38 : 0) + (15 - distance(at, enemy)) * 3;
   }

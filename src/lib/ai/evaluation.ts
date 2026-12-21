@@ -119,8 +119,7 @@ export function evaluate(game: GameManager, state: GameState, bot: PlayerColor) 
       if (moved.type === P.PAWN && state.board.hasRiverCrossed(moved.position, side.color)) {
         loss += side.hero.id === 'xiangyu' ? 160 : 75;
       }
-      // Test the occupied square after capture. A horse that can jump to an
-      // empty square with 霸王 may be unable to recapture on that same square.
+      // Evaluate the actual recapture after the board and skill effects change.
       const taker = reply.state.board.getPiece(moved.position);
       if (taker && game.isPieceThreatened(reply.state, taker)) loss = Math.max(0, loss - value[taker.type]);
       score += (side.color === bot ? -1 : 1) * loss;

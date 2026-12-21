@@ -31,6 +31,17 @@ function ambush(red: boolean, file: number, rook: number) {
 }
 
 describe('背水连走防杀', () => {
+  it('识别过河兵第一步吃士、第二步吃将的连杀', () => {
+    const { game, state, move } = startGame('xiangyu', 'liubang');
+    relocate(state, state.players[0].pieces[13], { x: 4, y: 2 });
+    relocate(state, state.players[1].pieces[3], { x: 4, y: 1 });
+    expect(allowsMate(game, state, BLACK)).toBe(true);
+    const extra = move({ x: 4, y: 2 }, { x: 4, y: 1 });
+    const attack = chooseAction(extra, 'novice');
+    expect(attack).toEqual({ type: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 0 } });
+    expect(game.playAction(extra, attack!)).toMatchObject({ state: { winner: RED } });
+  });
+
   for (const red of [true, false]) for (const file of [3, 4, 5]) {
     const { game, state, square, from } = ambush(red, file, file === 3 ? 0 : 8);
     const bot = state.currentPlayer;
@@ -41,7 +52,7 @@ describe('背水连走防杀', () => {
       const first = game.playMove(attack, from, to);
       if (!first.success) throw Error(first.error);
       expect(first.state.moveHistory.at(-1)!.isCheck).toBe(false);
-      expect(first.state.turnState?.noCapture).toBe(true);
+      expect(first.state.turnState?.noCapture).toBe(false);
       expect(allowsMate(game, attack, bot)).toBe(true);
     });
     it.each([...(Object.keys(levels) as Difficulty[]), 'fallback'] as const)(
@@ -72,13 +83,23 @@ describe('樊哙中炮舞剑', () => {
     match.state = pass.state;
     return match;
   }
-  it('限宽时也能发现移除双中兵后隔炮吃将', () => {
+  it('双方架中炮后不再把舞剑清中兵视为杀棋', () => {
     const match = opening();
     match.move({ x: 7, y: 2 }, { x: 4, y: 2 });
+    expect(allowsMate(match.game, match.state, BLACK)).toBe(false);
+    const illegal = { type: 'skill', skillId: 'fankuai_wujian',
+      target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } };
+    expect(actions(match.game, match.state)).not.toContainEqual(illegal);
+    expect(chooseAction(match.state, 'normal')).not.toEqual(illegal);
+  });
+  it('仍能用舞剑移除双方的炮，留下单一炮架吃将', () => {
+    const match = opening();
+    match.move({ x: 7, y: 2 }, { x: 4, y: 2 });
+    relocate(match.state, match.state.players[0].pieces[13]);
     expect(allowsMate(match.game, match.state, BLACK)).toBe(true);
-    const first = chooseAction(match.state, 'normal');
-    expect(first).toMatchObject({ type: 'skill', skillId: 'fankuai_wujian',
-      target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } });
+    expect(chooseAction(match.state, 'normal')).toMatchObject({
+      type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-cannon-10', 'black-cannon-10'] },
+    });
   });
   it.each(Object.keys(levels) as Difficulty[])('%s 张良应对中炮不能送出炮架', level => {
     const { state, game } = opening();
@@ -90,10 +111,10 @@ describe('樊哙中炮舞剑', () => {
 });
 
 describe('擂主开局与技能选择', () => {
-  it.each(['liubang', 'xiangyu'])('%s 执红主动防黑方舞剑飞将，不能靠限制后手化解', id => {
+  it.each(['liubang', 'xiangyu'])('%s 执红跳马后，黑方没有舞剑清中兵的飞将路线', id => {
     const { game, state, move } = startGame(id, 'fankuai');
     const exposed = move({ x: 1, y: 9 }, { x: 2, y: 7 });
-    expect(allowsMate(game, exposed, RED)).toBe(true);
+    expect(allowsMate(game, exposed, RED)).toBe(false);
     const answers = (Object.keys(levels) as Difficulty[]).map(level => chooseAction(state, level, () => 0, undefined, 80));
     for (const action of [fallbackAction(state), ...answers]) {
       const result = game.playAction(state, action!);

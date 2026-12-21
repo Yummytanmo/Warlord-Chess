@@ -101,6 +101,7 @@
   background: #b8823610;
 }
 .release-log summary strong, .release-log summary svg { color: var(--red); }
+.release-log h4 { padding-block: 8px; color: var(--muted-ink); font-size: 14px; }
 .release-log .release-changes { border-top: 1px solid var(--line); padding-block: 12px; }
 .feedback-group {
   display: flex;

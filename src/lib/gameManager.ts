@@ -42,6 +42,7 @@ function draft(state: GameState): GameState {
 
 function restriction(state: GameState, piece: Piece) {
   if (state.decisions?.length) return '请先结算技能';
+  if (state.restingPieceIds?.includes(piece.id)) return '花魂新子本回合不能行动';
   const turn = state.turnState;
   if (turn?.phase === 'end') return '请发动回合结束技能或结束回合';
   if (turn?.requiredPieceId && turn.requiredPieceId !== piece.id) return '必须移动指定的棋子';
@@ -78,6 +79,8 @@ export class GameManager {
   }
 
   isPlayerInCheck(state: GameState, color: PlayerColor) {
+    const pending = state.decisions?.[0];
+    if (pending?.kind === 'sacrifice' && pending.attackerId && pending.color === color) return false;
     const player = state.players.find(p => p.color === color);
     const king = player && kingOf(player);
     return !!king && this.isPieceThreatened(state, king);
@@ -91,7 +94,7 @@ export class GameManager {
     if (state.mode === 'classic') return validator.classicAttacker(state, target);
     const enemy = state.players.find(p => p.color !== target.color)!;
     const rules = rulesFor(enemy);
-    return enemy.pieces.find(piece => piece.isAlive && validator.validateMove({
+    return enemy.pieces.find(piece => piece.isAlive && !state.restingPieceIds?.includes(piece.id) && validator.validateMove({
       from: piece.position, to: target.position, piece, timestamp: 0,
     }, state, rules).isValid);
   }
@@ -140,7 +143,11 @@ export class GameManager {
     const owner = state.turnOwner ?? state.currentPlayer;
     state.currentPlayer = owner;
     state.turnOwner = undefined;
-    if (this.defeated(state)) return;
+    if (this.defeated(state)) {
+      state.decisions = undefined;
+      state.turnState = undefined;
+      return;
+    }
     while (state.decisions?.length) {
       const choice = state.decisions[0];
       state.currentPlayer = choice.color;
@@ -167,6 +174,7 @@ export class GameManager {
 
   private pass(state: GameState) {
     this.getCurrentPlayer(state).deployed = undefined;
+    state.restingPieceIds = undefined;
     state.turnState = undefined;
     state.turnNumber = (state.turnNumber ?? 0) + 1;
     state.currentPlayer = this.getOpponentPlayer(state).color;

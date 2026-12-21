@@ -121,10 +121,10 @@ export function skillTargets(state: GameState, player: Player, id: string): Skil
     }
     case 'fankuai_wujian': {
       const enemy = state.players.find(p => p !== player)!.pieces;
-      // The restriction ends with the first actual move by either side.
-      const opening = state.moveHistory.length === 0;
-      return live.filter(p => p.type !== P.KING).flatMap(p => enemy.filter(q => q.isAlive && q.type === p.type &&
-        !(opening && p.type === P.PAWN && p.position.x === 4 && q.position.x === 4))
+      const legacy = state.heroRulesVersion === 1;
+      return live.filter(p => p.type !== P.KING && (legacy || p.type !== P.PAWN)).flatMap(p =>
+        enemy.filter(q => q.isAlive && q.type === p.type &&
+          !(legacy && !state.moveHistory.length && p.type === P.PAWN && p.position.x === 4 && q.position.x === 4))
         .map(q => ({ pieceIds: [p.id, q.id] })));
     }
     case 'fankuai_cijue':
@@ -146,7 +146,7 @@ export const targetHints: Record<string, string[]> = {
   xiaohe_yuexia: ['选择己方在场棋子', '选择要召回的阵亡棋子'],
   xiaohe_chengye: ['成也 · 从归位两子中选定一子'],
   zhangliang_shilv: ['选择己方九宫内的空位'],
-  fankuai_wujian: ['选择己方棋子', '选择对方同类棋子'],
+  fankuai_wujian: ['选择己方棋子（将帅、兵卒除外）', '选择对方同类棋子'],
   fankuai_cijue: ['选择要复活的阵亡棋子', '选择棋盘空位'],
   yuji_wenbie: ['刎别 · 选择第一枚兵抵命', '刎别 · 选择第二枚兵抵命'],
   yuji_huahun: ['花魂 · 选同名棋子原位种花'],

@@ -3,6 +3,7 @@ import { alignment, chengyeCandidates, homeOf, kingOf, defaultWenbieCost } from 
 import { addPiece, enqueue, onCapture, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
+  state.heroRulesVersion = 2;
   for (const player of state.players) {
     if (player.hero.id === 'yuji') state.wenbieCost = defaultWenbieCost;
     if (player.hero.id !== 'hanxin') continue;
@@ -54,7 +55,7 @@ export function afterMove(state: GameState, player: Player, move: Move) {
     if (turn.thenAct) state.turnState = undefined;
     return;
   }
-  if (!player.pieces.some(p => p.id === piece.id && p.isAlive)) {
+  if (state.decisions?.[0]?.kind === 'sacrifice' || !player.pieces.some(p => p.id === piece.id && p.isAlive)) {
     if (turn?.sourceSkillId === 'zhangliang_juesheng') state.turnState = undefined;
     return;
   }
@@ -68,7 +69,7 @@ export function afterMove(state: GameState, player: Player, move: Move) {
     state.turnState = { phase: 'extra_move', sourceSkillId: 'xiaohe_chengye', noCapture: true,
       remainingMoves: 1, requiredPieceId: piece.id };
   } else if (hero.id === 'xiangyu' && piece.type === P.PAWN && state.board.hasRiverCrossed(move.from, color)) {
-    state.turnState = { phase: 'extra_move', sourceSkillId: 'xiangyu_beishui', noCapture: true,
+    state.turnState = { phase: 'extra_move', sourceSkillId: 'xiangyu_beishui', noCapture: state.heroRulesVersion === 1,
       remainingMoves: 1, requiredPieceId: piece.id };
   }
 }
