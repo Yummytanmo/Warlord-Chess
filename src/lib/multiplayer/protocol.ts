@@ -17,6 +17,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('chooseSide'), color: z.enum(PlayerColor) }),
   z.strictObject({ type: z.literal('withdrawSwap') }),
   z.strictObject({ type: z.literal('select'), heroId: id }),
+  z.strictObject({ type: z.literal('ready') }),
   z.strictObject({ type: z.literal('unready') }),
   z.strictObject({ type: z.literal('move'), from: square, to: square }),
   z.strictObject({ type: z.literal('skill'), skillId: id, target: target.optional() }),
@@ -46,6 +47,7 @@ const message = z.discriminatedUnion('kind', [
 ]);
 export const commandSchema = z.discriminatedUnion('op', [
   z.strictObject({ ...entry, op: z.literal('create'), requestId: id, allowSpectators: z.boolean().optional(),
+    mode: z.enum(['warlord', 'classic']).optional(),
     lobby: z.literal(true).optional(), watchFirst: z.boolean().optional(),
     color: z.enum(PlayerColor).optional(), timeControl: z.enum(controlIds).optional() }),
   z.strictObject({ ...entry, op: z.literal('join'), roomId, chatVersion, revision: revision.optional() }),

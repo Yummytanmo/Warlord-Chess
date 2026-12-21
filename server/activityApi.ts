@@ -8,15 +8,15 @@ import { PlayerColor } from '../src/types/game.js';
 import { connectDatabase, databaseUrl } from './database.js';
 import { readBody } from './readBody.js';
 
-const hero = z.string().max(32).refine(id => !!getHeroById(id));
+const hero = z.string().max(32).refine(id => id === '' || !!getHeroById(id));
 const match = z.strictObject({
   id: z.uuidv4(), mode: z.enum(['local', 'ai', 'campaign']), red: hero, black: hero,
   moves: z.int().min(0).max(10000), seconds: z.int().min(0).max(604800),
   human: z.enum(PlayerColor).optional(), difficulty: z.enum(Object.keys(levels) as (keyof typeof levels)[]).optional(),
   result: z.enum([PlayerColor.RED, PlayerColor.BLACK, 'draw']).optional(),
 }).refine(m => {
-  if (m.mode === 'local') return !m.human && !m.difficulty;
-  if (!m.human || !m.difficulty) return false;
+  if (m.mode === 'local') return !m.human && !m.difficulty && !!m.red === !!m.black;
+  if (!m.red || !m.black || !m.human || !m.difficulty) return false;
   if (m.mode === 'campaign' && (m.human !== 'red' || m.difficulty === 'novice')) return false;
   return bosses.some(b => b.id === (m.human === 'red' ? m.black : m.red));
 });

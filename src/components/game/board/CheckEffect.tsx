@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { GamePhase, type GameState } from '@/types/game';
+import type { GameState } from '@/types/game';
 import { kingOf } from '@/lib/skillTargets';
 import { useEffects } from '@/effects/preferences';
-import { checkAttacker } from '@/effects/checkCue';
+import { checkAttacker, checkTheme } from '@/effects/checkCue';
 import { Portrait } from '../Portrait';
 import { BOARD_HEIGHT, BOARD_WIDTH, getDisplayPos, gridToPixel } from './constants';
 import './checkEffect.css';
@@ -23,8 +23,9 @@ export function checkCue(before: GameState, game: GameState) {
   if (!attacker) return;
   const { hero } = attacker;
   const target = kingOf(game.players.find(p => p.color !== attacker.color)!);
-  const mark = marks[hero.id as keyof typeof marks];
-  return target && mark ? { hero, mark, position: target.position, id: game.actionCount } : undefined;
+  const theme = checkTheme(attacker);
+  const mark = marks[theme as keyof typeof marks];
+  return target && mark ? { hero, theme, color: attacker.color, mark, position: target.position, id: game.actionCount } : undefined;
 }
 
 export function CheckEffect({ game, flip }: { game: GameState; flip: boolean }) {
@@ -34,9 +35,8 @@ export function CheckEffect({ game, flip }: { game: GameState; flip: boolean }) 
   useLayoutEffect(() => {
     const prev = before.current;
     before.current = game;
-    if (!active || game.gamePhase !== GamePhase.PLAYING || (game.actionCount ?? 0) < (prev.actionCount ?? 0)) {
-      setCue(undefined);
-    } else if (game.actionCount !== prev.actionCount) setCue(checkCue(prev, game));
+    if (!active || game.roundId !== prev.roundId) setCue(undefined);
+    else if (game.actionCount !== prev.actionCount || game.gamePhase !== prev.gamePhase) setCue(checkCue(prev, game));
   }, [game, active]);
   useLayoutEffect(() => {
     if (!cue) return;
@@ -47,7 +47,7 @@ export function CheckEffect({ game, flip }: { game: GameState; flip: boolean }) 
   const { hero, mark, position } = cue;
   const square = getDisplayPos(position.x, position.y, flip);
   const { x, y } = gridToPixel(square.x, square.y);
-  return <div key={cue.id} aria-hidden className="check-effect" data-hero={hero.id}
+  return <div key={cue.id} aria-hidden className="check-effect" data-hero={cue.theme}
     style={{ '--check-ink': mark.ink } as CSSProperties}>
     <svg viewBox={'0 0 ' + BOARD_WIDTH + ' ' + BOARD_HEIGHT}>
       <g transform={'translate(' + x + ' ' + y + ')'}>
@@ -58,6 +58,7 @@ export function CheckEffect({ game, flip }: { game: GameState; flip: boolean }) 
         </g>
       </g>
     </svg>
-    <div className="check-call"><Portrait hero={hero} /><span>{hero.name}</span><b>将军</b></div>
+    <div className="check-call">{game.mode === 'classic' ? <span>{cue.color === 'red' ? '红方' : '黑方'}</span>
+      : <><Portrait hero={hero} /><span>{hero.name}</span></>}<b>将军</b></div>
   </div>;
 }

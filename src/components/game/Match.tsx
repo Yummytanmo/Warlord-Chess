@@ -9,6 +9,7 @@ import { marksPerWave } from '@/lib/pieceEffects';
 import { optionalChoice } from '@/lib/skillTargets';
 import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
+import { quietLimit, quietMoves } from '@/lib/classic';
 import { GamePhase, PieceType, PlayerColor, type Piece } from '@/types/game';
 import { AiTurn } from './AiTurn';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
@@ -84,7 +85,7 @@ function ActionHint() {
   const end = turnState?.phase === 'end';
   const finished = gamePhase === GamePhase.GAME_OVER;
   let hint = choice ? '等待对手结算技能' : end ? (canAct ? '可发动技能或结束回合' : '等待对手结束回合') : turnHints[turnState?.sourceSkillId ?? ''] || notice ||
-    (!canAct ? '等待对手落子' : inCheck ? '可应将，也可走其他子' : '点选己方棋子');
+    (!canAct ? '等待对手落子' : inCheck ? (gameState.mode === 'classic' ? '必须应将' : '可应将，也可走其他子') : '点选己方棋子');
   if (spectating) hint = choice ? '正在选择技能目标' : end ? '回合结算中'
     : turnHints[turnState?.sourceSkillId ?? ''] || notice || '已走 ' + gameState.moveHistory.length + ' 步';
   if (selectedPiece && !picker && !turnState?.requiredPieceId) {
@@ -102,7 +103,7 @@ function ActionHint() {
       {!finished && inCheck && <strong className="check-stamp check-alert">{currentPlayer === PlayerColor.RED ? "红方" : "黑方"}被将军</strong>}
       {finished ? <b className="result-stamp">
         {gameState.timedOut && (gameState.timedOut === PlayerColor.RED ? '红方超时 · ' : '黑方超时 · ')}
-        {winner && gameState.endReason && gameState.endReason + ' · '}{result}
+        {(winner || gameState.mode === 'classic') && gameState.endReason && gameState.endReason + ' · '}{result}
       </b> : ai && !canAct ? <AiTurn key={gameState.roundId} state={gameState} ai={ai} />
       : canAct && choice?.kind === 'bloom' ? <>
         <b className="target-hint">{side} · 花魂</b>
@@ -132,6 +133,26 @@ function ActionHint() {
   );
 }
 
+function ClassicSummary() {
+  const game = useGameStore(s => s.gameState)!;
+  const quiet = quietMoves(game.moveHistory);
+  return <aside className="paper tactics classic-summary">
+    <h3>吃子记录</h3>
+    {game.players.map(({ color }) => {
+      const captures = game.moveHistory.filter(m => m.piece.color === color && m.capturedPiece);
+      return <div key={color}>
+        <b className={color}>{color === PlayerColor.RED ? '红方' : '黑方'} · {captures.length} 子</b>
+        <p>{captures.map(m => pieceText(m.capturedPiece!.type, m.capturedPiece!.color)).join(' ') || '暂无吃子'}</p>
+      </div>;
+    })}
+    <div>
+      <strong>连续未吃子 <span>{quiet} / {quietLimit} 手</span></strong>
+      <progress value={quiet} max={quietLimit} aria-label="连续未吃子手数" />
+      <p>连续 60 回合未吃子判和。吃子后重新计数。</p>
+    </div>
+  </aside>;
+}
+
 export function Match({ flipView = false, seats }: { flipView?: boolean; seats?: RoomView['players'] }) {
   const localSkin = usePlayer(s => s.emailBound ? s.pieceSkin : undefined);
   const skin = (side: PlayerColor) => seats ? seats.find(p => p.color === side)?.pieceSkin : localSkin;
@@ -141,6 +162,7 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
   const ai = useGameStore(state => state.ai);
   const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
   const phase = useGameStore(state => state.gameState?.gamePhase);
+  const classic = useGameStore(state => state.gameState?.mode === 'classic');
   if (!phase) return null;
   const finished = phase === GamePhase.GAME_OVER;
   return (
@@ -150,8 +172,8 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
-        <h1 className="brush">{ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : '楚汉棋战'}</h1>
-        <div className="sound-nav"><Guide /><SoundSettings /></div>
+        <h1 className="brush">{ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>
+        <div className="sound-nav"><Guide classic={classic} /><SoundSettings /></div>
       </header>}
       <section className={'match' + (finished ? ' finished' : '')}>
         <GameStatus spectating={spectating} />
@@ -163,12 +185,12 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
             </Suspense>
           </div>
         </div>
-        <aside className="paper tactics">
+        {classic ? <ClassicSummary /> : <aside className="paper tactics">
           <ArmyMarkers />
           {spectating ? players?.map(p => <SkillPanel key={p.color} playerId={p.id} viewOnly />) : playerColor
             ? <DualHeroInfoPanel myColor={playerColor} isMyTurn={isMyTurn && !finished} />
             : <SkillPanel viewOnly={finished} />}
-        </aside>
+        </aside>}
       </section>
     </div>
   );

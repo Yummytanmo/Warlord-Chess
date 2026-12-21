@@ -5,6 +5,13 @@ import type { MatchGroup } from '../../src/types/admin';
 const game: MatchGroup = { mode: 'online', red: 'xiangyu', black: 'yuji', difficulty: null, human: null,
   started: 3, finished: 2, red_wins: 1, black_wins: 0, seconds: 120 };
 
+it('经典棋计入总局数，不计入武将选择和对阵统计', () => {
+  const s = summarize([{ ...game, red: '', black: '' }]);
+  expect(s.get('online').started).toBe(3);
+  expect(s.list('hero/online')).toEqual([]);
+  expect(s.list('pair')).toEqual([]);
+});
+
 it('联机对阵合并先后手，镜像只计选将', () => {
   const s = summarize([game, { ...game, red: 'yuji', black: 'xiangyu', black_wins: 1 }, { ...game, red: 'yuji' }]);
   expect(s.list('pair')).toEqual([{ id: 'xiangyu/yuji', started: 6, finished: 4, wins: 2, draws: 1, seconds: 240 }]);

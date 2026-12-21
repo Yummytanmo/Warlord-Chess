@@ -21,6 +21,33 @@ export class ChessMoveValidator implements MoveValidator {
    * 验证移动是否合法
    */
   validateMove(move: Move, gameState: GameState, ruleContext?: RuleContext): MoveValidationResult {
+    if (gameState.mode !== 'classic') return this.validatePattern(move, gameState, ruleContext);
+    const valid = this.validatePattern(move, gameState);
+    if (!valid.isValid) return valid;
+    const { piece, from, to } = move;
+    if (gameState.board.getPiece(to)?.type === PieceType.KING) {
+      return { isValid: false, reason: '经典象棋以将死或困毙取胜，不能直接吃将' };
+    }
+
+    // Test the resulting board, including removed attackers, opened files and new cannon screens.
+    const board = gameState.board.clone();
+    board.setPiece(from, null);
+    board.setPiece(to, { ...piece });
+    const king = board.getPiecesByColor(piece.color).find(p => p.type === PieceType.KING);
+    if (!king) return { isValid: false, reason: '己方将帅不在棋盘上' };
+    const attacker = this.classicAttacker({ ...gameState, board }, king);
+    if (!attacker) return valid;
+    return { isValid: false, kingUnsafe: true, reason: attacker.type === PieceType.KING
+      ? '将帅不能照面' : gameState.inCheck ? '被将军时必须先解将' : '不能让己方将帅受攻击' };
+  }
+
+  // Attack patterns include the flying general. Testing legal moves here would recurse.
+  classicAttacker(state: GameState, target: Piece) {
+    return state.board.getAllPieces().find(piece => piece.color !== target.color &&
+      this.validatePattern({ from: piece.position, to: target.position, piece, timestamp: 0 }, state).isValid);
+  }
+
+  private validatePattern(move: Move, gameState: GameState, ruleContext?: RuleContext): MoveValidationResult {
     const { from, to, piece } = move;
     const { board } = gameState;
 

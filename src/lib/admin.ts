@@ -24,6 +24,7 @@ export function summarize(rows: MatchGroup[]) {
   for (const row of rows) {
     const { mode, red, black, human, difficulty } = row;
     add(mode, row, human ?? 'red');
+    if (!red && !black) continue; // Classic games count as matches, never as hero picks.
     for (const side of ['red', 'black'] as const) {
       if (!human || side === human) add('hero/' + mode + '/' + row[side], row, side);
     }

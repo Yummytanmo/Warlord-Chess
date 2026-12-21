@@ -1,6 +1,8 @@
 import { CheckEffect } from './CheckEffect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Stage } from 'react-konva';
+import toast from 'react-hot-toast';
+import { ChessMoveValidator } from '@/lib/moveValidator';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { isSpectating, useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, type Position } from '@/types/game';
@@ -13,6 +15,7 @@ import { BOARD_WIDTH, BOARD_HEIGHT, getDisplayPos, isValidGridPosition, pieceTex
 const arrows: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
+const validator = new ChessMoveValidator();
 
 export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
   const container = useRef<HTMLDivElement>(null);
@@ -49,6 +52,15 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
       movePiece(selectedPiece.position, position);
     } else {
       const piece = gameState.board.getPiece(position);
+      if (gameState.mode === 'classic' && selectedPiece && piece?.color !== gameState.currentPlayer) {
+        const invalid = validator.validateMove({
+          from: selectedPiece.position, to: position, piece: selectedPiece, timestamp: 0,
+        }, gameState);
+        if (invalid.kingUnsafe && invalid.reason) {
+          toast.error(invalid.reason, { id: 'unsafe-king', duration: 1500 });
+          return;
+        }
+      }
       if (piece && piece.color !== gameState.currentPlayer) return;
       selectPiece(piece?.id === selectedPiece?.id ? null : piece);
     }

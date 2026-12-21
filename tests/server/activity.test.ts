@@ -39,6 +39,17 @@ it('keeps access keys out of the payload and refuses online scores, unknown hero
   expect(activitySchema.safeParse({ ...event, email: 'extra' }).success).toBe(false);
 });
 
+it('经典同屏沿用对局计数，仅允许双方均无武将的同屏记录', async () => {
+  const emit = track();
+  get().startClassicGame();
+  get().play(pawn);
+  const match = emit.mock.calls.at(-1)![1];
+  expect(match).toMatchObject({ mode: 'local', red: '', black: '' });
+  const event = { identity: await activityIdentity('1'.repeat(64)), played: true, match };
+  expect(activitySchema.safeParse(event).success).toBe(true);
+  expect(activitySchema.safeParse({ ...event, match: { ...match, black: 'xiangyu' } }).success).toBe(false);
+});
+
 it('has no reporting endpoint and rejects collection outside production', async () => {
   const response = { setHeader: vi.fn(), writeHead: vi.fn(), end: vi.fn() };
   const call = (method: string) => handleActivity({ method, headers: {} } as IncomingMessage, response as unknown as ServerResponse);

@@ -15,6 +15,7 @@ const labels: Record<Chapter, string> = {
 
 function startPage() {
   const { gameState: state, playerColor, isOnline } = useGameStore.getState();
+  if (state?.mode === 'classic') return lessonFor('rules');
   if (state && state.gamePhase !== GamePhase.HERO_SELECTION) {
     const seat = state.players.find(p => p.color === (playerColor ?? state.currentPlayer));
     return lessonFor('heroes', seat?.hero.id);

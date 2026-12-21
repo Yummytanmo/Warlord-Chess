@@ -1,5 +1,5 @@
 import { useGameStore } from '@/store/gameStore';
-import { checkAttacker } from '@/effects/checkCue';
+import { checkAttacker, checkTheme } from '@/effects/checkCue';
 import { GamePhase, type GameState, type PlayerColor } from '@/types/game';
 import type { Cue } from './clips';
 import { installPlayer, playCue, playVoice, setTrack } from './player';
@@ -27,6 +27,7 @@ export function gameSounds(before: GameState, after: GameState, color: PlayerCol
   }
   if (after.gamePhase === GamePhase.GAME_OVER) {
     const outcome = !after.winner ? 'draw' : color && color !== after.winner ? 'defeat' : 'victory';
+    if (checking) return [...sounds, ['check', .24], [outcome, .85]];
     return [...sounds, [outcome, delta ? .32 : 0]];
   }
 
@@ -73,11 +74,11 @@ export function installGameAudio() {
       for (const [cue, delay] of gameSounds(prev.gameState, state, next.playerColor, reduced, !!attacker)) playCue(cue, delay);
       // Announce a check instead of starting two voices on the same move.
       if (attacker) {
-        playVoice(attacker.hero.id + '_check', { check: true });
+        playVoice(checkTheme(attacker) + '_check', { check: true });
         return;
       }
       // Wait for both choices to lock so a preview or pending selection stays private.
-      if (prev.gameState.gamePhase === GamePhase.HERO_SELECTION && state.gamePhase === GamePhase.PLAYING &&
+      if (state.mode !== 'classic' && prev.gameState.gamePhase === GamePhase.HERO_SELECTION && state.gamePhase === GamePhase.PLAYING &&
           state.roundId === prev.gameState.roundId && !state.actionCount) {
         const [red, black] = state.players;
         playVoice(red.hero.id, { nextHero: black.hero.id });

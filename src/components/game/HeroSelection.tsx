@@ -5,6 +5,8 @@ import { useSpeaking } from '@/audio/dialogue';
 import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
+import type { GameMode } from '@/types/game';
+import { ClassicPreview, ModePicker } from './ModePicker';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { HeroCard } from './HeroCard';
 import { HeroDetails } from './Portrait';
@@ -30,7 +32,9 @@ function Sheet({ title, description, children, footer }: {
 }
 
 export function HeroSelection() {
-  const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero } = useGameStore();
+  const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero, startClassicGame } = useGameStore();
+  const [mode, setMode] = useState<GameMode>('warlord');
+  const classic = mode === 'classic';
   const [lineup, setLineup] = useState<(HeroClass | undefined)[]>([]);
   const [editing, setEditing] = useState<number | null>(0);
   const [red, black] = lineup;
@@ -43,6 +47,7 @@ export function HeroSelection() {
     setPreview(undefined);
   }
   function start() {
+    if (classic) return startClassicGame();
     if (!red || !black) return;
     selectHero('player1', red);
     selectHero('player2', black);
@@ -61,33 +66,36 @@ export function HeroSelection() {
     <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { reset(); setHeroSelectionOpen(open); }}>
       <Dialog.Trigger asChild>
         <button className="banner" aria-label="同屏对弈" aria-describedby="local-mode">
-          <Users /><span>同屏对弈<small id="local-mode">两人共用一台设备</small></span><ChevronRight />
+          <Users /><span>同屏对弈<small id="local-mode">双人同屏 · 武将或经典</small></span><ChevronRight />
         </button>
       </Dialog.Trigger>
-      <Sheet title="选择武将" description={editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
+      <Sheet title={classic ? '同屏对弈' : '选择武将'} description={classic ? '两人共用一台设备' : editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
         footer={<>
-          <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>
-          <button className="primary" disabled={!red || !black} onClick={start}>开始游戏</button>
+          {!classic && <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>}
+          <button className="primary" disabled={!classic && (!red || !black)} onClick={start}>开始游戏</button>
         </>}>
-        <div className="lineup" role="group" aria-label="点选一方更换武将">
-          {['红方', '黑方'].map((label, i) => (
-            <button key={label} aria-pressed={editing === i} onClick={() => {
-              setEditing(i);
-              setPreview(lineup[i]);
-            }}>
-              <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
-              {lineup[i] && <Pencil size={14} />}
-            </button>
-          ))}
-        </div>
-        <div className="hero-grid">
-          {heroes.map(hero => (
-            <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
-              disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
-              isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
-          ))}
-        </div>
-        <HeroDetails hero={preview || heroes[0]} />
+        <ModePicker mode={mode} onChange={setMode} />
+        {classic ? <ClassicPreview /> : <>
+          <div className="lineup" role="group" aria-label="点选一方更换武将">
+            {['红方', '黑方'].map((label, i) => (
+              <button key={label} aria-pressed={editing === i} onClick={() => {
+                setEditing(i);
+                setPreview(lineup[i]);
+              }}>
+                <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
+                {lineup[i] && <Pencil size={14} />}
+              </button>
+            ))}
+          </div>
+          <div className="hero-grid">
+            {heroes.map(hero => (
+              <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
+                disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
+                isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
+            ))}
+          </div>
+          <HeroDetails hero={preview || heroes[0]} />
+        </>}
       </Sheet>
     </Dialog.Root>
   );
@@ -116,13 +124,13 @@ function VoiceSamples({ hero }: { hero: HeroClass }) {
   );
 }
 
-export function Guide({ children }: { children?: ReactNode }) {
+export function Guide({ children, classic }: { children?: ReactNode; classic?: boolean }) {
   const heroes = getAllHeroes();
   const [hero, setHero] = useState(heroes[0]);
   return (
     <nav className="guide" aria-label="游戏指南">
       {children}
-      <Dialog.Root>
+      {!classic && <Dialog.Root>
         <Dialog.Trigger><ScrollText />武将图鉴</Dialog.Trigger>
         <Sheet title="武将图鉴" description="选择武将，查看技能与发动条件">
           <div className="hero-grid">
@@ -131,7 +139,7 @@ export function Guide({ children }: { children?: ReactNode }) {
           <HeroDetails hero={hero} />
           <VoiceSamples hero={hero} />
         </Sheet>
-      </Dialog.Root>
+      </Dialog.Root>}
       <Tutorial shortcut={!!children} />
     </nav>
   );

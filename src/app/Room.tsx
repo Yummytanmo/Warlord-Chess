@@ -4,6 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowUpDown, Eye, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { MultiplayerHeroSelection } from '@/components/game/MultiplayerHeroSelection';
+import { ClassicPreview } from '@/components/game/ModePicker';
 import { SidePicker } from '@/components/game/SidePicker';
 import { Match } from '@/components/game/Match';
 import { ConfirmAction, RequestDialog } from '@/components/game/RequestDialog';
@@ -89,12 +90,34 @@ function SeatLobby({ room, mine, watching, choose, busy }: {
         <Eye size={16} />{watching ? '已在观战席' : mine ? '让座并观战' : '进入观战席'}
       </button>}
     </div>
-    <p>双方入座后自动进入选将，可申请换边。</p>
+    <p>{room.gameState.mode === 'classic' ? '经典象棋 · 双方准备后开局，准备时可换边。' : '武将对战 · 双方入座后自动进入选将，可申请换边。'}</p>
     <div className="invite-details">
       <QRCodeSVG value={link} size={104} marginSize={3} title="扫码加入房间" />
       <div><p>邀请好友扫码或输入房间码</p><strong aria-label="房间码">{room.code}</strong></div>
     </div>
     <InviteLink link={link} label="房间链接" />
+  </section>;
+}
+
+function ClassicLobby({ room, mine }: { room: RoomView; mine: PlayerColor | null }) {
+  const me = room.players.find(p => p.color === mine);
+  const other = room.players.find(p => p.color !== mine);
+  const swapping = room.pending?.kind === 'swap' && room.pending.from === mine;
+  return <section className="paper lobby classic-lobby">
+    <header>
+      <h2 className="brush">经典象棋</h2>
+      {me && <SidePicker color={me.color} pending={swapping} offline={!other?.isConnected} />}
+    </header>
+    <ClassicPreview seats={room.players} />
+    <footer>
+      <span role="status">{!me ? '等待双方准备' : swapping ? '等待换边答复…' : !other?.isConnected ? '等待对手重连…'
+        : me.ready ? '等待对手准备…' : other.ready ? '对手已就绪' : '双方准备后开局'}</span>
+      {me && <button type="button" className={me.ready ? 'plain' : 'primary'}
+        disabled={swapping || (!me.ready && !other?.isConnected)}
+        onClick={() => void sendAction({ type: me.ready ? 'unready' : 'ready' })}>
+        {me.ready ? '取消准备' : '准备'}
+      </button>}
+    </footer>
   </section>;
 }
 
@@ -159,6 +182,7 @@ function JoinedRoom({ roomId, enter }: { roomId: string; enter(watch: boolean): 
   const opponent = room?.players.find(p => p.color !== playerColor);
   const pending = room?.pending;
   const phase = room?.gameState.gamePhase;
+  const classic = room?.gameState.mode === 'classic';
   useEffect(() => {
     if (phase === GamePhase.PLAYING) window.scrollTo(0, 0);
   }, [phase]);
@@ -166,7 +190,7 @@ function JoinedRoom({ roomId, enter }: { roomId: string; enter(watch: boolean): 
   return (
     <main className="room">
       <header className="game-head">
-        <h1 className="brush">楚汉棋战 {spectating ? <span className="watch-badge">观战中</span> : room?.status !== 'waiting' && <span className="font-mono text-sm text-stone-600">#{roomId.slice(0, 8)}</span>}</h1>
+        <h1 className="brush">{classic && phase !== GamePhase.HERO_SELECTION ? '经典象棋' : '楚汉棋战'} {spectating ? <span className="watch-badge">观战中</span> : room?.status !== 'waiting' && <span className="font-mono text-sm text-stone-600">#{roomId.slice(0, 8)}</span>}</h1>
         {room?.clock && room.gameState.gamePhase !== GamePhase.HERO_SELECTION
           ? <RoomClock key={room.revision} room={room} mine={playerColor} />
           : <div className="flex flex-wrap gap-4 text-sm">
@@ -209,17 +233,20 @@ function JoinedRoom({ roomId, enter }: { roomId: string; enter(watch: boolean): 
         {canSpectate && <a className="primary" href="?watch=1"><Eye size={18} />进入观战</a>}
       </section> : !room ? <p className="invite paper">{spectating ? '正在连接观战…' : '正在加入房间…'}</p>
         : room.lobby ? <SeatLobby room={room} mine={playerColor} watching={spectating} busy={busy} choose={choose} />
-        : spectating ? (phase === GamePhase.HERO_SELECTION ? <WatchLobby room={room} previews={previews} /> : <Match seats={room.players} flipView={flipView} />)
+        : spectating ? (phase === GamePhase.HERO_SELECTION
+          ? classic ? <ClassicLobby room={room} mine={null} /> : <WatchLobby room={room} previews={previews} />
+          : <Match seats={room.players} flipView={flipView} />)
         : playerColor && (
         <>
           {room.status === 'active' && opponent?.isConnected === false && <RecallOpponent roomId={room.id} />}
           {room.status === 'waiting' ? <Invite code={room.code} color={playerColor} control={room.clock?.control} /> : room.gameState.gamePhase === GamePhase.HERO_SELECTION
-            ? <MultiplayerHeroSelection key={room.gameState.roundId} share={room.allowSpectators} playerColor={playerColor} opponentConnected={opponent?.isConnected}
+            ? classic ? <ClassicLobby room={room} mine={playerColor} />
+              : <MultiplayerHeroSelection key={room.gameState.roundId} share={room.allowSpectators} playerColor={playerColor} opponentConnected={opponent?.isConnected}
                 swapPending={pending?.kind === 'swap' && pending.from === playerColor} />
             : <Match seats={room.players} />}
           {pending && (pending.from === playerColor
             ? pending.kind !== 'swap' && <p role="status" className="waiting">等待对手回应{requestNames[pending.kind]}请求…</p>
-            : <RequestDialog kind={pending.kind} from={pending.from} opponent={playerName(opponent?.displayName || '对手')}
+            : <RequestDialog classic={classic} kind={pending.kind} from={pending.from} opponent={playerName(opponent?.displayName || '对手')}
                 onRespond={accept => void sendAction({ type: 'respond', kind: pending.kind, accept })} />)}
         </>
       )}

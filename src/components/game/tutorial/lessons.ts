@@ -26,7 +26,7 @@ const [first, basic, skills, arena, online, profile] = sections(guide, /^## /m);
 const [glossary, checks, ...generals] = sections(rules, /^## /m);
 const [goal, modes, practice] = topics(first);
 const [exercise, controls] = practice.body.split('**看懂提示**');
-const [pieces, , victory] = topics(basic);
+const [pieces, classic, , victory] = topics(basic);
 const [timing, phases] = topics(skills);
 
 export const lessons: Lesson[] = [
@@ -34,7 +34,7 @@ export const lessons: Lesson[] = [
     goal, { ...practice, body: exercise }, { title: '看懂提示', body: controls.trim() },
     modes, timing, phases, ...topics(glossary).slice(1),
   ] },
-  { chapter: 'rules', sections: [pieces, ...topics(checks), victory] },
+  { chapter: 'rules', sections: [pieces, classic, ...topics(checks), victory] },
   ...getAllHeroes().map((hero): Lesson => {
     const page = generals.find(p => p.title === hero.name)!;
     const sections = topics(page).slice(1).map(({ title, body }) => {
