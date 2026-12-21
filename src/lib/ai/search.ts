@@ -14,7 +14,12 @@ function decisiveScore(game: GameManager, state: GameState, bot: PlayerColor, pl
   if (state.gamePhase === GamePhase.GAME_OVER) {
     return state.winner ? (state.winner === bot ? win - ply : ply - win) : 0;
   }
-  if (state.turnState || state.decisions?.length) return;
+  const pending = state.decisions?.[0];
+  // Every legal pair eliminates the attacking king, even before the defender selects it.
+  if (pending?.kind === 'sacrifice' && pending.attackerId && pending.attackerId === kingOf(game.getOpponentPlayer(state))?.id) {
+    return (state.currentPlayer === bot ? 1 : -1) * (win - ply - 1);
+  }
+  if (state.turnState || pending) return;
   const enemy = game.getOpponentPlayer(state);
   for (const target of [kingOf(enemy), ...lastPawns(enemy)]) {
     if (!target) continue;

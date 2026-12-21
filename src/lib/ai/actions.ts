@@ -1,6 +1,6 @@
 import { GamePhase, PieceType, type GameState, type Player, type Position } from '../../types/game';
 import type { GameManager } from '../gameManager';
-import { optionalChoice } from '../skillTargets';
+import { livePawns, optionalChoice } from '../skillTargets';
 import type { BoardAction } from './settings';
 
 import { skillOptions, value } from './targets';
@@ -27,7 +27,7 @@ function checkProbe(game: GameManager, state: GameState) {
 
 export function lastPawns(player: Player) {
   if (player.hero.id !== 'yuji') return [];
-  const pawns = player.pieces.filter(p => p.isAlive && p.type === PieceType.PAWN);
+  const pawns = livePawns(player);
   // With two left, 忠贞 forces the other pawn off the board after a capture.
   return pawns.length <= 2 ? pawns : [];
 }

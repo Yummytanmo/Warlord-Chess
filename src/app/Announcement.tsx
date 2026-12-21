@@ -77,16 +77,21 @@ function ReleaseContent({ post }: { post: typeof release }) {
       <h3 className="release-heading">版本亮点</h3>
       <ReleaseChanges items={updates} />
       {post === release && <PlayerPanel gift="announcement" />}
-      {changelog?.map(entry => (
-        <details key={entry.date} className="release-log">
+      {changelog?.length ? (
+        <details className="release-log">
           <summary>
-            {post === release ? <strong>{entry.title}</strong> : <><strong>更新日志</strong><span>{entry.title}</span></>}
-            <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time>
+            {post === release ? <strong>{changelog[0].title}</strong> : <><strong>更新日志</strong><span>{changelog[0].title}</span></>}
+            <time dateTime={changelog[0].date}>{changelog[0].date.replaceAll('-', '.')}</time>
             <ChevronDown size={16} aria-hidden />
           </summary>
-          <ReleaseChanges items={entry.items} />
+          {changelog.map((entry, index) => (
+            <section key={entry.date}>
+              {index > 0 && <h4>{entry.title} · <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time></h4>}
+              <ReleaseChanges items={entry.items} />
+            </section>
+          ))}
         </details>
-      ))}
+      ) : null}
     </>
   );
 }

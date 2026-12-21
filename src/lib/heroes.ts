@@ -60,10 +60,10 @@ export class HeroClass implements Hero {
 
 export const AVAILABLE_HEROES = [
   new HeroClass('xiangyu', '项羽', [
-    skill('xiangyu_beishui', '背水', T.PASSIVE, '未过河的兵可沿直线移至对岸第一格。已过河的兵行动后，可再移动一步。', ({ moveRules }) => {
+    skill('xiangyu_beishui', '背水', T.PASSIVE, '未过河的兵可沿本列一步移至对岸第一格。起步时已过河的兵可连续行动两步，两步均可吃子。', ({ moveRules }) => {
       moveRules.pawn.canCrossRiverDirectly = true;
     }),
-    skill('xiangyu_bawang', '霸王', T.LOCKED, '马移动时不受蹩马腿限制，吃子时仍受限制。', ({ moveRules }) => {
+    skill('xiangyu_bawang', '霸王', T.LOCKED, '马走子、吃子均不受蹩马腿限制。', ({ moveRules }) => {
       moveRules.horse.ignoreLegBlock = true;
     }),
   ], '/art/heroes.webp', '西楚霸王 · 兵马突袭'),
@@ -91,14 +91,14 @@ export const AVAILABLE_HEROES = [
     skill('zhangliang_shilv', '拾履', T.AWAKENING, '将帅首次吃子时，可在己方九宫空位添加一枚与被吃子同名的己方棋子。'),
   ], '/art/heroes.webp', '谋圣 · 连环妙计'),
   new HeroClass('fankuai', '樊哙', [
-    skill('fankuai_wujian', '舞剑', T.LIMITED, '己方回合可移除双方各一枚同名棋子，将帅除外。全局首步前，不能同时移除双方中兵。'),
+    skill('fankuai_wujian', '舞剑', T.LIMITED, '己方回合可移除双方各一枚同名棋子，将帅、兵卒除外。'),
     skill('fankuai_huzhu', '护主', T.AWAKENING, '将帅首次被吃时，防止此次吃子，令进攻棋子复原，获得「赐爵」。'),
     skill('fankuai_cijue', '赐爵', T.LIMITED, '护主后，可将双方任意一枚离场棋子放回棋盘空位。'),
   ], '/art/heroes.webp', '舞阳侯 · 舍身护主'),
   new HeroClass('yuji', '虞姬', [
     skill('yuji_zhongzhen', '忠贞', T.LOCKED, '己方棋子被吃后，若还有同名子，须再移除一枚。己方添子时，在新子一步可移动的空位复制一枚。'),
-    skill('yuji_huahun', '花魂', T.ACTIVE, '己子被吃后，可在己方任一同名棋子的原位种花，须无子、无花。敌子经过或落在花上，花即消失，炮越过也算。对方下回合结束时，若花仍在且该格无人，可换成己方兵或原棋种。'),
-    skill('yuji_wenbie', '刎别', T.LOCKED, '将帅被吃时，选一枚己方兵与进攻棋子一同移除，复原将帅。己方无兵立即落败。'),
+    skill('yuji_huahun', '花魂', T.ACTIVE, '己子被吃后，可任选己方同名棋子的原位种花，须无子、无花。敌子经过或落在花上即消花，炮越过也算。对方下回合结束时，空位上的花可换成兵或原棋种。新子和「忠贞」复制的棋子本回合均不能行动。'),
+    skill('yuji_wenbie', '刎别', T.LOCKED, '将帅被吃时，选两枚己方兵与进攻棋子一同移除，复原将帅。不足两兵无法救将，无兵立即落败。'),
   ], '/art/yuji.webp?v=2', '楚姬 · 以花续阵'),
 ];
 

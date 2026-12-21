@@ -1000,8 +1000,8 @@ test('联机连走与选择目标在双方同步，黑方刷新后保留技能�
   await button(red, '跳过').click();
   const exchange = black.getByRole('button', { name: /舞剑/ });
   await exchange.click();
-  await square(black, 0, 6);
-  await square(black, 0, 3);
+  await square(black, 1, 9);
+  await square(black, 1, 0);
   await expect(red.getByText('樊哙 · 舞剑')).toBeVisible();
   await black.reload();
   await expect(exchange).toBeDisabled();
@@ -1078,7 +1078,21 @@ test('虞姬失马，原位被占时可在忠贞弃掉的另一匹马的原位�
   await expect(page.getByText('黑方行棋')).toBeVisible();
   await expect(page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '马' })).toHaveCount(2);
   for (const [x, y] of [[4, 3], [4, 4], [4, 6], [4, 5]]) await square(page, x, y);
-  await expect(button(page, '换成马')).toBeVisible();
+  await button(page, '换成马').click();
+  await square(page, 8, 2);
+  const resting = page.locator('.stone .resting-mark');
+  await expect(resting).toHaveCount(2);
+  for (const [x, y] of [[7, 0], [8, 2]]) {
+    await square(page, x, y);
+    await expect(page.getByText('花魂 · 此子下回合可行动')).toBeVisible();
+    await expect(page.locator('.stone.target')).toHaveCount(0);
+  }
+  await square(page, 0, 3);
+  await square(page, 0, 4);
+  await expect(resting).toHaveCount(0);
+  await expect(page.getByText('红方行棋')).toBeVisible();
+  await button(page, '悔棋').click();
+  await expect(resting).toHaveCount(2);
 });
 
 test('横屏手机可以同时看到全盘与技能按钮', async ({ page }) => {
@@ -1117,6 +1131,35 @@ async function plantBlackFlower(page: Page) {
   await square(page, 4, 3);
   await square(page, 4, 4);
 }
+
+test('虞姬刎别可重选第一兵，选齐两兵后一起移除并正常行棋', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openHome(page);
+  for (const name of ['同屏对弈', '刘邦', '虞姬', '开始游戏']) await button(page, name).click();
+  // 红炮吃中卒，黑方忠贞弃边卒，随后上士成为红炮吃将的炮架。
+  for (const [x, y] of [[1, 7], [4, 7], [0, 3], [0, 4], [4, 7], [4, 3], [0, 4]]) await square(page, x, y);
+  await button(page, '跳过').click();
+  for (const [x, y] of [[3, 0], [4, 1], [4, 3], [4, 0]]) await square(page, x, y);
+  const first = page.getByText('黑方 · 刎别 · 选择第一枚兵抵命');
+  const pawns = page.locator('.stone-cell:not(.impact) .stone').filter({ hasText: '卒' });
+  const cannons = page.locator('.stone-cell:not(.impact) .stone[data-side="red"]').filter({ hasText: '炮' });
+  await expect(first).toBeVisible();
+  await expect(pawns).toHaveCount(3);
+  await square(page, 2, 3);
+  await expect(page.getByText('黑方 · 刎别 · 选择第二枚兵抵命')).toBeVisible();
+  await expect(pawns).toHaveCount(3);
+  await expect(cannons).toHaveCount(2);
+  await button(page, '上一步').click();
+  await expect(first).toBeVisible();
+  await square(page, 8, 3);
+  await square(page, 6, 3);
+  await expect(pawns).toHaveCount(1);
+  await expect(cannons).toHaveCount(1);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await square(page, 2, 3);
+  await square(page, 2, 4);
+  await expect(page.getByText('红方行棋')).toBeVisible();
+});
 
 test('虞姬失卒种花，等对手走完再换兵、复制并悔棋', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
@@ -1239,21 +1282,23 @@ test('新擂主、随机抽取、升难度和个人战绩可在手机上使用',
   await expect(record.getByRole('row').filter({ hasText: '韩信' }).locator('td')).toHaveText(['韩信', '1', '0', '0%']);
 });
 
-test('开局舞剑选中己方中兵后，对面只可选其余四卒', async ({ page }) => {
+test('舞剑开局只可选车马炮士象，对方必须选同类子', async ({ page }) => {
   await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '樊哙').click();
   await button(page, '项羽').click();
   await button(page, '开始游戏').click();
   await page.getByRole('button', { name: /舞剑/ }).click();
-  await square(page, 4, 6);
-  await expect(page.locator('.stone.target')).toHaveCount(4);
-  await expect(page.getByText(/选择对方兵卒，全局首步前/).first()).toBeVisible();
-  await square(page, 2, 3);
+  const targets = page.locator('.stone.target');
+  await expect(targets).toHaveCount(10);
+  await expect(targets.filter({ hasText: /兵|帅/ })).toHaveCount(0);
+  await square(page, 1, 9);
+  await expect(targets).toHaveText(['马', '马']);
+  await square(page, 7, 0);
   await expect(page.getByText('樊哙 · 舞剑')).toBeVisible();
 });
 
-test('红方先跳马后，黑方樊哙可以舞剑移除双方中兵并飞将', async ({ page }) => {
+test('红方先跳马后，黑方樊哙的舞剑仍不可选将或卒', async ({ page }) => {
   await openHome(page);
   await button(page, '同屏对弈').click();
   await button(page, '刘邦').click();
@@ -1262,10 +1307,22 @@ test('红方先跳马后，黑方樊哙可以舞剑移除双方中兵并飞将',
   await square(page, 1, 9);
   await square(page, 2, 7);
   await page.getByRole('button', { name: /舞剑/ }).click();
-  await square(page, 4, 3);
-  await expect(page.locator('.stone.target')).toHaveCount(5);
-  await square(page, 4, 6);
-  await square(page, 4, 0);
-  await square(page, 4, 9);
-  await expect(page.getByText('黑方获胜')).toBeVisible();
+  await expect(page.locator('.stone.target')).toHaveCount(10);
+  await expect(page.locator('.stone.target').filter({ hasText: /卒|将/ })).toHaveCount(0);
+  await square(page, 1, 2);
+  await expect(page.locator('.stone.target')).toHaveText(['炮', '炮']);
+});
+
+test('项羽过河后能连吃两子，第二步可吃马', async ({ page }) => {
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '项羽').click();
+  await button(page, '刘邦').click();
+  await button(page, '开始游戏').click();
+  for (const [x, y] of [[2,6], [2,4], [1,0], [2,2], [2,4], [2,3]]) await square(page, x, y);
+  await expect(page.getByText('背水 · 此兵可再行动一步，可吃子')).toBeVisible();
+  await expect(page.locator('.stone.target')).toHaveText('马');
+  await square(page, 2, 2);
+  await expect(page.getByText('黑方行棋')).toBeVisible();
+  await expect(page.locator('.stone-cell:not(.impact) .stone')).toHaveCount(30);
 });

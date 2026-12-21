@@ -11,6 +11,8 @@ const aligned = (a: Position, b: Position) => a.x === b.x || a.y === b.y;
 // Score targets before limiting breadth. In particular, a late 赐爵 can have
 // thousands of targets, and their original order depends on the roster.
 export function skillOptions(game: GameManager, state: GameState, id: string, targets: SkillTarget[], width: number) {
+  // Swapping the two sacrificed pawns leads to the same position.
+  if (id === 'yuji_wenbie' && state.wenbieCost !== 1) targets = targets.filter(t => t.pieceIds![0] < t.pieceIds![1]);
   if (targets.length <= 1) return targets;
   const us = game.getCurrentPlayer(state);
   const them = game.getOpponentPlayer(state);
@@ -45,13 +47,13 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
       const evades = state.inCheck && !game.isPlayerInCheck(probe, us.color);
       probe.board.setPiece(a.position, left);
       probe.board.setPiece(b.position, right);
-      return (check ? 4000 : 0) + (evades ? 2000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy) + exposure(a) - exposure(b) * .2
-        + (them.hero.id === 'yuji' && b.type === P.PAWN ? 200 : 0);
+      return (check ? 4000 : 0) + (evades ? 2000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy) + exposure(a) - exposure(b) * .2;
     }
     if (id === 'hanxin_yongbing') {
       return pressure(b, a.position, enemy) - pressure(b, b.position, enemy) + exposure(b) + value[b.type] * .03;
     }
     if (id === 'xiaohe_yuexia') return value[b.type] + exposure(a);
+    if (id === 'yuji_wenbie') return exposure(a) + (b ? exposure(b) : 0);
     if (!at) return 0;
     const shield = aligned(own, at) ? (state.inCheck ? 400 : 16) : 0;
     if (id === 'fankuai_cijue') {
@@ -63,7 +65,7 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
     const battery = us.pieces.some(p => p.isAlive && p.type === P.CANNON && aligned(p.position, at) && aligned(at, enemy)
       && aligned(p.position, enemy) && distance(p.position, enemy) === distance(p.position, at) + distance(at, enemy)
       && !state.board.isPathBlocked(p.position, enemy));
-    const block = them.pieces.some(p => p.isAlive && p.type === P.HORSE && distance(p.position, at) === 1);
+    const block = them.hero.id !== 'xiangyu' && them.pieces.some(p => p.isAlive && p.type === P.HORSE && distance(p.position, at) === 1);
     return shield + center * 3 + (battery ? 180 : 0) + (block ? 20 : 0)
       + (forward ? 38 : 0) + (15 - distance(at, enemy)) * 3;
   }

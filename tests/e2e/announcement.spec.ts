@@ -90,10 +90,21 @@ test('当天手动查看平衡性调整，观战仅在亮点中，历史日志�
   await page.getByText('平衡性调整', { exact: true }).click();
   const log = page.locator('.release-log');
   await expect(log).not.toContainText('观战');
+  const latest = log.locator('section').first();
+  const previous = log.locator('section').last();
+  for (const title of ['项羽 · 背水', '项羽 · 霸王', '樊哙 · 舞剑', '虞姬 · 刎别', '虞姬 · 花魂']) {
+    await expect(latest.getByText(title, { exact: true })).toBeVisible();
+  }
+  await expect(latest).toContainText('两步都能吃子');
+  await expect(latest).toContainText('整局不能选将帅或兵卒');
+  await expect(latest).toContainText('本回合不能行动');
+  await expect(previous).toContainText('此前调整');
+  await expect(previous).toContainText('全局首步前不能同时移除双方中兵');
   for (const title of ['韩信 · 点兵', '樊哙 · 舞剑', '虞姬 · 花魂', '韩信 · 益善', '萧何 · 成也', '将帅照面']) {
-    await expect(log.getByText(title, { exact: true })).toBeVisible();
+    await expect(previous.getByText(title, { exact: true })).toBeVisible();
   }
   await expect(log).toContainText('敌炮越过也算');
+  await expect(log).toContainText('被将军不扣兵');
   await expect(log).toContainText('被「亲征」锁住也能飞将');
   expect(await log.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('button', { name: '历史公告' }).click();

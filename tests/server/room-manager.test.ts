@@ -5,8 +5,67 @@ import { roomService } from '../../server/roomService';
 import { GamePhase } from '@/types/game';
 import { matchLifetime, recallMinutes } from '@/types/multiplayer';
 import { joined } from '../helpers/room-helpers';
+import { startGame } from '../helpers/game';
 
 afterEach(() => vi.useRealTimers());
+
+it('更新前的舞剑移兵棋谱可以重连、悔棋，重开改用新规则', () => {
+  const { data } = Room.create({ sessionId: 'red' }, 0);
+  const match = startGame('fankuai', 'xiangyu');
+  match.state.heroRulesVersion = 1;
+  const skillId = 'fankuai_wujian';
+  const oldDescription = '全局首步前，不能同时移除双方中兵。';
+  match.state.players[0].hero.skills.find(s => s.id === skillId)!.description = oldDescription;
+  const target = { pieceIds: ['red-pawn-11', 'black-pawn-11'] };
+  match.skill(skillId, target);
+  const from = { x: 2, y: 6 }, to = { x: 2, y: 5 };
+  data.gameState = JSON.parse(JSON.stringify(match.move(from, to)));
+  delete data.gameState.heroRulesVersion;
+  data.turns = [{ type: 'skill', skillId, target }, { type: 'move', from, to }];
+  const room = new Room(data);
+  room.undo();
+  expect(room.gameState.board.getPiece({ x: 0, y: 6 })).toBeNull();
+  expect(room.gameState.heroRulesVersion).toBe(1);
+  expect(room.gameState.players[0].hero.skills.find(s => s.id === skillId)?.description).toBe(oldDescription);
+  const restarted = room.game.restartGame(room.gameState.players);
+  expect(restarted.players[0].hero.skills.find(s => s.id === skillId)?.description).toContain('将帅、兵卒除外');
+  expect(room.game.getSkillTargets(restarted, skillId)).not.toContainEqual(target);
+});
+
+it('更新前的一兵刎别棋谱可重连和悔棋，重开后消耗两兵', () => {
+  const { data } = Room.create({ sessionId: 'red' }, 0);
+  const match = startGame('liubang', 'yuji');
+  match.state.heroRulesVersion = 1;
+  match.state.wenbieCost = 1;
+  const move = (x: number, y: number, tx: number, ty: number) =>
+    ({ type: 'move' as const, from: { x, y }, to: { x: tx, y: ty } });
+  data.turns = [
+    move(1, 7, 4, 7), move(0, 3, 0, 4), move(4, 7, 4, 3),
+    { type: 'skill', skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-pawn-11'] } },
+    { type: 'skip' }, move(3, 0, 4, 1), move(4, 3, 4, 0),
+  ];
+  for (const action of data.turns) {
+    const result = match.game.playAction(match.state, action);
+    if (!result.success) throw Error(result.error);
+    match.state = result.state;
+  }
+  data.gameState = JSON.parse(JSON.stringify(match.state));
+  delete data.gameState.wenbieCost;
+  delete data.gameState.heroRulesVersion;
+  const room = new Room(data);
+  const pay = { type: 'skill' as const, skillId: 'yuji_wenbie', target: { pieceIds: ['black-pawn-15'] } };
+  const paid = room.game.playAction(room.gameState, pay);
+  if (!paid.success) throw Error(paid.error);
+  const next = move(2, 3, 2, 4);
+  const played = room.game.playAction(paid.state, next);
+  if (!played.success) throw Error(played.error);
+  room.gameState = played.state;
+  data.turns.push(pay, next);
+  room.undo();
+  expect(room.gameState.players[1].pieces.filter(p => p.type === 'pawn' && p.isAlive)).toHaveLength(2);
+  expect(room.gameState.wenbieCost).toBe(1);
+  expect(room.game.restartGame(room.gameState.players).wenbieCost).toBe(2);
+});
 
 it('keeps generated room IDs and codes separate from seat credentials', () => {
   const rooms = Array.from({ length: 30 }, () => Room.create({ sessionId: 'secret' }, 12));

@@ -12,7 +12,7 @@
 
 **棋例怎么写？** 统一按红方视角，左上角是 A0，右下角是 I9。可直接照下面的格式描述。
 
-> 红方项羽，轮到红方。红兵在 E4，黑卒在 E3，黑马在 F3，D3 为空。红兵吃掉 E3 的黑卒后，「背水」允许它移到 D3，但不能再吃 F3 的黑马。因为第二步是「移动」，只能走空位。
+> 红方项羽，轮到红方。红兵在 E4，黑卒在 E3，黑马在 F3，D3 为空。红兵吃掉 E3 的黑卒后，「背水」允许同一枚兵再行动一步。可以走到 D3，也能转向吃掉 F3 的黑马，或点「跳过」。
 
 公开截图前请遮住房间码、邀请二维码和续局链接。请勿在 Issue、PR 或日志中粘贴会话标识、数据库连接串或密钥。
 
@@ -50,7 +50,7 @@ npm run dev
 
 先在[项羽测试](tests/properties/xiangyu-skills.test.ts)或[回合测试](tests/properties/turn-based-rules.test.ts)复现棋例。检查 [`afterMove`](src/lib/skillEngine.ts) 对起点是否过河的判断，再核对 [`gameManager.ts`](src/lib/gameManager.ts) 对追加步的限制。
 
-测试应覆盖刚过河没有追加步、已过河可以先吃后移、追加步不能换子或吃子。改动玩家能看到的规则时，同步更新[技能短句](src/lib/heroes.ts)和[详细棋例](docs/hero-skills.md)，并核对[图解 PDF](docs/楚汉棋战-武将技能规则.pdf)。
+测试应覆盖刚过河没有追加步、已过河可转向连吃两子、追加步可跳过但不能换子。改动玩家能看到的规则时，同步更新[技能短句](src/lib/heroes.ts)和[详细棋例](docs/hero-skills.md)，并核对[图解 PDF](docs/楚汉棋战-武将技能规则.pdf)。
 
 ### 示例二　新增武将
 
@@ -86,7 +86,7 @@ Playwright 会自动启动本地服务。需要验证两个服务实例共用数
 
 ```sh
 git diff --cached
-git commit -m "修正项羽过河兵追加步的吃子限制"
+git commit -m "允许项羽过河兵追加步吃子"
 git push -u origin HEAD
 ```
 

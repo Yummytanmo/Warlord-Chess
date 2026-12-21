@@ -228,8 +228,9 @@ export class ChessMoveValidator implements MoveValidator {
 
     const legPosition = { x: legX, y: legY };
 
-    // “移动”只包括走到空位。吃子时仍须检查马腿。
-    if (board.getPiece(legPosition) && (!ruleContext?.moveRules.horse.ignoreLegBlock || board.getPiece(to))) {
+    const ignoresLeg = ruleContext?.moveRules.horse.ignoreLegBlock &&
+      (gameState.heroRulesVersion !== 1 || !board.getPiece(to));
+    if (!ignoresLeg && board.getPiece(legPosition)) {
       return { isValid: false, reason: '马被拌腿' };
     }
 

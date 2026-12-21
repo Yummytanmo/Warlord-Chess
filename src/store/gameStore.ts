@@ -90,6 +90,7 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
     if (choice.kind === 'copy') picker.hint = '忠贞 · 选空位复制新子';
     if (choice.kind === 'deploy') picker.hint = '点兵 · 在卒林线上再放 ' + choice.left + ' 兵';
     if (choice.kind === 'discard') picker.hint = '忠贞 · 再移除一枚同名子';
+    if (choice.kind === 'sacrifice' && gameState.wenbieCost === 1) picker.hint = '刎别 · 旧局选择一枚兵抵命';
     return { ...cleared, picker, validMoves: [...picker.squares, ...picker.options.map(p => p.position)] };
   }
   if (!required) return cleared;

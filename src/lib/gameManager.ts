@@ -42,6 +42,7 @@ function draft(state: GameState): GameState {
 
 function restriction(state: GameState, piece: Piece) {
   if (state.decisions?.length) return '请先结算技能';
+  if (state.restingPieceIds?.includes(piece.id)) return '花魂新子本回合不能行动';
   const turn = state.turnState;
   if (turn?.phase === 'end') return '请发动回合结束技能或结束回合';
   if (turn?.requiredPieceId && turn.requiredPieceId !== piece.id) return '必须移动指定的棋子';
@@ -78,6 +79,8 @@ export class GameManager {
   }
 
   isPlayerInCheck(state: GameState, color: PlayerColor) {
+    const pending = state.decisions?.[0];
+    if (pending?.kind === 'sacrifice' && pending.attackerId && pending.color === color) return false;
     const player = state.players.find(p => p.color === color);
     const king = player && kingOf(player);
     return !!king && this.isPieceThreatened(state, king);
@@ -91,7 +94,7 @@ export class GameManager {
     if (state.mode === 'classic') return validator.classicAttacker(state, target);
     const enemy = state.players.find(p => p.color !== target.color)!;
     const rules = rulesFor(enemy);
-    return enemy.pieces.find(piece => piece.isAlive && validator.validateMove({
+    return enemy.pieces.find(piece => piece.isAlive && !state.restingPieceIds?.includes(piece.id) && validator.validateMove({
       from: piece.position, to: target.position, piece, timestamp: 0,
     }, state, rules).isValid);
   }
@@ -140,7 +143,11 @@ export class GameManager {
     const owner = state.turnOwner ?? state.currentPlayer;
     state.currentPlayer = owner;
     state.turnOwner = undefined;
-    if (this.defeated(state)) return;
+    if (this.defeated(state)) {
+      state.decisions = undefined;
+      state.turnState = undefined;
+      return;
+    }
     while (state.decisions?.length) {
       const choice = state.decisions[0];
       state.currentPlayer = choice.color;
@@ -167,6 +174,7 @@ export class GameManager {
 
   private pass(state: GameState) {
     this.getCurrentPlayer(state).deployed = undefined;
+    state.restingPieceIds = undefined;
     state.turnState = undefined;
     state.turnNumber = (state.turnNumber ?? 0) + 1;
     state.currentPlayer = this.getOpponentPlayer(state).color;
@@ -251,15 +259,14 @@ export class GameManager {
   }
 
   private defeated(state: GameState) {
-    for (const side of state.players) {
-      const label = side.color === PlayerColor.RED ? '红方' : '黑方';
-      const winner = state.players.find(p => p !== side)!.color;
-      if (!kingOf(side)) return { isGameOver: true, winner, reason: label + '将被吃掉' };
-      if (side.hero.id === 'yuji' && !side.pieces.some(p => p.type === PieceType.PAWN && p.isAlive)) {
-        return { isGameOver: true, winner, reason: label + '虞姬无兵' };
-      }
-    }
-    return undefined;
+    // 飞将触发刎别时，若虞姬用尽最后两兵，无兵判负优先，不受红黑顺序影响。
+    const outOfPawns = state.players.find(p => p.hero.id === 'yuji' &&
+      !p.pieces.some(piece => piece.type === PieceType.PAWN && piece.isAlive));
+    const side = outOfPawns ?? state.players.find(p => !kingOf(p));
+    if (!side) return;
+    const label = side.color === PlayerColor.RED ? '红方' : '黑方';
+    const winner = state.players.find(p => p !== side)!.color;
+    return { isGameOver: true, winner, reason: label + (outOfPawns ? '虞姬无兵' : '将被吃掉') };
   }
 
   checkGameEnd(state: GameState): { isGameOver: boolean; winner?: PlayerColor; reason?: string } {

@@ -1,6 +1,6 @@
 import { PieceType as P, PlayerColor, type GameState, type Player } from '../../types/game';
 import { GameManager } from '../gameManager';
-import { alignment, kingOf } from '../skillTargets';
+import { alignment, kingOf, defaultWenbieCost } from '../skillTargets';
 import { distance, value } from './targets';
 
 function strength(game: GameManager, state: GameState, player: Player) {
@@ -87,7 +87,8 @@ function strength(game: GameManager, state: GameState, player: Player) {
   }
   // 护主 and 刎别 may prevent a king capture.
   if (game.isPlayerInCheck(state, color)) {
-    if (!guard && !(hero.id === 'yuji' && pawns > 1)) score -= state.currentPlayer === color ? 65 : 8000;
+    const canSave = hero.id === 'yuji' && pawns > (state.wenbieCost ?? defaultWenbieCost);
+    if (!guard && !canSave) score -= state.currentPlayer === color ? 65 : 8000;
   }
   return score;
 }
@@ -118,8 +119,7 @@ export function evaluate(game: GameManager, state: GameState, bot: PlayerColor) 
       if (moved.type === P.PAWN && state.board.hasRiverCrossed(moved.position, side.color)) {
         loss += side.hero.id === 'xiangyu' ? 160 : 75;
       }
-      // Test the occupied square after capture. A horse that can jump to an
-      // empty square with 霸王 may be unable to recapture on that same square.
+      // Evaluate the actual recapture after the board and skill effects change.
       const taker = reply.state.board.getPiece(moved.position);
       if (taker && game.isPieceThreatened(reply.state, taker)) loss = Math.max(0, loss - value[taker.type]);
       score += (side.color === bot ? -1 : 1) * loss;

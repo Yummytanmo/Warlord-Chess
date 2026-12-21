@@ -94,7 +94,7 @@ it('刎别移除进攻的车和抵命的卒，两者都不加符', () => {
   const { state, move, skill } = startGame('hanxin', 'yuji');
   relocate(state, state.players[0].pieces[0], { x: 4, y: 1 });
   expect(move({ x: 4, y: 1 }, { x: 4, y: 0 }).markers?.red).toBe(2);
-  expect(skill('yuji_wenbie', { pieceIds: ['black-pawn-11'] }).markers?.red).toBe(2);
+  expect(skill('yuji_wenbie', { pieceIds: ['black-pawn-11', 'black-pawn-12'] }).markers?.red).toBe(2);
 });
 
 it('clears both ranks then allows exactly five distinct placements across them', () => {

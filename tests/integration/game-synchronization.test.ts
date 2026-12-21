@@ -130,12 +130,13 @@ describe('Authoritative multiplayer game', () => {
 
   it('synchronizes limited skills and keeps them isolated between rooms', async () => {
     const { red, black } = await start('fankuai');
-    const action = { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-pawn-11', 'black-pawn-11'] as string[] } } as const;
+    const action = { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-horse-1', 'black-horse-7'] as string[] } } as const;
     expect((await red.act({ type: 'skill', skillId: action.skillId, target: { position: { x: 9, y: 0 } } })).success).toBe(false);
     const forbidden = { ...action, target: { pieceIds: ['red-pawn-13', 'black-pawn-13'] } };
     expect((await red.act(forbidden)).success).toBe(false);
     const room = await act(red, black, action);
-    expect(room.gameState.board.grid[6][0]).toBeNull();
+    expect(room.gameState.board.grid[9][1]).toBeNull();
+    expect(room.gameState.board.grid[0][7]).toBeNull();
     expect(room.availableSkillIds).not.toContain(action.skillId);
     expect(room.gameState.players[0].hero.skills.find(s => s.id === action.skillId)?.isUsed).toBe(true);
     const second = await start('fankuai');

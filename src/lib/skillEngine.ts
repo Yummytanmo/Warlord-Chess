@@ -1,9 +1,11 @@
 import { PieceType as P, type GameState, type Move, type Player, type SkillTarget, type TurnState } from '../types/game.js';
-import { alignment, chengyeCandidates, homeOf, kingOf } from './skillTargets.js';
+import { alignment, chengyeCandidates, homeOf, kingOf, defaultWenbieCost } from './skillTargets.js';
 import { addPiece, enqueue, onCapture, relocate, resolveChoice, restore } from './pieceEffects.js';
 
 export function startSkills(state: GameState) {
+  state.heroRulesVersion = 2;
   for (const player of state.players) {
+    if (player.hero.id === 'yuji') state.wenbieCost = defaultWenbieCost;
     if (player.hero.id !== 'hanxin') continue;
     (state.markers ??= {})[player.color] = 2;
     // 未上阵的兵不算阵亡，也不触发「益善」。
@@ -53,7 +55,7 @@ export function afterMove(state: GameState, player: Player, move: Move) {
     if (turn.thenAct) state.turnState = undefined;
     return;
   }
-  if (!player.pieces.some(p => p.id === piece.id && p.isAlive)) {
+  if (state.decisions?.[0]?.kind === 'sacrifice' || !player.pieces.some(p => p.id === piece.id && p.isAlive)) {
     if (turn?.sourceSkillId === 'zhangliang_juesheng') state.turnState = undefined;
     return;
   }
@@ -67,19 +69,20 @@ export function afterMove(state: GameState, player: Player, move: Move) {
     state.turnState = { phase: 'extra_move', sourceSkillId: 'xiaohe_chengye', noCapture: true,
       remainingMoves: 1, requiredPieceId: piece.id };
   } else if (hero.id === 'xiangyu' && piece.type === P.PAWN && state.board.hasRiverCrossed(move.from, color)) {
-    state.turnState = { phase: 'extra_move', sourceSkillId: 'xiangyu_beishui', noCapture: true,
+    state.turnState = { phase: 'extra_move', sourceSkillId: 'xiangyu_beishui', noCapture: state.heroRulesVersion === 1,
       remainingMoves: 1, requiredPieceId: piece.id };
   }
 }
 
 export function activate(state: GameState, player: Player, skillId: string, target: SkillTarget) {
   const skill = player.hero.skills.find(s => s.id === skillId)!;
-  const [a, b] = (target.pieceIds ?? []).map(id => state.players.flatMap(p => p.pieces).find(p => p.id === id)!);
+  const pieces = (target.pieceIds ?? []).map(id => state.players.flatMap(p => p.pieces).find(p => p.id === id)!);
   const choice = state.decisions?.shift();
   if (choice) {
-    resolveChoice(state, player, choice, a, target.position, target.option === 'original');
+    resolveChoice(state, player, choice, pieces, target.position, target.option === 'original');
     return;
   }
+  const [a, b] = pieces;
   state.notice = player.hero.name + ' · ' + skill.name;
   if (skillId !== 'hanxin_dianbing') skill.isUsed = true;
   switch (skillId) {

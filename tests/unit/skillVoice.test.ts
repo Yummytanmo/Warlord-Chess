@@ -69,6 +69,13 @@ describe('武将配音', () => {
     expect(skillVoice(state, move({ x: 4, y: 2 }, { x: 4, y: 1 }))).toEqual([voice]);
   });
 
+  it('虞姬用尽最后两兵直接终局，仍播放刎别语音', () => {
+    const { state, move } = startGame('liubang', 'yuji');
+    for (const p of state.players[1].pieces.slice(13)) relocate(state, p);
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 2 });
+    expect(skillVoice(state, move({ x: 4, y: 2 }, { x: 4, y: 0 }))).toEqual(['yuji_wenbie']);
+  });
+
   it('按种花、开花和忠贞分支选台词，跳过种花不触发', () => {
     const { state, move, skill, game } = startGame('liubang', 'yuji');
     relocate(state, state.players[1].pieces[1], { x: 2, y: 2 });

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { GamePhase, PieceType as P, PlayerColor as C } from '@/types/game';
 import { restoreGame } from '@/lib/multiplayer/snapshot';
+import { actions } from '@/lib/ai/actions';
+import { positionKey } from '@/lib/ai/position';
 import { relocate } from '@/lib/pieceEffects';
 import { startGame } from '../helpers/game';
 
@@ -117,13 +119,46 @@ it('花魂 matures at the end of the next enemy turn, then 忠贞 copies at hors
   expect(copy.currentPlayer).toBe(C.BLACK);
 });
 
+it('花魂新马与忠贞复制的马当回合都不能走或吃，悔棋、重连保留限制，下回合恢复', () => {
+  const match = plant();
+  const { game, skill, move } = match;
+  move({ x: 0, y: 3 }, { x: 0, y: 4 });
+  const ready = move({ x: 8, y: 6 }, { x: 8, y: 5 });
+  const bloom = skill('yuji_huahun', { option: 'original' });
+  const first = { x: 1, y: 0 }, second = { x: 0, y: 2 };
+  const next = skill('yuji_zhongzhen', { position: second });
+  expect(bloom.restingPieceIds).toHaveLength(1);
+  expect(ready.restingPieceIds).toBeUndefined();
+  const restored = restoreGame(JSON.parse(JSON.stringify(next)));
+  match.state = restored;
+  expect(restored.restingPieceIds).toHaveLength(2);
+  expect(positionKey(restored)).not.toBe(positionKey({ ...restored, restingPieceIds: undefined }));
+  const rook = restored.board.getPiece({ x: 2, y: 2 })!;
+  expect(game.findAttacker(restored, rook)).toBeUndefined();
+  for (const from of [first, second]) {
+    expect(game.getValidMoves(restored.board.getPiece(from)!, restored)).toEqual([]);
+    expect(actions(game, restored)).not.toContainEqual(expect.objectContaining({ type: 'move', from }));
+  }
+  expect(game.playMove(restored, first, rook.position)).toMatchObject({ success: false, error: '花魂新子本回合不能行动' });
+  expect(game.playMove(restored, second, { x: 1, y: 4 }).success).toBe(false);
+  const passed = move({ x: 6, y: 3 }, { x: 6, y: 4 });
+  expect(passed.restingPieceIds).toBeUndefined();
+  expect(game.undoLastMove(passed)).toEqual(restored);
+  const active = move({ x: 8, y: 5 }, { x: 8, y: 4 });
+  expect(game.playMove(active, first, rook.position).success).toBe(true);
+  expect(game.playMove(active, second, { x: 1, y: 4 }).success).toBe(true);
+});
+
 it('can choose a pawn, whose copy may only move forward before crossing', () => {
   const { game, skill, move } = plant();
   move({ x: 0, y: 3 }, { x: 0, y: 4 });
   move({ x: 8, y: 6 }, { x: 8, y: 5 });
   const bloom = skill('yuji_huahun', { option: 'pawn' });
   expect(game.getSkillTargets(bloom, 'yuji_zhongzhen')).toEqual([{ position: { x: 1, y: 1 } }]);
-  expect(skill('yuji_zhongzhen', { position: { x: 1, y: 1 } }).board.getPiece({ x: 1, y: 1 })?.converted).toBe(true);
+  const copy = skill('yuji_zhongzhen', { position: { x: 1, y: 1 } });
+  expect(copy.board.getPiece({ x: 1, y: 1 })?.converted).toBe(true);
+  expect(copy.restingPieceIds).toHaveLength(2);
+  expect(game.playMove(copy, { x: 1, y: 1 }, { x: 1, y: 2 }).success).toBe(false);
 });
 
 it('leaves an allied occupant alone at maturity and rejects replacement', () => {
@@ -163,25 +198,101 @@ it.each(['横', '纵'])('炮%s向隔子吃子，清除炮架前后、炮架和�
   expect(game.undoLastMove(after)?.flowers).toEqual(before.flowers);
 });
 
-it.each([1, 2])('刎别 saves the king using a chosen pawn from a pool of %i', count => {
-  const { state, skill, move } = startGame('liubang', 'yuji');
+function attackKing(count: number) {
+  const match = startGame('liubang', 'yuji');
+  const { state, move } = match;
   const [red, black] = state.players;
   for (const pawn of black.pieces.slice(11 + count)) relocate(state, pawn);
   relocate(state, black.pieces[4], { x: 4, y: 1 });
-  relocate(state, red.pieces[0], { x: 4, y: 2 });
-  const attacked = move({ x: 4, y: 2 }, { x: 4, y: 1 });
-  expect(attacked.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
-  expect(attacked.players[0].pieces[0].isAlive).toBe(false);
+  relocate(state, red.pieces[0], { x: 3, y: 2 });
+  const check = move({ x: 3, y: 2 }, { x: 4, y: 2 });
+  expect(check.inCheck).toBe(true);
+  expect(check.decisions).toBeUndefined();
+  expect(check.players[1].pieces.filter(p => p.isAlive && p.type === P.PAWN)).toHaveLength(count);
+  move({ x: 1, y: 0 }, { x: 2, y: 2 });
+  move({ x: 4, y: 2 }, { x: 4, y: 1 });
+  return match;
+}
+
+it.each([3, 5])('刎别有 %i 兵时将军不扣兵，吃将后续局可自选两兵，抵命不占回合', count => {
+  const match = attackKing(count);
+  const { state: attacked, game, skill } = match;
+  expect(attacked.board.getPiece({ x: 4, y: 1 })?.id).toBe('black-king-4');
+  expect(attacked.players[0].pieces[0].isAlive).toBe(true);
+  expect(attacked.inCheck).toBe(false);
   expect(attacked.decisions?.[0]?.kind).toBe('sacrifice');
-  const next = skill('yuji_wenbie', { pieceIds: ['black-pawn-11'] });
-  expect(next.gamePhase).toBe(count === 1 ? GamePhase.GAME_OVER : GamePhase.PLAYING);
-  expect(next.winner).toBe(count === 1 ? C.RED : undefined);
+  expect(game.skipExtraMove(attacked).success).toBe(false);
+  const first = 'black-pawn-11', last = 'black-pawn-' + (10 + count);
+  for (const pieceIds of [[first], [first, first], [first, 'red-pawn-11'], [first, 'black-horse-7'], [first, last, 'black-pawn-12']]) {
+    expect(game.useSkill(attacked, 'player2', 'yuji_wenbie', { pieceIds }).success).toBe(false);
+  }
+  const resumed = restoreGame(JSON.parse(JSON.stringify(attacked)));
+  match.state = resumed;
+  const next = skill('yuji_wenbie', { pieceIds: [last, first] });
+  expect(next.players[0].pieces[0].isAlive).toBe(false);
+  expect(next.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
+  expect(next.board.getPiece({ x: 0, y: 3 })).toBeNull();
+  expect(next.board.getPiece({ x: (count - 1) * 2, y: 3 })).toBeNull();
+  expect(next.players[1].pieces.filter(p => p.isAlive && p.type === P.PAWN)).toHaveLength(count - 2);
+  expect(next.decisions).toBeUndefined();
+  expect(next.currentPlayer).toBe(C.BLACK);
+  expect(next.gamePhase).toBe(GamePhase.PLAYING);
+  expect(game.undoLastMove(next)).toEqual(resumed);
+  expect(match.move({ x: 2, y: 3 }, { x: 2, y: 4 }).currentPlayer).toBe(C.RED);
+});
+
+it('项羽过河兵第一步吃将被刎别抵消后，不能再走第二步', () => {
+  const { state, move, skill } = startGame('xiangyu', 'yuji');
+  relocate(state, state.players[0].pieces[13], { x: 4, y: 1 });
+  const pending = move({ x: 4, y: 1 }, { x: 4, y: 0 });
+  expect(pending.decisions?.[0]).toMatchObject({ kind: 'sacrifice', attackerId: 'red-pawn-13' });
+  expect(pending.turnState?.phase).toBe('end');
+  const next = skill('yuji_wenbie', { pieceIds: ['black-pawn-11', 'black-pawn-12'] });
+  expect(next.players[0].pieces[13].isAlive).toBe(false);
+  expect(next.currentPlayer).toBe(C.BLACK);
+  expect(next.turnState).toBeUndefined();
+});
+
+it('只剩两兵时自动抵命并无兵判负，只有一兵时无法发动刎别', () => {
+  const { state: two } = attackKing(2);
+  expect(two).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: C.RED, endReason: '黑方虞姬无兵' });
+  expect(two.decisions).toBeUndefined();
+  expect(two.players[1].pieces.some(p => p.type === P.PAWN && p.isAlive)).toBe(false);
+  expect(two.players[0].pieces[0].isAlive).toBe(false);
+  expect(two.board.getPiece({ x: 4, y: 0 })?.id).toBe('black-king-4');
+  const { state: one } = attackKing(1);
+  expect(one).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: C.RED, endReason: '黑方将被吃掉' });
+  expect(one.decisions).toBeUndefined();
+  expect(one.board.getPiece({ x: 4, y: 1 })?.type).toBe(P.CHARIOT);
+  expect(one.players[1].pieces[11].isAlive).toBe(true);
+});
+
+it.each([C.RED, C.BLACK])('虞姬执 %s 遭飞将也扣两兵，用尽最后两兵时优先判无兵落败', color => {
+  for (const count of [2, 3]) {
+    const { state, move, skill } = startGame('yuji', 'yuji');
+    const [defender, attacker] = color === C.RED ? state.players : [state.players[1], state.players[0]];
+    state.currentPlayer = attacker.color;
+    for (const side of state.players) relocate(state, side.pieces[13]);
+    const pawns = defender.pieces.filter(p => p.type === P.PAWN && p.isAlive);
+    for (const p of pawns.slice(count)) relocate(state, p);
+    let next = move(attacker.pieces[4].position, defender.pieces[4].position);
+    if (count === 3) {
+      expect(next.gamePhase).toBe(GamePhase.PLAYING);
+      expect(next.decisions?.[0]).toMatchObject({ kind: 'sacrifice', attackerId: attacker.pieces[4].id });
+      next = skill('yuji_wenbie', { pieceIds: [pawns[2].id, pawns[0].id] });
+      expect(next.board.getPiece(pawns[1].position)?.id).toBe(pawns[1].id);
+    }
+    expect(next.winner).toBe(count === 2 ? attacker.color : color);
+    expect(next.decisions).toBeUndefined();
+    expect(next.players.find(p => p.color === color)!.pieces.filter(p => p.type === P.PAWN && p.isAlive)).toHaveLength(count - 2);
+  }
 });
 
 it('loses immediately when the last soldier disappears without a king attack', () => {
-  const { state, skill } = startGame('fankuai', 'yuji');
+  const { state, move } = startGame('liubang', 'yuji');
   for (const pawn of state.players[1].pieces.slice(12)) relocate(state, pawn);
-  const result = skill('fankuai_wujian', { pieceIds: ['red-pawn-11', 'black-pawn-11'] });
+  relocate(state, state.players[0].pieces[0], { x: 0, y: 4 });
+  const result = move({ x: 0, y: 4 }, { x: 0, y: 3 });
   expect(result.winner).toBe(C.RED);
   expect(result.endReason).toBe('黑方虞姬无兵');
   expect(result.decisions).toBeUndefined();

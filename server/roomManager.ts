@@ -128,6 +128,16 @@ export class Room {
     const { roundId = 1, players, moveHistory } = this.gameState;
     const game = new GameManager(roundId - 1);
     let state = game.restartGame(players, this.gameState.mode);
+    state.heroRulesVersion = this.gameState.heroRulesVersion;
+    state.wenbieCost = this.gameState.wenbieCost;
+    if (state.heroRulesVersion === 1) {
+      state.players.forEach((player, i) => {
+        for (const skill of player.hero.skills) {
+          const saved = players[i].hero.skills.find(s => s.id === skill.id);
+          if (saved) skill.description = saved.description;
+        }
+      });
+    }
     this.data.turns.pop();
     for (const action of this.data.turns) {
       const result = game.playAction(state, action);

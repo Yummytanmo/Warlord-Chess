@@ -172,7 +172,7 @@ it('亲征 requires a screen, ends the turn and keeps the displaced king locked 
   expect(game.playMove(restored, { x: 0, y: 3 }, { x: 0, y: 4 }).success).toBe(true);
 });
 
-it('背水 gives a crossed pawn one optional non-capturing step after a capture', () => {
+it('背水过河当步不连走，已过河的同一兵可连吃、转向或跳过，不能走第三步', () => {
   const { state, move, game } = startGame('xiangyu', 'liubang');
   relocate(state, state.players[1].pieces[12], { x: 1, y: 3 });
   expect(move({ x: 0, y: 6 }, { x: 0, y: 4 }).currentPlayer).toBe(PlayerColor.BLACK);
@@ -180,7 +180,14 @@ it('背水 gives a crossed pawn one optional non-capturing step after a capture'
   const from = { x: 0, y: 3 };
   const next = move({ x: 0, y: 4 }, from);
   expect(next.turnState?.sourceSkillId).toBe('xiangyu_beishui');
-  expect(game.playMove(next, from, { x: 1, y: 3 }).success).toBe(false);
+  const capture = { x: 1, y: 3 };
+  expect(game.getValidMoves(next.board.getPiece(from)!, next)).toContainEqual(capture);
+  const twice = game.playMove(restoreGame(JSON.parse(JSON.stringify(next))), from, capture);
+  if (!twice.success) throw Error(twice.error);
+  expect(twice.state.moveHistory.slice(-2).map(m => m.capturedPiece?.id)).toEqual(['black-pawn-11', 'black-pawn-12']);
+  expect(twice.state.currentPlayer).toBe(PlayerColor.BLACK);
+  expect(twice.state.turnState).toBeUndefined();
+  expect(game.playMove(twice.state, capture, { x: 1, y: 2 }).success).toBe(false);
   expect(game.playMove(next, { x: 2, y: 6 }, { x: 2, y: 5 }).success).toBe(false);
   expect(game.skipExtraMove(next).newGameState?.currentPlayer).toBe(PlayerColor.BLACK);
   expect(move(from, { x: 0, y: 2 }).currentPlayer).toBe(PlayerColor.BLACK);

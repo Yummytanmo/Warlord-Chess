@@ -42,7 +42,7 @@ describe('擂主防守', () => {
     expect(match.move(king, { x: 7, y: 8 }).winner).toBe(BLACK);
   });
 
-  it('即使限宽为 1，也保留不吃子的进车将军。项羽的马能跳到空位，却不能蹩腿吃车', () => {
+  it('即使限宽为 1，也保留不吃子的进车将军。项羽可越过马腿吃车解将', () => {
     const match = lockedKing();
     const { game } = match;
     const greedy = match.move({ x: 1, y: 9 }, { x: 3, y: 9 });
@@ -51,11 +51,12 @@ describe('擂主防守', () => {
     expect(game.getValidMoves(horse, greedy)).toContainEqual({ x: 5, y: 1 });
     const check = match.move({ x: 5, y: 8 }, { x: 5, y: 1 });
     expect(check.inCheck).toBe(true);
-    expect(game.playAction(check, move(7, 0, 5, 1))).toMatchObject({ success: false, error: '马被拌腿' });
-    expect(actions(game, check).some(action => {
-      const reply = game.playAction(check, action);
-      return reply.success && !game.isPlayerInCheck(reply.state, BLACK);
-    })).toBe(false);
+    const answer = move(7, 0, 5, 1);
+    expect(actions(game, check, 1)).toContainEqual(answer);
+    const reply = game.playAction(check, answer);
+    if (!reply.success) throw Error(reply.error);
+    expect(reply.state.moveHistory.at(-1)?.capturedPiece?.type).toBe('chariot');
+    expect(game.isPlayerInCheck(reply.state, BLACK)).toBe(false);
   });
 
   it.each([...Object.keys(levels) as Difficulty[], 'fallback'] as const)('%s 在红车进来前先布防，即使抽到次选也能化解', difficulty => {
@@ -139,6 +140,39 @@ describe('擂主选招', () => {
     const result = game.playAction(state, action!);
     expect(result.success && result.state.players[1].kingLocked).toBe(true);
     expect(result.success && result.state.currentPlayer).toBe(BLACK);
+  });
+
+  it('虞姬擂主为刎别选择两兵，同一对兵只搜索一次', () => {
+    const { state, game, move } = startGame('liubang', 'yuji');
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 2 });
+    const hit = move({ x: 4, y: 2 }, { x: 4, y: 0 });
+    expect(actions(game, hit)).toHaveLength(10);
+    const action = chooseAction(hit, 'novice');
+    expect(action).toMatchObject({ type: 'skill', skillId: 'yuji_wenbie' });
+    const result = game.playAction(hit, action!);
+    if (!result.success) throw Error(result.error);
+    expect(result.state.players[1].pieces.filter(p => p.isAlive && p.type === 'pawn')).toHaveLength(3);
+    expect(result.state.currentPlayer).toBe(BLACK);
+  });
+
+  it('虞姬仍有三兵以上时，擂主不会飞将送掉自己的将帅', () => {
+    const { state, game } = startGame('xiangyu', 'yuji');
+    for (const side of state.players) relocate(state, side.pieces[13]);
+    const fly = move(4, 9, 4, 0);
+    expect(actions(game, state)).toContainEqual(fly);
+    for (const action of [chooseAction(state, 'novice'), fallbackAction(state)]) {
+      expect(action).toBeDefined();
+      expect(action).not.toEqual(fly);
+    }
+  });
+
+  it('虞姬剩两兵时，擂主能识别吃将获胜', () => {
+    const { state, game } = startGame('liubang', 'yuji');
+    state.players[1].pieces.slice(13).forEach(piece => relocate(state, piece));
+    relocate(state, state.players[0].pieces[0], { x: 4, y: 2 });
+    const action = chooseAction(state, 'normal');
+    expect(action).toEqual(move(4, 2, 4, 0));
+    expect(game.playAction(state, action!)).toMatchObject({ success: true, state: { winner: RED } });
   });
 
   it('虞姬剩一兵时，擂主能识别直接吃兵获胜', () => {
@@ -275,7 +309,8 @@ describe('本地 AI 对战', () => {
     expect(store().selectedPiece?.id).toBe('red-pawn-12');
     expect(actions(new GameManager(), board()))
       .toEqual(expect.arrayContaining([move(2, 2, 3, 2), move(2, 2, 2, 1), { type: 'skip' }]));
-    expect(store().validMoves).not.toContainEqual({ x: 1, y: 2 });
+    expect(store().validMoves).toContainEqual({ x: 1, y: 2 });
+    expect(actions(new GameManager(), board())).toContainEqual(move(2, 2, 1, 2));
     expect(store().play(move(2, 2, 3, 2))).toBe(true);
     expect(store().playAi(board(), move(8, 1, 8, 0))).toBe(true);
     store().undoLastMove();
