@@ -140,7 +140,11 @@ export type Decision = { color: PlayerColor } & (
   | { kind: 'trophy' }
 );
 
+export type GameMode = 'warlord' | 'classic';
+
 export interface GameState {
+  // Rooms saved before the classic mode was introduced use warlord rules.
+  mode?: GameMode;
   turnNumber?: number;
   turnOwner?: PlayerColor;
   decisions?: Decision[];
@@ -188,6 +192,7 @@ export interface Board {
 export interface MoveValidationResult {
   isValid: boolean;
   reason?: string;
+  kingUnsafe?: boolean;
 }
 
 export interface MoveValidator {

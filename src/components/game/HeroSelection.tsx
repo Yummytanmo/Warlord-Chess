@@ -6,6 +6,8 @@ import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
 import { campaignUndoLimit } from '@/lib/ai/campaign';
+import type { GameMode } from '@/types/game';
+import { ClassicPreview, ModePicker } from './ModePicker';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { SkillType } from '@/types/game';
 import { HeroCard } from './HeroCard';
@@ -32,7 +34,9 @@ function Sheet({ title, description, children, footer }: {
 }
 
 export function HeroSelection() {
-  const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero } = useGameStore();
+  const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero, startClassicGame } = useGameStore();
+  const [mode, setMode] = useState<GameMode>('warlord');
+  const classic = mode === 'classic';
   const [lineup, setLineup] = useState<(HeroClass | undefined)[]>([]);
   const [editing, setEditing] = useState<number | null>(0);
   const [red, black] = lineup;
@@ -45,6 +49,7 @@ export function HeroSelection() {
     setPreview(undefined);
   }
   function start() {
+    if (classic) return startClassicGame();
     if (!red || !black) return;
     selectHero('player1', red);
     selectHero('player2', black);
@@ -63,33 +68,36 @@ export function HeroSelection() {
     <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { reset(); setHeroSelectionOpen(open); }}>
       <Dialog.Trigger asChild>
         <button className="banner" aria-label="同屏对弈" aria-describedby="local-mode">
-          <Users /><span>同屏对弈<small id="local-mode">两人共用一台设备</small></span><ChevronRight />
+          <Users /><span>同屏对弈<small id="local-mode">双人同屏 · 武将或经典</small></span><ChevronRight />
         </button>
       </Dialog.Trigger>
-      <Sheet title="选择武将" description={editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
+      <Sheet title={classic ? '同屏对弈' : '选择武将'} description={classic ? '两人共用一台设备' : editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
         footer={<>
-          <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>
-          <button className="primary" disabled={!red || !black} onClick={start}>开始游戏</button>
+          {!classic && <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>}
+          <button className="primary" disabled={!classic && (!red || !black)} onClick={start}>开始游戏</button>
         </>}>
-        <div className="lineup" role="group" aria-label="点选一方更换武将">
-          {['红方', '黑方'].map((label, i) => (
-            <button key={label} aria-pressed={editing === i} onClick={() => {
-              setEditing(i);
-              setPreview(lineup[i]);
-            }}>
-              <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
-              {lineup[i] && <Pencil size={14} />}
-            </button>
-          ))}
-        </div>
-        <div className="hero-grid">
-          {heroes.map(hero => (
-            <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
-              disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
-              isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
-          ))}
-        </div>
-        <HeroDetails hero={preview || heroes[0]} />
+        <ModePicker mode={mode} onChange={setMode} />
+        {classic ? <ClassicPreview /> : <>
+          <div className="lineup" role="group" aria-label="点选一方更换武将">
+            {['红方', '黑方'].map((label, i) => (
+              <button key={label} aria-pressed={editing === i} onClick={() => {
+                setEditing(i);
+                setPreview(lineup[i]);
+              }}>
+                <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
+                {lineup[i] && <Pencil size={14} />}
+              </button>
+            ))}
+          </div>
+          <div className="hero-grid">
+            {heroes.map(hero => (
+              <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
+                disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
+                isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
+            ))}
+          </div>
+          <HeroDetails hero={preview || heroes[0]} />
+        </>}
       </Sheet>
     </Dialog.Root>
   );
@@ -118,13 +126,13 @@ function VoiceSamples({ hero }: { hero: HeroClass }) {
   );
 }
 
-export function Guide({ children }: { children?: ReactNode }) {
+export function Guide({ children, classic }: { children?: ReactNode; classic?: boolean }) {
   const heroes = getAllHeroes();
   const [hero, setHero] = useState(heroes[0]);
   return (
     <nav className="guide" aria-label="游戏指南">
       {children}
-      <Dialog.Root>
+      {!classic && <Dialog.Root>
         <Dialog.Trigger><ScrollText />武将图鉴</Dialog.Trigger>
         <Sheet title="武将图鉴" description="选择武将，查看技能与发动条件">
           <div className="hero-grid">
@@ -133,20 +141,23 @@ export function Guide({ children }: { children?: ReactNode }) {
           <HeroDetails hero={hero} />
           <VoiceSamples hero={hero} />
         </Sheet>
-      </Dialog.Root>
+      </Dialog.Root>}
       <Dialog.Root>
         <Dialog.Trigger><BookOpen />玩法说明</Dialog.Trigger>
         <Sheet title="玩法说明" description="一人执红，一人执黑，红方先行">
           <div className="rules">
             <h3>如何开局</h3>
-            <p>同屏对弈时，双方依次选将，共用一块棋盘。联机时，房主先选执方和用时，再发链接邀请好友。选将时点另一方可申请换边，双方确认武将后开局。黑方棋盘自动翻转。</p>
+            <p>同屏和联机均可选择经典象棋或武将对战。联机时，房主选模式、席位和用时，再发链接邀请好友。开局前可申请换边，黑方棋盘自动翻转。</p>
+            <h3>经典象棋</h3>
+            <p>无需选将。同屏直接开始，联机双方准备后开局。禁止将帅照面或送将，被将军必须应将。无合法走法时，被将军是将死，未被将军是困毙，均判负。</p>
+            <p>双方只剩将帅、士、象，或连续 60 回合未吃子，判和。相同走法连续循环三次，单方长将判负，其余判和。</p>
             <h3>武将闯关</h3>
             <p>从「AI 对战」进入闯关模式。每位武将单独挑战六位擂主，击败普通后解锁困难，再挑战霸王。闯关执红，每局可悔棋 {campaignUndoLimit} 次。闯关榜先比通关数，再比双方合计的最少步数。自由对战不计榜。</p>
             <h3>联机计时</h3>
-            <p>选将完成后红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
-            <h3>走棋与胜负</h3>
+            <p>开局红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
+            <h3>武将对战 · 走棋与胜负</h3>
             <p>点选己方棋子，再点绿点落子或点绿圈吃子。重选同一枚棋子或按 Esc 取消。将帅被吃且未获救，或无合法行动时落败。满 200 手和棋。</p>
-            <h3>将帅照面</h3>
+            <h3>武将对战 · 将帅照面</h3>
             <p>不强制应将，允许将帅照面。将帅同列且中间无子时，可直接吃掉对方将帅，称为「飞将」。被「亲征」锁住也可飞将。韩信开局只留中兵。双方都选韩信时，红方首手不能吃将。</p>
             <h3>行动与移动</h3>
             <p>行动可走空位或吃敌子，移动只能走空位。走到空位两者都算。技能直接移除不算吃子，不会给韩信增加兵符。复原指回到初始位置，恢复为普通棋子。</p>

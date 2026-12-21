@@ -1,10 +1,11 @@
 import {
-  GamePhase, GameErrorType, PieceType, PlayerColor,
+  GamePhase, GameErrorType, PieceType, PlayerColor, type GameMode,
   type GameState, type Player, type Hero, type SkillTarget, type GameError, type Piece, type Position, type Move,
 } from '../types/game.js';
 import { createDefaultRuleContext } from '../types/rules.js';
 import type { GameAction } from '../types/multiplayer.js';
 import { ChessBoard } from './board.js';
+import { classicEnd } from './classic.js';
 import { ChessMoveValidator } from './moveValidator.js';
 import { PieceSetup } from './pieceSetup.js';
 import { createHeroCopy, getHeroById } from './heroes.js';
@@ -53,7 +54,7 @@ export class GameManager {
   // Undo belongs to the room. Never include the chain of prior states in a network snapshot.
   private readonly previous = new WeakMap<GameState, GameState>();
 
-  createNewGame(): GameState {
+  createNewGame(mode: GameMode = 'warlord'): GameState {
     const board = new ChessBoard();
     const pieces = PieceSetup.createStandardSetup();
     PieceSetup.setupBoard(board, pieces);
@@ -62,9 +63,9 @@ export class GameManager {
       pieces: PieceSetup.getPiecesByColor(pieces, color),
     });
     return {
-      roundId: ++this.roundId, actionCount: 0,
+      mode, roundId: ++this.roundId, actionCount: 0,
       board, players: [seat('player1', PlayerColor.RED), seat('player2', PlayerColor.BLACK)],
-      currentPlayer: PlayerColor.RED, gamePhase: GamePhase.HERO_SELECTION, moveHistory: [],
+      currentPlayer: PlayerColor.RED, gamePhase: mode === 'classic' ? GamePhase.PLAYING : GamePhase.HERO_SELECTION, moveHistory: [],
     };
   }
 
@@ -87,6 +88,7 @@ export class GameManager {
   }
 
   findAttacker(state: GameState, target: Piece) {
+    if (state.mode === 'classic') return validator.classicAttacker(state, target);
     const enemy = state.players.find(p => p.color !== target.color)!;
     const rules = rulesFor(enemy);
     return enemy.pieces.find(piece => piece.isAlive && validator.validateMove({
@@ -107,9 +109,14 @@ export class GameManager {
         relocate(next, captured);
       }
       relocate(next, moved, to);
-      if (captured) onCapture(next, captured);
+      if (captured && state.mode !== 'classic') onCapture(next, captured);
     }
     next.moveHistory = [...state.moveHistory, move];
+    if (state.mode === 'classic') {
+      next.currentPlayer = this.getOpponentPlayer(state).color;
+      next.turnNumber = (state.turnNumber ?? 0) + 1;
+      return next;
+    }
     afterMove(next, player, move);
     this.settle(next);
     return next;
@@ -258,6 +265,9 @@ export class GameManager {
   checkGameEnd(state: GameState): { isGameOver: boolean; winner?: PlayerColor; reason?: string } {
     const lost = this.defeated(state);
     if (lost) return lost;
+    if (state.mode === 'classic') {
+      return classicEnd(state, this.hasMoves(state), this.isPlayerInCheck(state, state.currentPlayer));
+    }
     if (state.decisions?.length || state.turnState?.phase === 'end') return { isGameOver: false };
     const current = this.getCurrentPlayer(state);
     if (!this.hasMoves(state) && !this.getAvailableSkills(state, current.id).length) {
@@ -269,6 +279,7 @@ export class GameManager {
   }
 
   selectHero(state: GameState, playerId: string, hero: Hero | null): GameState {
+    if (state.mode === 'classic') return state;
     const next = draft(state);
     const player = next.players.find(p => p.id === playerId);
     if (player) player.hero = hero ?? unselectedHero();
@@ -313,8 +324,9 @@ export class GameManager {
     return result;
   }
 
-  restartGame(players: Player[]): GameState {
-    let state = this.resetToHeroSelection(players);
+  restartGame(players: Player[], mode?: GameMode): GameState {
+    let state = this.freshRound(players, mode);
+    if (mode === 'classic') return state;
     for (const player of players) {
       const template = getHeroById(player.hero.id);
       state = this.selectHero(state, player.id, template ? createHeroCopy(template) : player.hero);
@@ -323,7 +335,11 @@ export class GameManager {
   }
 
   resetToHeroSelection(players: Player[]): GameState {
-    const state = this.createNewGame();
+    return this.freshRound(players);
+  }
+
+  private freshRound(players: Player[], mode?: GameMode): GameState {
+    const state = this.createNewGame(mode);
     state.players.forEach((player, i) => {
       player.id = players[i].id;
       player.displayName = players[i].displayName;

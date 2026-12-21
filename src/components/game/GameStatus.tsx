@@ -4,7 +4,8 @@ import { Portrait } from './Portrait';
 import { ConfirmAction } from './RequestDialog';
 import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase, PlayerColor, type Move } from '@/types/game';
+import { GamePhase, PieceType, PlayerColor, type Move } from '@/types/game';
+import { StoneFace } from './board/StoneFace';
 import { levels, type Difficulty } from '@/lib/ai/settings';
 import { currentStage, heroStages, nextStage } from '@/lib/ai/campaign';
 import { getHeroById } from '@/lib/heroes';
@@ -34,6 +35,7 @@ export function GameStatus({ className = '', spectating = false }: { className?:
   ));
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
+  const classic = gameState.mode === 'classic';
   const stage = ai && currentStage(ai);
   const tiers = Object.keys(levels) as Difficulty[];
   const harder = ai && tiers[tiers.indexOf(ai.difficulty) + 1];
@@ -57,9 +59,9 @@ export function GameStatus({ className = '', spectating = false }: { className?:
       <div className="seats">
         {players.map(({ color, hero }) => (
           <div key={color} className={'seat ' + color + (playing && currentPlayer === color ? ' moving' : '')}>
-            <Portrait hero={hero} />
+            {classic ? <div className="side-stone" aria-hidden><StoneFace type={PieceType.KING} side={color} /></div> : <Portrait hero={hero} />}
             <div>
-              <strong>{color === PlayerColor.RED ? '红方' : '黑方'} - {hero.name || '未选择'}</strong>
+              <strong>{color === PlayerColor.RED ? '红方' : '黑方'}{!classic && ' - ' + (hero.name || '未选择')}</strong>
               <p>{playerColor && (playerColor === color ? '我方 · ' : ai ? '擂主 · ' : '对手 · ')}
                 {playing ? currentPlayer === color ? (gameState.decisions?.length ? '选择技能目标' : '当前回合') : '等待中'
                   : winner ? winner === color ? '胜' : '负' : '和'}</p>
@@ -95,18 +97,18 @@ export function GameStatus({ className = '', spectating = false }: { className?:
         </div>
       </section>
       {!spectating && <div className={'match-tools reset-tools' + (ai && !playing && !stage ? ' ai-rematch' : '')}>
-        <ConfirmAction title="重开" detail="清空本局棋谱，保留双方武将，由红方先行。" required={guardReset} onConfirm={() => request('restart')}>
+        <ConfirmAction title="重开" detail={classic ? '清空本局棋谱，由红方先行。' : '清空本局棋谱，保留双方武将，由红方先行。'} required={guardReset} onConfirm={() => request('restart')}>
           <RotateCcw />{stage && !playing ? '再战本关' : ai && !playing ? '再来一局' : '重开'}
         </ConfirmAction>
         {ai && !stage && !playing && harder && <button onClick={() => useGameStore.getState().startAiGame({ ...ai, difficulty: harder })}>
           <Trophy />挑战{levels[harder].name}
         </button>}
         {ai && !stage && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
-        <ConfirmAction title={stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
+        {!classic && <ConfirmAction title={stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
           detail={stage ? '结束当前对局，已通关的记录会保留。' : ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
           required={guardReset} onConfirm={() => request('reselect')}>
           <Users />{stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
-        </ConfirmAction>
+        </ConfirmAction>}
       </div>}
     </aside>
   );

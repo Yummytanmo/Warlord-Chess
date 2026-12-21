@@ -118,7 +118,7 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
               <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
                 <Globe2 /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">
-                  {stage ? '点击取消' : error ? '点击重试' : '选执方和用时，邀请好友'}
+                  {stage ? '点击取消' : error ? '点击重试' : '邀请好友 · 武将或经典'}
                 </small></span>
                 <ChevronRight />
               </button>

@@ -141,6 +141,99 @@ test('同屏对战可以落子、悔棋、认输、再开和重选', async ({ pa
   await expect(button(page, '同屏对弈')).toBeVisible();
 });
 
+test('经典同屏不选将，必须应将，保留将军语音、动画和终局操作', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const voices: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/audio/voices/')) voices.push(request.url());
+  });
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '经典象棋').click();
+  await expect(button(page, '开始游戏')).toBeInViewport();
+  await button(page, '开始游戏').click();
+  await expect(page.locator('.skills, .portrait')).toHaveCount(0);
+  await expect(button(page, '重选武将')).toHaveCount(0);
+  await expect(page.locator('.chess-board .stone')).toHaveCount(32);
+  await button(page, '玩法说明').click();
+  await expect(page.getByRole('dialog')).toContainText('禁止将帅照面或送将');
+  await button(page, '关闭').click();
+  // 中炮隔过河兵将军，黑方必须应将。
+  for (const [x, y, tx, ty] of [[1,7,4,7],[0,3,0,4],[4,6,4,5],[4,3,4,4],[4,5,4,4]]) {
+    await square(page, x, y);
+    await square(page, tx, ty);
+  }
+  await expect(page.locator('.check-call')).toHaveText('红方将军');
+  await expect(page.locator('.stone.checked')).toHaveText('将');
+  await expect(page.getByText('必须应将')).toBeVisible();
+  await expect.poll(() => voices.some(v => v.includes('xiangyu_check-1.mp3'))).toBe(true);
+  await square(page, 0, 4);
+  await square(page, 0, 5);
+  await expect(page.getByText('被将军时必须先解将')).toBeVisible();
+  await expect(page.getByText('(5 步)')).toBeVisible();
+  await square(page, 3, 0);
+  await square(page, 4, 1);
+  await expect(page.getByText('(6 步)')).toBeVisible();
+  await expect(page.locator('.stone.checked')).toHaveCount(0);
+  await button(page, '悔棋').click();
+  await expect(page.locator('.stone.checked')).toHaveText('将');
+  await button(page, '重开').click();
+  await button(page, '确认重开').click();
+  await expect(page.getByText('(0 步)')).toBeVisible();
+  await expect(page.getByText('红方行棋')).toBeVisible();
+  // 重炮杀，黑方不能垫士、移将或反吃解围。
+  for (const [x, y, tx, ty] of [[1,7,4,7],[7,2,8,2],[4,7,4,3],[0,3,0,4],[7,7,7,2],[0,4,0,5],[7,2,4,2]]) {
+    await square(page, x, y);
+    await square(page, tx, ty);
+  }
+  await expect(page.locator('.check-call')).toHaveText('红方将军');
+  await expect(page.locator('.result-stamp')).toHaveText('黑方被将死 · 红方胜');
+  await button(page, '悔棋').click();
+  await expect(page.getByText('(6 步)')).toBeVisible();
+  await expect(page.locator('.check-call')).toHaveCount(0);
+});
+
+test('经典联机支持准备、观战、黑方视角、刷新与请求悔棋', async ({ page: red, browser }) => {
+  const black = await browser.newPage();
+  const viewer = await browser.newPage();
+  await openHome(red);
+  await button(red, '联机对弈').click();
+  await button(red, '经典象棋').click();
+  await button(red, '创建房间').click();
+  await expect(red.getByText('等待对手加入')).toBeVisible();
+  await black.goto(red.url());
+  await expect(black.locator('.seat-lobby')).toContainText('经典象棋');
+  await button(black, '黑方后手').click();
+  await viewer.goto(red.url() + '?watch=1');
+  await expect(viewer.getByText('等待双方准备')).toBeVisible();
+  await expect(button(viewer, '准备')).toHaveCount(0);
+  await button(red, '准备').click();
+  await expect(black.getByText('对手已就绪')).toBeVisible();
+  await expect(viewer.getByText('已就绪')).toBeVisible();
+  await button(red, '取消准备').click();
+  await expect(black.getByText('双方准备后开局')).toBeVisible();
+  await Promise.all([button(red, '准备').click(), button(black, '准备').click()]);
+  await expect(red.getByText('您的回合 · 红方')).toBeVisible();
+  await expect(viewer.getByLabel('观战棋盘')).toBeVisible();
+  await square(red, 0, 6);
+  await square(red, 0, 5);
+  await expect(black.getByText('您的回合 · 黑方')).toBeVisible();
+  await square(black, 0, 6);
+  await square(black, 0, 5);
+  await expect(viewer.getByText('(2 步)')).toBeVisible();
+  await red.reload();
+  await expect(red.getByText('(2 步)')).toBeVisible();
+  await button(black, '悔棋').click();
+  await button(red, '同意悔棋').click();
+  for (const page of [red, black, viewer]) {
+    await expect(page.getByText('(1 步)')).toBeVisible();
+    await expect(page.locator('.skills, .hero-grid')).toHaveCount(0);
+    await expect(page.getByText('吃子记录')).toBeVisible();
+  }
+  await viewer.close();
+  await black.close();
+});
+
 test('移开中兵后允许照面，黑将可点选红帅飞将取胜', async ({ page }) => {
   await startLocal(page);
   for (const [x, y, tx, ty] of [[4, 6, 4, 5], [4, 3, 4, 4], [4, 5, 4, 4], [0, 3, 0, 4], [4, 4, 3, 4]]) {

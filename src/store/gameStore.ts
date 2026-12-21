@@ -28,6 +28,7 @@ interface GameStore {
   lastError: GameError | null;
 
   initializeGame(): void;
+  startClassicGame(): void;
   startNewGame(): void;
   startAiGame(settings: AiSettings): void;
   playAi(expected: GameState, action: BoardAction): boolean;
@@ -116,6 +117,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   initializeGame() {
     set({ ...offline, ...cleared, gameState: game.createNewGame(), isHeroSelectionOpen: false });
+  },
+
+  startClassicGame() {
+    if (get().isOnline) return;
+    set({ ...offline, ...cleared, gameState: game.createNewGame('classic'), isHeroSelectionOpen: false });
   },
 
   startNewGame() {
@@ -278,7 +284,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gameState) return;
     switch (kind) {
       case 'undo': return get().undoLastMove();
-      case 'restart': return set({ ...cleared, ...freshCampaign, gameState: game.restartGame(gameState.players) });
+      case 'restart': return set({ ...cleared, ...freshCampaign, gameState: game.restartGame(gameState.players, gameState.mode) });
       case 'reselect': return set({ ...cleared, ...freshCampaign, gameState: game.createNewGame(), isHeroSelectionOpen: !ai });
       case 'swap':
         if (ai && !ai.campaign && gameState.gamePhase === GamePhase.GAME_OVER) {

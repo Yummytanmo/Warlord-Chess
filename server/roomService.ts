@@ -52,7 +52,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       const choosing = gameState.gamePhase === GamePhase.HERO_SELECTION;
       const players = data.players.map(p => ({
         color: p.color, displayName: p.displayName, pieceSkin: p.pieceSkin, isConnected: p.isConnected && !stale(p, now),
-        ready: choosing && !!gameState.players.find(seat => seat.color === p.color)?.hero.id,
+        ready: choosing && (gameState.mode === 'classic' ? !!p.ready : !!gameState.players.find(seat => seat.color === p.color)?.hero.id),
       }));
       return {
         ...unchanged, chat, previews: choosing ? previews(data.players) : undefined,
@@ -100,7 +100,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       const { data } = saved;
       let player = data.players.find(p => p.sessionHash === session);
       if (command.op === 'preview') {
-        if (!player?.isConnected || !data.allowSpectators || data.lobby || data.players.length !== 2 ||
+        if (!player?.isConnected || !data.allowSpectators || data.lobby || data.players.length !== 2 || data.gameState.mode === 'classic' ||
             data.gameState.gamePhase !== GamePhase.HERO_SELECTION || data.gameState.roundId !== command.roundId ||
             !getHeroById(command.heroId) || data.gameState.players.some(p => p.color === player!.color && p.hero.id)) {
           return fail('选将预览已失效');
@@ -142,7 +142,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
         if (!player) return fail('seat_lost');
         if (data.gameState.gamePhase !== GamePhase.PLAYING) return fail('room_ended');
         const yourColor = player.color;
-        const hero = data.gameState.players.find(p => p.color === yourColor)!.hero.name;
+        const hero = data.gameState.mode === 'classic' ? '经典象棋' : data.gameState.players.find(p => p.color === yourColor)!.hero.name;
         return { success: true, yourColor, summary: { hero, moves: data.gameState.moveHistory.length } };
       }
       if (command.op === 'leave') {
@@ -224,9 +224,11 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
 
       if (command.op === 'act') {
         const { action, revision } = command;
-        // Allow concurrent hero confirmations, but never carry one across a side swap.
-        if (revision !== data.revision && !(action.type === 'select' && revision === data.revision - 1 &&
-          data.reply?.revision !== data.revision && data.players.length === 2 && room.gameState.players.some(p => p.hero.id))) {
+        // Allow concurrent confirmations, but never carry one across a side swap.
+        const paired = (action.type === 'select' && room.gameState.players.some(p => p.hero.id)) ||
+          (action.type === 'ready' && data.players.some(p => p.ready && p !== player));
+        if (revision !== data.revision && !(paired && revision === data.revision - 1 &&
+          data.reply?.revision !== data.revision && data.players.length === 2)) {
           return fail('棋局已更新，请确认后再操作');
         }
         if (changed && (action.type === 'request' || action.type === 'respond')) {

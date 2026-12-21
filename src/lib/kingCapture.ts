@@ -1,6 +1,6 @@
 import { GamePhase, PieceType, type GameState } from '../types/game.js';
 
-type Outcome = Pick<GameState, 'gamePhase' | 'moveHistory' | 'winner' | 'canUndo'>;
+type Outcome = Pick<GameState, 'gamePhase' | 'moveHistory' | 'winner' | 'canUndo' | 'mode' | 'endReason'>;
 
 // A saved king (护主 / 刎别) never appears as a captured piece in the move log.
 export function kingCapture(game: Outcome) {
@@ -10,5 +10,6 @@ export function kingCapture(game: Outcome) {
 }
 
 export function undoable(game: Outcome) {
-  return !!game.canUndo && (game.gamePhase === GamePhase.PLAYING || !!kingCapture(game));
+  return !!game.canUndo && (game.gamePhase === GamePhase.PLAYING || !!kingCapture(game) ||
+    (game.mode === 'classic' && !!game.endReason));
 }

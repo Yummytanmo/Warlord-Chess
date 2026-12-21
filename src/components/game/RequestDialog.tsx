@@ -12,6 +12,7 @@ const requests = {
 } as const;
 
 interface Props {
+  classic?: boolean;
   kind: RequestKind;
   from?: PlayerColor;
   opponent: string;
@@ -46,8 +47,10 @@ export function ConfirmAction({ children, title, detail, onConfirm, required = t
   );
 }
 
-export function RequestDialog({ kind, from, opponent, onRespond }: Props) {
-  const [action, effect, confirm] = requests[kind];
+export function RequestDialog({ kind, from, opponent, onRespond, classic }: Props) {
+  const [action, message, confirm] = requests[kind];
+  const effect = classic && kind === 'swap' ? '准备状态不变。'
+    : classic && kind === 'restart' ? '棋盘将被重置，红方先行。' : message;
   const side = kind === 'swap' && from ? (from === PlayerColor.RED ? '您将执红先手，' : '您将执黑后手，') : '';
   return (
     <Dialog.Root open onOpenChange={open => !open && onRespond(false)}>

@@ -2,7 +2,7 @@ import type { GameAction } from '../lib/multiplayer/protocol.js';
 import type { ChatSnapshot } from '../lib/multiplayer/chat.js';
 import type { Clock, TimeControl } from '../lib/multiplayer/clock.js';
 import type { PieceSkin } from '../lib/player.js';
-import type { Board, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
+import type { Board, GameMode, GameState, Hero, Player, PlayerColor, Skill } from './game.js';
 
 export const ROOM_PATH = '/api/room';
 export const matchLifetime = 24 * 60 * 60_000;
@@ -19,6 +19,7 @@ export type RequestKind = keyof typeof requestNames;
 export type { GameAction };
 
 export interface RoomSettings {
+  mode?: GameMode;
   allowSpectators?: boolean;
   watchFirst?: boolean;
   color: PlayerColor;

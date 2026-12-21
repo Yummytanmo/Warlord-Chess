@@ -59,7 +59,8 @@ export class Room {
       revision: 1, players: host.lobby && host.allowSpectators && host.watchFirst
         ? [] : [seat(host, host.color ?? PlayerColor.RED, now, 1)],
       clock: initialClock(host.timeControl),
-      gameState: new GameManager().createNewGame(), turns: [],
+      // The existing pre-game phase covers selecting a hero or confirming a classic seat.
+      gameState: { ...new GameManager().createNewGame(host.mode), gamePhase: GamePhase.HERO_SELECTION }, turns: [],
     });
   }
 
@@ -90,9 +91,12 @@ export class Room {
       this.data.players = this.players.filter(p => p !== mine && p.isConnected && now - p.lastSeen < 45_000);
       this.data.lobby = true;
       this.data.turns = [];
-      this.gameState = this.game.resetToHeroSelection(this.gameState.players);
+      this.gameState = { ...this.game.createNewGame(this.gameState.mode), gamePhase: GamePhase.HERO_SELECTION };
       this.data.clock = initialClock(this.data.clock?.control);
-      for (const player of this.players) delete player.previewId;
+      for (const player of this.players) {
+        delete player.previewId;
+        delete player.ready;
+      }
     } else {
       if (!this.data.lobby) return '席位已满，请等待棋手让座';
       const occupant = this.players.find(p => p.color === color);
@@ -123,7 +127,7 @@ export class Room {
   undo() {
     const { roundId = 1, players, moveHistory } = this.gameState;
     const game = new GameManager(roundId - 1);
-    let state = game.restartGame(players);
+    let state = game.restartGame(players, this.gameState.mode);
     this.data.turns.pop();
     for (const action of this.data.turns) {
       const result = game.playAction(state, action);
@@ -143,7 +147,7 @@ export class Room {
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,
-      players: this.players.map(({ color, displayName, isConnected, pieceSkin }) => ({ color, displayName, isConnected, pieceSkin })),
+      players: this.players.map(({ color, displayName, isConnected, pieceSkin, ready }) => ({ color, displayName, isConnected, pieceSkin, ready })),
       gameState: this.gameState,
       availableSkillIds: this.game.getAvailableSkills(this.gameState, player.id).map(skill => skill.id),
       pending: this.pending, reply: this.data.reply,

@@ -13,7 +13,7 @@ interface SkillCue {
 // Resolve both the sound and the artwork from one confirmed action. In an online
 // mirror match the skill ID alone cannot identify the player who triggered it.
 export function skillCue(before: GameState, after: GameState): SkillCue | undefined {
-  if (before.gamePhase !== GamePhase.PLAYING || after.gamePhase === GamePhase.HERO_SELECTION ||
+  if (after.mode === 'classic' || before.gamePhase !== GamePhase.PLAYING || after.gamePhase === GamePhase.HERO_SELECTION ||
       before.roundId !== after.roundId || after.actionCount !== (before.actionCount ?? 0) + 1) return;
 
   for (const owner of after.players) {
