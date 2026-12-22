@@ -1,4 +1,5 @@
 import { GamePhase, PieceType as P, PlayerColor, type GameState } from '../types/game';
+import { puzzles, type Puzzle } from './storyPuzzles';
 import { type AiSettings } from './ai/settings';
 import { type GameManager } from './gameManager';
 import { getHeroById, createHeroCopy } from './heroes';
@@ -8,7 +9,7 @@ export interface Chapter {
   id: string;
   title: string;
   story: string;
-  objective: string;
+  objective?: string;
   hint: string;
   aftermath: string;
   turns: number;
@@ -16,12 +17,13 @@ export interface Chapter {
   boss: AiSettings['boss'];
   red: Army;
   black: Army;
+  puzzle?: Puzzle;
   goal?: 'capture' | 'escape' | 'raid';
 }
 
 // Coordinates are board intersections, viewed from red. A chapter is a standalone
 // position, so absent pieces cannot be brought back by a resurrection skill.
-export const chapters: Chapter[] = [
+export const drills: Chapter[] = [
   {
     id: 'hongmen', title: '鸿门赴宴', heroId: 'fankuai', boss: 'xiangyu', turns: 1, goal: 'capture',
     story: '帐中剑光一闪，帐外战马封门。樊哙掀帘而入，要为沛公抢出一条生路。',
@@ -78,10 +80,22 @@ export const chapters: Chapter[] = [
   },
 ];
 
+// Keep drill ids stable so existing records and replays use their original boards.
+export const chapters = [...puzzles, ...drills];
+export function routeFor(chapter: Chapter) {
+  return chapter.puzzle ? puzzles : drills;
+}
+
 export function storyPosition(game: GameManager, chapter: Chapter) {
   let state = game.createNewGame();
   for (const [i, id] of [chapter.heroId, chapter.boss].entries()) {
     state = game.selectHero(state, state.players[i].id, createHeroCopy(getHeroById(id)!));
+  }
+  // In a composed position Han Xin has already spent his opening markers.
+  if (chapter.puzzle && state.markers) {
+    for (const player of state.players) {
+      if (player.hero.id === 'hanxin') state.markers[player.color] = 0;
+    }
   }
   state.board.clear();
   for (const [i, army] of [chapter.red, chapter.black].entries()) {
@@ -116,7 +130,7 @@ export function settleChapter(chapter: Chapter, state: GameState) {
     state.endReason = '战役目标达成';
   } else if (state.gamePhase === GamePhase.GAME_OVER || (state.turnNumber ?? 0) >= chapter.turns * 2 - 1) {
     state.winner = PlayerColor.BLACK;
-    state.endReason = '未达成战役目标';
+    state.endReason ??= chapter.puzzle ? '回合用尽' : '未达成战役目标';
   } else return;
   state.gamePhase = GamePhase.GAME_OVER;
 }

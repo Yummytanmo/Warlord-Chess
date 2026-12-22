@@ -3,7 +3,7 @@ import { Medal } from 'lucide-react';
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { achievements } from '@/lib/achievements';
-import { chapters } from '@/lib/story';
+import { chapters, routeFor } from '@/lib/story';
 import type { Replay } from '@/lib/replay';
 import { PlayerColor } from '@/types/game';
 import { usePlayer } from './playerStore';
@@ -51,7 +51,11 @@ function save(changes: Partial<Library>) {
 }
 
 export function unlockedChapter(index: number) {
-  return !!chapters[index] && (index === 0 || !!useLibrary.getState().best[chapters[index - 1].id]);
+  const chapter = chapters[index];
+  if (!chapter) return false;
+  const route = routeFor(chapter);
+  const previous = route[route.indexOf(chapter) - 1];
+  return !previous || !!useLibrary.getState().best[previous.id];
 }
 
 export function archive(record: Replay) {

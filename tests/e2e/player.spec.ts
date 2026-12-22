@@ -148,6 +148,7 @@ test('本机保存的战役、棋谱与成就跟随档案，不带入其他游�
   });
   await page.reload();
   await button(page, '楚汉战役').click();
+  await button(page, '技能演练').click();
   await button(page, '开始战役').click();
   await page.locator('.skills:not(.compact) .skill-action').filter({ hasText: '舞剑' }).click();
   await squares(page, [7,9], [1,5], [1,7], [1,2]);

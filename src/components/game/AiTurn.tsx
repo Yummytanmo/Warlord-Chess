@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { preparedReply } from '@/lib/storyPuzzles';
 import { fallbackAction } from '@/lib/ai/search';
 import { levels, type AiSettings, type BoardAction, type SearchRequest } from '@/lib/ai/settings';
 import { useGameStore } from '@/store/gameStore';
@@ -30,6 +31,13 @@ export function AiTurn({ state, ai }: { state: GameState; ai: AiSettings }) {
         if (fallback && store.playAi(state, fallback)) return;
         setFailed(true);
       }, Math.max(0, pause - (performance.now() - start)));
+    }
+
+    const { chapter, replayActions } = useGameStore.getState();
+    const prepared = chapter?.puzzle && preparedReply(chapter.puzzle, replayActions);
+    if (prepared) {
+      finish(prepared);
+      return () => window.clearTimeout(timer);
     }
 
     try {

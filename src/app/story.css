@@ -104,3 +104,12 @@
   .story-sheet footer { padding-top: 6px; margin-top: 4px; }
   .story-sheet .primary { padding-block: 6px; }
 }
+.story-tabs { margin-top: 12px; }
+.story-rank { background: #902b1c; color: #fff6df; font-size: 12px; border-radius: 3px; margin-right: 7px; padding: 2px 6px; }
+.story-mission p button { display: inline-flex; margin-left: 9px; color: #16584c; text-decoration: underline; text-underline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet.story-sheet { padding-block: 8px; }
+  .story-tabs { margin-block: 1px 5px; padding: 2px; }
+  .story-tabs button { min-height: 26px; font-size: 13px; }
+  .story-sheet .story-scroll { min-height: 114px; }
+}

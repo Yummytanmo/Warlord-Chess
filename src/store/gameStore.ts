@@ -158,7 +158,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   startChapter(index) {
     if (get().isOnline || !unlockedChapter(index)) return;
     const chapter = chapters[index];
-    const ai: AiSettings = { heroId: chapter.heroId, boss: chapter.boss, difficulty: 'normal', color: PlayerColor.RED };
+    const ai: AiSettings = { heroId: chapter.heroId, boss: chapter.boss, difficulty: chapter.puzzle ? 'master' : 'normal', color: PlayerColor.RED };
     set({ ...offline, ...cleared, chapter, ai, playerColor: ai.color,
       gameState: storyPosition(game, chapter), isHeroSelectionOpen: false });
   },

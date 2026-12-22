@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameManager } from '@/lib/gameManager';
-import { chapters, settleChapter, storyPosition } from '@/lib/story';
+import { actions as legalActions } from '@/lib/ai/actions';
+import { preparedReply, puzzles } from '@/lib/storyPuzzles';
+import { chapters, drills, settleChapter, storyPosition, storyTurn } from '@/lib/story';
 import { replayFrames, roundRecord } from '@/lib/replay';
 import { achievements } from '@/lib/achievements';
 import { readRecord } from '@/lib/ai/record';
@@ -17,7 +19,17 @@ const move = (x: number, y: number, a: number, b: number): BoardAction =>
 const skill = (skillId: string, ...pieceIds: string[]): BoardAction =>
   ({ type: 'skill', skillId, target: { pieceIds } });
 const swap = skill('hanxin_yongbing', 'red-pawn-13', 'red-chariot-0');
+const pass: BoardAction = { type: 'skip' };
+const dance = skill('fankuai_wujian', 'red-horse-1', 'black-horse-1');
 const scripts: Record<string, BoardAction[]> = {
+  'hongmen-sacrifice': [move(0,5,0,0), pass, move(0,0,3,0), pass, dance, move(4,7,4,0)],
+  'chencang-decoy': [move(4,5,4,1), skill('hanxin_yongbing', 'red-pawn-13', 'red-cannon-9'), move(2,6,2,0), move(2,0,3,0)],
+  'pengcheng-horse': [move(3,3,1,2), move(1,2,2,0), move(2,3,2,2), move(2,2,2,1), move(1,0,3,0)],
+  'xingyang-pin': [move(3,9,2,9), move(0,6,0,0), skill('liubang_qinzheng'), move(0,0,0,1), move(2,9,2,1)],
+  'jingxing-relay': [move(0,5,5,5), skill('hanxin_yongbing', 'red-pawn-13', 'red-horse-1'), move(6,3,5,3),
+    move(1,3,2,1), move(5,5,3,5), move(3,5,3,1)],
+  'gaixia-battery': [move(8,5,8,0), move(0,0,2,1), move(8,0,6,0), skill('zhangliang_juesheng'),
+    move(3,8,3,7), move(2,2,2,3), move(2,3,5,3), move(5,3,5,1)],
   hongmen: [skill('fankuai_wujian', 'red-horse-1', 'black-horse-1'), move(1,7,1,2)],
   chencang: [{ type: 'skill', skillId: 'hanxin_dianbing', target: { position: { x: 4, y: 5 } } }, move(4,8,4,0)],
   pengcheng: [move(3,1,4,1), move(4,1,4,0)],
@@ -27,7 +39,7 @@ const scripts: Record<string, BoardAction[]> = {
 };
 
 describe('楚汉战役', () => {
-  it.each(chapters)('$title 可按提示在期限内取胜，复盘逐帧一致', chapter => {
+  it.each(chapters)('$title 可在期限内取胜，复盘逐帧一致', chapter => {
     const game = new GameManager();
     let state = storyPosition(game, chapter);
     expect(state.board.getAllPieces()).toHaveLength(chapter.red.length + chapter.black.length);
@@ -42,16 +54,53 @@ describe('楚汉战役', () => {
       actions.push(action);
     }
     for (const action of scripts[chapter.id]) {
-      if (state.currentPlayer === BLACK) play(chooseAction(state, 'normal')!);
+      if (state.currentPlayer === BLACK) {
+        const reply = chapter.puzzle ? preparedReply(chapter.puzzle, actions) : chooseAction(state, 'normal');
+        expect(reply).toBeDefined();
+        play(reply!);
+      }
       expect(state.gamePhase).toBe(GamePhase.PLAYING);
       expect(state.currentPlayer).toBe(RED);
       play(action);
     }
     expect(state.winner).toBe(RED);
+    expect(storyTurn(state)).toBe(chapter.turns);
     const record = roundRecord('test', state, actions, null, false, RED, chapter.id);
     const restored = replayFrames(JSON.parse(JSON.stringify(record)));
     const grids = (list: GameState[]) => list.map(frame => [frame.board.grid, frame.markers, frame.turnState, frame.winner]);
     expect(grids(restored)).toEqual(grids(frames));
+  });
+
+  it.each(puzzles)('$title 主线每次应招后，在收官回合前均不能一回合取胜', chapter => {
+    const game = new GameManager();
+    let state = storyPosition(game, chapter);
+    // Enumerate a complete turn, including optional skills and chained actions.
+    function winsThisTurn(s: GameState): boolean {
+      if (s.winner || s.currentPlayer === BLACK) return s.winner === RED;
+      return legalActions(game, s).some(action => {
+        const next = game.playAction(s, action);
+        return next.success && winsThisTurn(next.state);
+      });
+    }
+    const line = chapter.puzzle.defense;
+    for (const turn of line) {
+      expect(winsThisTurn(state)).toBe(false);
+      for (const action of turn) {
+        if (turn === line.at(-1) && state.currentPlayer === BLACK) {
+          // The final combination must win even if Black chooses another defense.
+          for (const defense of legalActions(game, state)) {
+            const reply = game.playAction(state, defense);
+            if (!reply.success) throw Error(reply.error);
+            expect(winsThisTurn(reply.state), JSON.stringify(defense)).toBe(true);
+          }
+        }
+        const next = game.playAction(state, action);
+        if (!next.success) throw Error(next.error);
+        state = next.state;
+      }
+      expect(state.currentPlayer).toBe(RED);
+    }
+    expect(winsThisTurn(state)).toBe(true);
   });
 
   const store = useGameStore.getState;
@@ -59,11 +108,59 @@ describe('楚汉战役', () => {
     store().initializeGame();
     useLibrary.setState({ records: [], best: {}, studied: false });
   });
-  it('锁关、失败重试、撤销和通关均不污染擂主统计与榜单', () => {
-    const before = usePlayer.getState();
+  it('演练不解锁残局，偏离主线后按实际棋局判胜，悔棋撤销记录', () => {
+    useLibrary.setState({ best: Object.fromEntries(drills.map(d => [d.id, 1])) });
     store().startChapter(1);
     expect(store().chapter).toBeNull();
     store().startChapter(0);
+    expect(store().ai?.difficulty).toBe('master');
+    expect(store().play(move(0,5,0,0))).toBe(true);
+    expect(store().play(pass)).toBe(true);
+    // If Black blunders instead of interposing the cannon, Red can win early.
+    expect(store().playAi(store().gameState!, move(4,1,3,2))).toBe(true);
+    expect(preparedReply(puzzles[0].puzzle, store().replayActions)).toBeUndefined();
+    expect(store().play(move(0,0,4,0))).toBe(true);
+    expect(store().gameState?.winner).toBe(RED);
+    expect(useLibrary.getState().best[puzzles[0].id]).toBeTruthy();
+    store().request('undo');
+    expect(store().gameState?.gamePhase).toBe(GamePhase.PLAYING);
+    expect(useLibrary.getState().records).toHaveLength(0);
+  });
+
+  it('鸿门若先舞剑撤马，黑将可亲自吃车，留士堵住飞将线', () => {
+    store().startChapter(0);
+    expect(store().play(dance)).toBe(true);
+    expect(store().play(move(0,5,0,0))).toBe(true);
+    expect(preparedReply(puzzles[0].puzzle, store().replayActions)).toBeUndefined();
+    expect(store().playAi(store().gameState!, move(3,4,3,0))).toBe(true);
+    expect(store().play(move(0,0,3,0))).toBe(true);
+    expect(store().playAi(store().gameState!, move(4,0,3,0))).toBe(true);
+    expect(store().play(move(4,7,4,0))).toBe(false);
+    expect(store().play(move(4,7,4,8))).toBe(true);
+    expect(store().gameState?.winner).toBe(BLACK);
+  });
+
+  it('最后回合保留技能窗口，结束回合才判负，可以悔棋改走', () => {
+    store().startChapter(0);
+    const puzzle = puzzles[0].puzzle;
+    for (const turn of puzzle.defense) {
+      for (const action of turn.slice(0, -1)) expect(store().play(action)).toBe(true);
+      expect(store().playAi(store().gameState!, turn.at(-1)!)).toBe(true);
+    }
+    expect(store().play(move(4,7,4,8))).toBe(true);
+    expect(store().gameState?.gamePhase).toBe(GamePhase.PLAYING);
+    expect(store().play(pass)).toBe(true);
+    expect(store().gameState).toMatchObject({ winner: BLACK, endReason: '回合用尽' });
+    expect(useLibrary.getState().best).toEqual({});
+    store().request('undo');
+    expect(store().gameState?.gamePhase).toBe(GamePhase.PLAYING);
+  });
+
+  it('锁关、失败重试、撤销和通关均不污染擂主统计与榜单', () => {
+    const before = usePlayer.getState();
+    store().startChapter(chapters.indexOf(drills[1]));
+    expect(store().chapter).toBeNull();
+    store().startChapter(chapters.indexOf(drills[0]));
     store().play(move(4,6,4,5));
     if (store().gameState?.turnState?.phase === 'end') store().play({ type: 'skip' });
     expect(store().gameState?.winner).toBe(BLACK);
@@ -78,7 +175,7 @@ describe('楚汉战役', () => {
     store().request('restart');
     expect(store().gameState?.board.getAllPieces()).toHaveLength(10);
     store().surrender();
-    store().startChapter(1);
+    store().startChapter(chapters.indexOf(drills[1]));
     expect(store().chapter?.id).toBe('chencang');
     expect(usePlayer.getState()).toBe(before);
   });
