@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
 import Home from './app/Home';
 import Room from './app/Room';
+import { installLibrary } from './store/library';
 import { installGameAudio } from './audio/gameAudio';
 import './app/globals.css';
 
@@ -12,6 +13,7 @@ function currentRoom() {
 
 function App() {
   useEffect(installGameAudio, []);
+  useEffect(installLibrary, []);
   const [roomId, setRoomId] = useState(currentRoom);
   useEffect(() => {
     const onPopState = () => setRoomId(currentRoom());

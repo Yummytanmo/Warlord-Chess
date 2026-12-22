@@ -37,6 +37,7 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 
 export interface RoomView {
   roundKey?: string;
+  replay?: Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>[];
   lobby?: boolean;
   allowSpectators?: boolean;
   clock?: Clock;

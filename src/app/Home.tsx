@@ -8,6 +8,8 @@ import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { RoomSetup } from './RoomSetup';
+import { Story } from './Story';
+import { Library } from './Library';
 import { AiSetup } from './AiSetup';
 import { PlayerPanel } from './PlayerPanel';
 import { Announcement } from './Announcement';
@@ -115,6 +117,7 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
               )}
               <HeroSelection />
               <AiSetup onOpen={cancel} />
+              <Story onOpen={cancel} />
               <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
                 <Globe2 /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">
@@ -140,7 +143,7 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
               )}
               {error && <p role="alert" className="room-error">{error}</p>}
             </div>
-            <Guide><PlayerPanel /></Guide>
+            <Guide><PlayerPanel /><Library /></Guide>
           </div>
         </section>
       ) : <Match />}

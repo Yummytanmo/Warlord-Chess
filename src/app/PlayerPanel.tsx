@@ -6,6 +6,7 @@ import { bosses } from '@/lib/ai/settings';
 import { getAllHeroes, getHeroById } from '@/lib/heroes';
 import { loadRanking, renamePlayer, syncPlayer, usePlayer } from '@/store/playerStore';
 import { Portrait } from '@/components/game/Portrait';
+import { Library } from './Library';
 import { PlayerAccess } from './PlayerAccess';
 import { CaptureSummary } from './CaptureSummary';
 import './campaign.css';
@@ -25,7 +26,7 @@ function BattleSummary() {
       })}</tbody>
     </table>
     <p>出战次数 · {getAllHeroes().map(h => h.name + ' ' + (record.heroes[h.id] ?? 0)).join('、')}</p>
-    <p className="profile-note">含自由对战和闯关，认输计负。仅存于本机当前档案，切换档案后重置，不影响闯关榜。</p>
+    <p className="profile-note">含自由对战和闯关，认输计负。战绩按档案保存在本机，不影响闯关榜。</p>
   </details>;
 }
 
@@ -51,6 +52,7 @@ function Profile({ startForm, bindOnly, showSkins }: { startForm?: 'bind' | 'log
     <p className="profile-note" role="status">{saved ? '昵称已保存。' : ''}最多 12 个字，在联机房间和闯关榜展示。</p>
     <PlayerAccess unsaved={draft !== name} bindOnly={bindOnly} startForm={startForm} />
     {!pieceSkin && <button className="gift-row" onClick={showSkins}><GiftLabel /></button>}
+    <Library profile />
     <BattleSummary />
     <CaptureSummary />
     <div className="profile-total">

@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { ChessMoveValidator } from '@/lib/moveValidator';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { isSpectating, useGameStore } from '@/store/gameStore';
-import { GamePhase, PlayerColor, type Position } from '@/types/game';
+import { GamePhase, PlayerColor, type GameState, type Position } from '@/types/game';
 import { BackgroundLayer } from './BackgroundLayer';
 import { HighlightLayer } from './HighlightLayer';
 import { PieceLayer } from './PieceLayer';
@@ -17,14 +17,19 @@ const arrows: Record<string, [number, number]> = {
 };
 const validator = new ChessMoveValidator();
 
-export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
+export default function KonvaBoard({ flipBoard, review }: { flipBoard: boolean; review?: GameState }) {
   const container = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(BOARD_WIDTH);
-  const { gameState, playerColor, selectedPiece, validMoves, selectPiece, movePiece, picker, pickSquare } = useGameStore();
+  const store = useGameStore();
+  const { playerColor, selectPiece, movePiece, pickSquare } = store;
+  const gameState = review ?? store.gameState;
+  const selectedPiece = review ? null : store.selectedPiece;
+  const validMoves = review ? [] : store.validMoves;
+  const picker = review ? null : store.picker;
   const [loaded, setLoaded] = useState(false);
   const [cursor, setCursor] = useState<Position>();
   const spectating = useGameStore(isSpectating);
-  const playable = !spectating && gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
+  const playable = !review && !spectating && gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
   const scale = width / BOARD_WIDTH;
   const board = gameState?.board;
   // Keep DOM order independent of rank and file so a move never reparents an animating stone.
@@ -93,8 +98,8 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
   const focused = cursor && board?.getPiece(getDisplayPos(cursor.x, cursor.y, flipBoard));
   return (
     <div ref={container} className="chess-board w-full" data-testid="chess-board"
-      tabIndex={playable ? 0 : -1} role="group" aria-label={spectating ? '观战棋盘' : '棋盘，方向键移动，回车选子或落子，Esc 取消'}
-      aria-disabled={!playable} onKeyDown={spectating ? undefined : navigate} onPointerDown={() => setCursor(undefined)}
+      tabIndex={playable ? 0 : -1} role="group" aria-label={review ? '复盘棋盘' : spectating ? '观战棋盘' : '棋盘，方向键移动，回车选子或落子，Esc 取消'}
+      aria-disabled={!playable} onKeyDown={review || spectating ? undefined : navigate} onPointerDown={() => setCursor(undefined)}
       onFocus={event => {
         if (event.currentTarget.matches(':focus-visible')) setCursor({ x: 4, y: 6 });
       }} onBlur={() => setCursor(undefined)}>
@@ -114,8 +119,8 @@ export default function KonvaBoard({ flipBoard }: { flipBoard: boolean }) {
         </Stage>
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}
           selectedPieceId={active?.id} flipBoard={flipBoard} />
-        <SkillEffects game={gameState} flip={flipBoard} />
-        <CheckEffect game={gameState} flip={flipBoard} />
+        {!review && <SkillEffects game={gameState} flip={flipBoard} />}
+        {!review && <CheckEffect game={gameState} flip={flipBoard} />}
       </>}
     </div>
   );

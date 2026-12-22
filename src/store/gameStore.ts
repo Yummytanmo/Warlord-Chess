@@ -1,4 +1,7 @@
 import { campaignUndoLimit, currentStage, unlocked } from '@/lib/ai/campaign';
+import { chapters, settleChapter, storyPosition, type Chapter } from '@/lib/story';
+import { roundRecord, type Replay } from '@/lib/replay';
+import { archive, removeReplay, unlockedChapter } from './library';
 import { undoable } from '@/lib/kingCapture';
 import { usePlayer, recordVictory, recordBattle, recordLocalEnd, undoLocalEnd } from './playerStore';
 import { create } from 'zustand';
@@ -20,6 +23,12 @@ interface GameStore {
   isOnline: boolean;
   ai: AiSettings | null;
   campaignLog: BoardAction[];
+  replayActions: BoardAction[];
+  replay: Replay | null;
+  chapter: Chapter | null;
+  storyMenu: number | null;
+  startChapter(index: number): void;
+  openChapters(index: number | null): void;
   campaignUndosLeft: number;
   roomId: string | null;
   playerColor: PlayerColor | null;
@@ -45,7 +54,7 @@ interface GameStore {
   getAvailableSkills(): Skill[];
   connectToRoom(roomId: string, playerColor: PlayerColor | null): void;
   disconnectFromRoom(): void;
-  updateGameState(snapshot: GameSnapshot, availableSkillIds?: string[]): void;
+  updateGameState(snapshot: GameSnapshot, availableSkillIds?: string[], actions?: BoardAction[], roundKey?: string): void;
   request(kind: RequestKind): void;
   surrender(): void;
   setHeroSelectionOpen(open: boolean): void;
@@ -60,13 +69,13 @@ export const isSpectating = (state: Pick<GameStore, 'isOnline' | 'playerColor'>)
   state.isOnline && state.playerColor === null;
 
 const game = new GameManager();
-const freshCampaign = { campaignLog: [], campaignUndosLeft: campaignUndoLimit };
-const offline = { isOnline: false, ai: null, roomId: null, playerColor: null, availableSkillIds: [], ...freshCampaign };
+const freshCampaign = { replay: null, replayActions: [], campaignLog: [], campaignUndosLeft: campaignUndoLimit };
+const offline = { chapter: null, storyMenu: null, isOnline: false, ai: null, roomId: null, playerColor: null, availableSkillIds: [], ...freshCampaign };
 const cleared = { picker: null, selectedPiece: null, validMoves: [], lastError: null };
 
 // Find the start of the last turn the human played, including any replies and skills.
-function undoTarget({ gameState, ai, campaignUndosLeft }: GameStore) {
-  if (!gameState || !undoable(gameState)) return null;
+function undoTarget({ gameState, ai, campaignUndosLeft, chapter }: GameStore) {
+  if (!gameState || (!undoable(gameState) && !(chapter && gameState.endReason && gameState.canUndo))) return null;
   if (ai?.campaign && campaignUndosLeft <= 0) return null;
   let previous = game.undoLastMove(gameState);
   if (!ai) return previous;
@@ -98,12 +107,24 @@ function turnSelection(gameState: GameState, playerColor: PlayerColor | null = n
   return selectedPiece ? { ...cleared, selectedPiece, validMoves: game.getValidMoves(selectedPiece, gameState) } : cleared;
 }
 
+const session = crypto.getRandomValues(new Uint32Array(2)).join('-');
+
+function localResult(store: GameStore, state: GameState, actions = store.replayActions) {
+  const replay = roundRecord(session + '-' + state.roundId, state, actions, store.ai, false, store.playerColor, store.chapter?.id);
+  archive(replay);
+  return { ...cleared, gameState: state, replay };
+}
+
 function localTurn(store: GameStore, state: GameState, action: BoardAction) {
-  const changes = { ...turnSelection(state, store.playerColor), gameState: state };
-  if (state.gamePhase === GamePhase.GAME_OVER) recordLocalEnd(state, store.ai);
+  if (store.chapter) settleChapter(store.chapter, state);
+  const replayActions = [...store.replayActions, action];
+  const finished = state.gamePhase === GamePhase.GAME_OVER;
+  if (finished && !store.chapter) recordLocalEnd(state, store.ai);
+  const changes = { ...turnSelection(state, store.playerColor), gameState: state, replayActions,
+    ...(finished && localResult(store, state, replayActions)) };
   const stage = store.ai && currentStage(store.ai);
   if (!stage) return changes;
-  const campaignLog = [...store.campaignLog, action];
+  const campaignLog = replayActions;
   if (state.gamePhase === GamePhase.GAME_OVER && state.winner === PlayerColor.RED) {
     recordVictory({ stage: stage.key, actions: campaignLog }, state.moveHistory.length);
   }
@@ -128,6 +149,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
   startNewGame() {
     get().initializeGame();
     toast.success('新游戏开始！');
+  },
+
+  openChapters(index) {
+    if (!get().isOnline) set({ ...offline, ...cleared, gameState: game.createNewGame(), storyMenu: index, isHeroSelectionOpen: false });
+  },
+
+  startChapter(index) {
+    if (get().isOnline || !unlockedChapter(index)) return;
+    const chapter = chapters[index];
+    const ai: AiSettings = { heroId: chapter.heroId, boss: chapter.boss, difficulty: 'normal', color: PlayerColor.RED };
+    set({ ...offline, ...cleared, chapter, ai, playerColor: ai.color,
+      gameState: storyPosition(game, chapter), isHeroSelectionOpen: false });
   },
 
   startAiGame(ai) {
@@ -202,12 +235,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const previous = undoTarget(store);
     if (!previous) return;
     if (store.gameState) undoLocalEnd(store.gameState);
+    if (store.replay) removeReplay(store.replay.id);
     // The replay also contains skills and skips. The allowance stays outside the restored position.
     const campaign = store.ai?.campaign ? {
       campaignLog: store.campaignLog.slice(0, previous.actionCount ?? 0),
       campaignUndosLeft: store.campaignUndosLeft - 1,
     } : {};
-    set({ ...turnSelection(previous, store.ai?.color), gameState: previous, ...campaign });
+    set({ ...turnSelection(previous, store.ai?.color), gameState: previous, ...campaign,
+      replay: null, replayActions: store.replayActions.slice(0, previous.actionCount ?? 0) });
   },
 
   selectHero(playerId, hero) {
@@ -266,16 +301,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   connectToRoom(roomId, playerColor) {
-    set({ ...cleared, ai: null, isOnline: true, roomId, playerColor });
+    set({ ...offline, ...cleared, isOnline: true, roomId, playerColor });
   },
 
   disconnectFromRoom() {
     set({ ...offline, ...cleared, gameState: null });
   },
 
-  updateGameState(snapshot, availableSkillIds = []) {
+  updateGameState(snapshot, availableSkillIds = [], actions, roundKey) {
     const gameState = restoreGame(snapshot);
-    set({ ...(isSpectating(get()) ? cleared : turnSelection(gameState, get().playerColor)), gameState, availableSkillIds });
+    const store = get();
+    let replay = null;
+    if (roundKey && gameState.gamePhase === GamePhase.GAME_OVER && actions?.length) {
+      replay = roundRecord(roundKey, gameState, actions, null, true, store.playerColor);
+      if (store.playerColor && store.replay?.id !== roundKey) archive(replay);
+    } else if (roundKey && store.playerColor && gameState.gamePhase === GamePhase.PLAYING) {
+      // Also reconcile a terminal undo received after reconnecting.
+      removeReplay(roundKey);
+    }
+    set({ ...(isSpectating(store) ? cleared : turnSelection(gameState, store.playerColor)), gameState, replay, availableSkillIds });
   },
 
   request(kind) {
@@ -283,6 +327,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { gameState, isOnline, ai } = get();
     if (isOnline) return void sendAction({ type: 'request', kind });
     if (!gameState) return;
+    const chapter = get().chapter;
+    if (chapter && kind !== 'undo') {
+      if (kind === 'restart') get().startChapter(chapters.indexOf(chapter));
+      if (kind === 'reselect') get().openChapters(chapters.indexOf(chapter));
+      return;
+    }
     switch (kind) {
       case 'undo': return get().undoLastMove();
       case 'restart': return set({ ...cleared, ...freshCampaign, gameState: game.restartGame(gameState.players, gameState.mode) });
@@ -293,7 +343,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         }
         return;
       case 'draw':
-        if (!ai) set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER } });
+        if (!ai && gameState.gamePhase === GamePhase.PLAYING) set(localResult(get(), { ...gameState, gamePhase: GamePhase.GAME_OVER }));
         return;
     }
   },
@@ -303,10 +353,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { isOnline, gameState, ai } = get();
     if (gameState?.gamePhase !== GamePhase.PLAYING) return;
     if (isOnline) return void sendAction({ type: 'surrender' });
-    if (ai) recordBattle(ai, 'loss');
+    if (ai && !get().chapter) recordBattle(ai, 'loss');
     const loser = ai?.color ?? gameState.currentPlayer;
     const winner = gameState.players.find(p => p.color !== loser)!.color;
-    set({ ...cleared, gameState: { ...gameState, gamePhase: GamePhase.GAME_OVER, winner } });
+    set(localResult(get(), { ...gameState, gamePhase: GamePhase.GAME_OVER, winner }));
   },
 
   setHeroSelectionOpen: isHeroSelectionOpen => set({ isHeroSelectionOpen }),

@@ -1,0 +1,88 @@
+.journal-shade { z-index: 30; }
+.sheet.journal-sheet { width: min(94vw, 620px); z-index: 31; padding: clamp(17px, 3vw, 26px); }
+.journal-sheet .mode-tabs { flex: none; }
+.journal-sheet .sheet-body { padding-block: 16px 5px; overscroll-behavior: contain; }
+.journal-link {
+  display: flex; gap: 8px; width: 100%; align-items: center; font-size: 14px; min-height: 42px;
+  font-weight: 600; padding: 8px 12px; background: #f7ecd6; color: #245045; border: 1px solid var(--line); border-radius: 5px;
+}
+.player-sheet .journal-link { margin: 14px 0; }
+.journal-link svg:last-child { margin-left: auto; }
+.journal-link:hover, .record-title:hover { color: var(--red); }
+.medal-summary { background: linear-gradient(110deg,#173d36,#295950); display: flex; align-items: center; color: #ffe2a5; padding: 12px 18px; gap: 15px; border-radius: 5px; }
+.medal-summary > div { flex: 1; font-size: 14px; }
+.medal-summary b { font-size: 21px; }
+.medal-summary progress { display: block; width: 100%; height: 7px; margin: 5px 0; border: 0; background: #ffffff2e; border-radius: 5px; overflow: hidden; }
+.medal-summary progress::-webkit-progress-bar { background: transparent; }
+.medal-summary progress::-webkit-progress-value { background: #e7bf74; }
+.medal-summary progress::-moz-progress-bar { background: #e7bf74; }
+.journal-note, .medals p { font-size: 13px; color: var(--muted-ink); line-height: 1.55; }
+.journal-note { margin: 7px 0 12px; }
+.medals { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+.medals li { display: flex; gap: 9px; padding: 12px; align-items: center; color: #544d43; border: 1px solid var(--line); border-radius: 6px; background: #f1e6d44d; }
+.medals li > svg { color: #938570; flex: none; }
+.medals li[data-earned=true] { color: #913415; background: linear-gradient(125deg,#f5dfb5,#fff7df); border-color: #ba8748; }
+.medals li[data-earned=true] > svg { color: #aa641c; fill: #fad18c; }
+.medals li div { display: grid; grid-template-columns: 1fr auto; flex: 1; align-items: center; gap: 4px; }
+.medals span { display: flex; align-items: center; font-size: 12px; gap: 2px; }
+.medals p { grid-column: 1 / -1; }
+.journal-empty { display: grid; justify-items: center; padding: 38px 0; gap: 8px; color: var(--muted-ink); font-size: 14px; }
+.record-row { display: flex; align-items: center; border-top: 1px solid var(--line); gap: 6px; min-height: 67px; font-size: 14px; }
+.record-row > span { flex: 1; }
+.record-row button { padding: 9px 6px; }
+.record-title { flex: 1; text-align: left; display: flex; align-items: center; gap: 13px; }
+.record-title span:first-child { color: #fff8ed; font-size: 12px; white-space: nowrap; background: #675440; padding: 4px 7px; border-radius: 3px; }
+.record-title span[data-result=red] { background: var(--red); }
+.record-title span[data-result=black] { background: #25473e; }
+.record-title small { display: block; font-size: 12px; color: var(--muted-ink); margin-top: 4px; }
+.record-title svg { margin-left: auto; flex: none; }
+.review-shade { z-index: 34; }
+.sheet.review-sheet { z-index: 35; width: min(95vw, calc(82dvh + 132px), 888px); padding: clamp(16px, 2vw, 24px); }
+.review-sheet header { padding-bottom: 10px; }
+.review-body { display: grid; min-height: 0; grid-template-columns: minmax(0,1fr) minmax(210px, 31%); gap: 20px; overflow-y: auto; padding: 4px; overscroll-behavior: contain; }
+.review-main { min-width: 0; }
+.review-main input { display: block; width: 100%; accent-color: #8d2d1e; cursor: pointer; height: 22px; }
+.review-caption { margin: 13px 0 0; display: flex; gap: 10px; font-size: 14px; align-items: baseline; }
+.review-caption strong { color: var(--red); white-space: nowrap; }
+.review-controls { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.review-controls button, .review-controls select {
+  display: grid; place-items: center; min-width: 0; flex: 1; border: 1px solid var(--line); height: 39px; border-radius: 5px; color: #15453c;
+  background: #fff9ec;
+}
+.review-controls select { font-size: 13px; text-align: center; min-width: 54px; }
+.review-controls button:disabled { opacity: .4; }
+.review-controls button:enabled:hover { border-color: #21554a; }
+.review-controls button.review-play { background: #16483e; color: #fff4d5; }
+.review-controls svg { width: 18px; }
+.review-log { display: flex; flex-direction: column; min-height: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.review-log label { display: flex; gap: 5px; align-items: center; padding: 9px; font-size: 13px; background: #eddebf; }
+.review-log label b { margin-right: auto; font-size: 15px; }
+.review-log input { accent-color: #21534a; }
+.review-log div { flex: 1 1 0; height: 0; overflow-y: auto; position: relative; }
+.review-log button { display: flex; width: 100%; text-align: left; padding: 10px 5px; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
+.review-log button:hover { background: #edd9b59c; }
+.review-log button[aria-current] { color: white; background: #21534a; }
+.review-log small { width: 24px; flex: none; opacity: .85; text-align: right; }
+@media (max-width: 670px) and (orientation: portrait) {
+  .sheet.review-sheet { width: 96vw; padding: 14px; }
+  .review-body { display: flex; flex-direction: column; gap: 10px; }
+  .review-log { flex: none; height: 185px; }
+  .review-caption { font-size: 13px; }
+}
+@media (max-width: 520px) {
+  .medals { grid-template-columns: 1fr; gap: 6px; }
+  .medals li { padding: 8px 12px; gap: 14px; }
+  .record-row { font-size: 13px; }
+  .record-title { gap: 7px; }
+  .journal-sheet header .brush, .review-sheet header .brush { font-size: 23px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .sheet.review-sheet { width: min(97vw, 780px); padding: 12px 16px; }
+  .review-sheet > header { padding-bottom: 1px; }
+  .review-body { grid-template-columns: min(43vw, 84dvh - 82px) 1fr; gap: 2px 12px; grid-template-rows: auto auto auto minmax(90px,1fr); }
+  .review-main { display: contents; }
+  .review-main .board-frame { grid-area: 1 / 1 / 5 / 2; align-self: start; }
+  .review-caption, .review-controls { margin-top: 0; }
+  .review-controls button, .review-controls select { height: 32px; }
+  .review-log button, .review-log label { padding-block: 6px; }
+}

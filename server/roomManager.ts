@@ -42,6 +42,14 @@ function seat({ sessionId, displayName }: Identity, color: PlayerColor, now: num
   };
 }
 
+// Only share validated board actions after the result. Never include seat or chat data.
+export function roundInfo(data: RoomData, state: GameSnapshot) {
+  return {
+    roundKey: hash('capture:' + data.id + ':' + state.roundId).slice(0, 24),
+    replay: state.gamePhase === GamePhase.GAME_OVER ? data.turns : undefined,
+  };
+}
+
 export class Room {
   readonly game: GameManager;
   gameState;
@@ -148,12 +156,11 @@ export class Room {
     this.gameState = state;
   }
 
-  // Never expose seat credentials, the command log, or the broadcast topic in the board.
   view(): RoomView {
     const player = this.game.getCurrentPlayer(this.gameState);
     return {
+      ...roundInfo(this.data, this.gameState),
       id: this.data.id, revision: this.data.revision, status: this.status, lobby: this.data.lobby,
-      roundKey: hash('capture:' + this.data.id + ':' + this.gameState.roundId).slice(0, 24),
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,

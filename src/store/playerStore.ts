@@ -8,7 +8,12 @@ import { playerKey, normalizeCode, validCode, pieceSkins, type PieceSkin, type P
 
 const storageKey = 'warlord-chess.player.v1';
 
+function newLibrary() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+}
+
 interface PlayerData {
+  libraryId: string;
   battles: BattleRecord;
   key: string;
   name: string;
@@ -37,15 +42,16 @@ function read(): PlayerData | undefined {
       if (Number.isInteger(steps) && steps > 0 && steps <= 200) progress[key] = steps;
     }
     const pending = data.pending.filter((entry: Victory) => Object.hasOwn(progress, entry?.stage) && Array.isArray(entry?.actions));
-    return { battles: readRecord(data.battles), key: data.key, name: cleanName(data.name), rename: !!data.rename, progress, pending,
+    return { libraryId: /^[0-9a-f]{32}$/.test(data.libraryId) ? data.libraryId : newLibrary(),
+      battles: readRecord(data.battles), key: data.key, name: cleanName(data.name), rename: !!data.rename, progress, pending,
       emailBound: !!data.emailBound, backedUp: !!data.backedUp,
       pieceSkin: data.emailBound && pieceSkins.includes(data.pieceSkin) ? data.pieceSkin : undefined };
   } catch { return undefined; }
 }
 
-function write({ battles, key, name, progress, pending, rename, emailBound, backedUp, pieceSkin }: PlayerData) {
+function write({ libraryId, battles, key, name, progress, pending, rename, emailBound, backedUp, pieceSkin }: PlayerData) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ battles, key, name, progress, pending, rename, emailBound, backedUp, pieceSkin }));
+    localStorage.setItem(storageKey, JSON.stringify({ libraryId, battles, key, name, progress, pending, rename, emailBound, backedUp, pieceSkin }));
     return true;
   } catch { return false; }
 }
@@ -53,7 +59,7 @@ function write({ battles, key, name, progress, pending, rename, emailBound, back
 function guest(): PlayerData {
   const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
   const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString(16).padStart(4, '0');
-  return { battles: readRecord(), key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, emailBound: false, backedUp: false, pieceSkin: undefined };
+  return { libraryId: newLibrary(), battles: readRecord(), key, name: '棋友' + suffix.toUpperCase(), progress: {}, pending: [], rename: false, emailBound: false, backedUp: false, pieceSkin: undefined };
 }
 
 const initial = read() ?? guest();
@@ -221,8 +227,8 @@ export async function refreshProfile() {
   const latest = !rename && !before.rename && before.name === name && data.name ? data.name : name;
   // An older profile response must not undo an equip that just completed.
   const skin = before.pieceSkin === pieceSkin ? data.pieceSkin : pieceSkin;
-  if (latest !== name || emailBound !== data.emailBound || (!backedUp && data.backedUp) || skin !== pieceSkin) {
-    update({ name: latest, emailBound: data.emailBound, backedUp: backedUp || data.backedUp,
+  if ((data.libraryId && player().libraryId !== data.libraryId) || latest !== name || emailBound !== data.emailBound || (!backedUp && data.backedUp) || skin !== pieceSkin) {
+    update({ libraryId: data.libraryId ?? player().libraryId, name: latest, emailBound: data.emailBound, backedUp: backedUp || data.backedUp,
       pieceSkin: data.emailBound ? skin : undefined });
   }
 }
@@ -241,22 +247,38 @@ async function ensureSynced() {
 
 export async function createRecoveryCode() {
   await ensureSynced();
-  const { code } = await post({ op: 'backup', name: player().name });
-  update({ backedUp: true });
+  const { code, libraryId } = await post({ op: 'backup', name: player().name });
+  update({ backedUp: true, libraryId: libraryId ?? player().libraryId });
   return code as string;
+}
+
+// Keep the statistics that power local achievements with their owner on this
+// browser. An unrelated guest must never inherit them on sign-in or logout.
+const battleKey = (id: string) => 'warlord-chess.battles.v1.' + id;
+function priorBattles(id?: string) {
+  if (id && id === player().libraryId) return player().battles;
+  try {
+    if (id) return readRecord(JSON.parse(localStorage.getItem(battleKey(id)) ?? '{}'));
+  } catch { /* A damaged local history must not block sign-in. */ }
+  return readRecord();
 }
 
 function switchProfile(data: PlayerData) {
   if (player().pending.length || player().rename) throw Error('当前档案有新记录，请同步后重试。');
+  const previous = player();
+  if (previous.emailBound || previous.backedUp) {
+    try { localStorage.setItem(battleKey(previous.libraryId), JSON.stringify(previous.battles)); }
+    catch { /* Continue switching even if the history cannot be retained. */ }
+  }
   if (!write(data)) throw Error('无法保存新档案，请开启网站存储后重试。');
   usePlayer.setState({ ...data, persistent: true, firstWin: false, error: '' });
 }
 
 async function signIn(request: object) {
-  const { key, name, progress, emailBound, backedUp, issue, pieceSkin } = await post(request, 25000);
+  const { key, name, progress, emailBound, backedUp, issue, pieceSkin, libraryId } = await post(request, 25000);
   if (!playerKey.test(key) || !name || !progress) throw Error('档案读取失败，请重试。');
-  const battles = 'op' in request && request.op === 'bindEmail' ? player().battles : readRecord();
-  switchProfile({ battles, key, name, progress, emailBound, backedUp, pieceSkin: emailBound ? pieceSkin : undefined, pending: [], rename: false });
+  const battles = 'op' in request && request.op === 'bindEmail' ? player().battles : priorBattles(libraryId);
+  switchProfile({ libraryId: libraryId ?? newLibrary(), battles, key, name, progress, emailBound, backedUp, pieceSkin: emailBound ? pieceSkin : undefined, pending: [], rename: false });
   return issue as string | undefined;
 }
 

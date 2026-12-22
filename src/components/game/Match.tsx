@@ -11,6 +11,7 @@ import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
 import { quietLimit, quietMoves } from '@/lib/classic';
 import { GamePhase, PieceType, PlayerColor, type Piece } from '@/types/game';
+import { StoryMission } from '@/app/Story';
 import { AiTurn } from './AiTurn';
 import { DualHeroInfoPanel } from './DualHeroInfoPanel';
 import { GameStatus } from './GameStatus';
@@ -164,6 +165,7 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
   const players = useGameStore(state => state.gameState?.players);
   const playerColor = useGameStore(state => state.playerColor);
   const ai = useGameStore(state => state.ai);
+  const chapter = useGameStore(state => state.chapter);
   const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
   const phase = useGameStore(state => state.gameState?.gamePhase);
   const classic = useGameStore(state => state.gameState?.mode === 'classic');
@@ -176,12 +178,13 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
-        <h1 className="brush">{ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>
+        <h1 className="brush">{chapter ? chapter.title : ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>
         <div className="sound-nav"><Guide classic={classic} /><SoundSettings /></div>
       </header>}
       <section className={'match' + (finished ? ' finished' : '')}>
         <GameStatus spectating={spectating} />
         <div className="play-area">
+          {chapter && !finished && <StoryMission key={chapter.id} chapter={chapter} />}
           <ActionHint />
           <div className="board-frame" data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
             <Suspense fallback={<p>正在加载棋盘…</p>}>

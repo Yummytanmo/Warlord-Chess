@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openHome } from './home';
+import { openHome, squares } from './home';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function backup(page: Page, replace = false) {
@@ -135,4 +135,40 @@ test('游客可选绑邮箱，登录可用验证码或密码，失败时保留�
   }
   const saved = await page.evaluate(() => localStorage.getItem('warlord-chess.player.v1'));
   for (const secret of [password, code, email]) expect(saved).not.toContain(secret);
+});
+
+
+test('本机保存的战役、棋谱与成就跟随档案，不带入其他游客', async ({ page }) => {
+  await openHome(page);
+  await page.evaluate(() => {
+    const key = 'warlord-chess.player.v1';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.battles.best = 3;
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await button(page, '楚汉战役').click();
+  await button(page, '开始战役').click();
+  await page.locator('.skills:not(.compact) .skill-action').filter({ hasText: '舞剑' }).click();
+  await squares(page, [7,9], [1,5], [1,7], [1,2]);
+  await expect(page.getByText('战役告捷')).toBeVisible();
+  await button(page, '返回首页').click();
+  await button(page, '玩家档案').click();
+  const code = await backup(page);
+  const name = await page.getByLabel('公开昵称').inputValue();
+  async function checkLibrary(count: number) {
+    await button(page, '我的成就与棋谱').click();
+    await expect(page.locator('.medals li[data-earned=true]')).toHaveCount(2 * count);
+    await button(page, '复盘').click();
+    await expect(page.locator('.record-row')).toHaveCount(count);
+    await page.getByRole('dialog', { name: '棋局复盘' }).getByRole('button', { name: '关闭', exact: true }).click();
+  }
+  await checkLibrary(1);
+  await button(page, '切换游客').click();
+  await button(page, '确认退出').click();
+  await expect(page.getByLabel('公开昵称')).not.toHaveValue(name);
+  await checkLibrary(0);
+  await restore(page, code);
+  await expect(page.getByLabel('公开昵称')).toHaveValue(name);
+  await checkLibrary(1);
 });

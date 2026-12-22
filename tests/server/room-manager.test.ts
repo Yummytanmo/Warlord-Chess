@@ -2,7 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Room, hash, lifetime } from '../../server/roomManager';
 import { MemoryStore } from '../../server/roomStore';
 import { roomService } from '../../server/roomService';
-import { GamePhase } from '@/types/game';
+import { applyAction } from '../../server/actions';
+import { replayFrames, roundRecord } from '@/lib/replay';
+import { GamePhase, PlayerColor } from '@/types/game';
 import { matchLifetime, recallMinutes } from '@/types/multiplayer';
 import { joined } from '../helpers/room-helpers';
 import { startGame } from '../helpers/game';
@@ -132,4 +134,33 @@ it('invalidates replacement and expired links, and lets the original player retu
   expect((await run({ ...guest, op: 'info' })).success).toBe(true);
   vi.advanceTimersByTime(1);
   expect(await run(guest)).toMatchObject({ error: 'room_not_found' });
+});
+
+it('仅终局下发可重放的棋盘操作，吃将后悔棋立即撤回，重下后只保留新谱', () => {
+  const { RED, BLACK } = PlayerColor;
+  const room = Room.create({ sessionId: 'session-red' }, 0);
+  room.join({ sessionId: 'session-black' }, 0);
+  for (const [color, heroId] of [[RED, 'liubang'], [BLACK, 'xiangyu']] as const) {
+    expect(applyAction(room, color, { type: 'select', heroId }).success).toBe(true);
+  }
+  const moves = [[1,7,4,7], [0,3,0,4], [4,7,4,3], [3,0,4,1], [4,3,4,0]];
+  function play([x,y,a,b]: number[]) {
+    const action = { type: 'move' as const, from: { x, y }, to: { x: a, y: b } };
+    expect(applyAction(room, room.gameState.currentPlayer, action).success).toBe(true);
+  }
+  for (const move of moves) {
+    expect(room.view().replay).toBeUndefined();
+    play(move);
+  }
+  const view = room.view();
+  expect(view.replay).toHaveLength(5);
+  const record = roundRecord(view.roundKey!, room.gameState, view.replay!, null, true, RED);
+  expect(JSON.stringify(record)).not.toMatch(/session|session-red|displayName|sessionHash|topic|chat|recall/);
+  expect(replayFrames(record).at(-1)?.board.grid).toEqual(room.gameState.board.grid);
+  expect(applyAction(room, RED, { type: 'request', kind: 'undo' }).success).toBe(true);
+  expect(applyAction(room, BLACK, { type: 'respond', kind: 'undo', accept: true }).success).toBe(true);
+  expect(room.view().replay).toBeUndefined();
+  play([8,6,8,5]);
+  expect(applyAction(room, BLACK, { type: 'surrender' }).success).toBe(true);
+  expect(room.view().replay?.at(-1)).toMatchObject({ to: { x: 8, y: 5 } });
 });

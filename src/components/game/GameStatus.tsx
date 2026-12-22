@@ -4,12 +4,15 @@ import { Portrait } from './Portrait';
 import { ConfirmAction } from './RequestDialog';
 import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
-import { GamePhase, PieceType, PlayerColor, type Move } from '@/types/game';
+import { GamePhase, PieceType, PlayerColor } from '@/types/game';
 import { StoneFace } from './board/StoneFace';
 import { levels, type Difficulty } from '@/lib/ai/settings';
 import { currentStage, heroStages, nextStage } from '@/lib/ai/campaign';
 import { getHeroById } from '@/lib/heroes';
 import { usePlayer, syncPlayer } from '@/store/playerStore';
+import { StoryResult } from '@/app/Story';
+import { ReviewButton } from '@/app/Library';
+import { formatMove } from './board/notation';
 import { PlayerPanel } from '@/app/PlayerPanel';
 
 const phases = {
@@ -18,20 +21,10 @@ const phases = {
   [GamePhase.GAME_OVER]: '游戏结束',
 };
 
-function formatMove({ piece, from, to }: Move) {
-  const red = piece.color === PlayerColor.RED;
-  const number = (n: number) => red ? '一二三四五六七八九'[n - 1] : String(n);
-  const file = (x: number) => number(red ? 9 - x : x + 1);
-  const name = pieceText(piece.type, piece.color) + file(from.x);
-  if (from.y === to.y) return name + '平' + file(to.x);
-  const direction = (from.y > to.y) === red ? '进' : '退';
-  return name + direction + (from.x === to.x ? number(Math.abs(from.y - to.y)) : file(to.x));
-}
-
 export function GameStatus({ className = '', spectating = false }: { className?: string; spectating?: boolean }) {
-  const { gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender } = useGameStore(useShallow(
-    ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender }) =>
-      ({ gameState, playerColor, ai, campaignUndosLeft, canUndoMove, request, surrender })
+  const { gameState, playerColor, ai, chapter, replay, campaignUndosLeft, canUndoMove, request, surrender } = useGameStore(useShallow(
+    ({ gameState, playerColor, ai, chapter, replay, campaignUndosLeft, canUndoMove, request, surrender }) =>
+      ({ gameState, playerColor, ai, chapter, replay, campaignUndosLeft, canUndoMove, request, surrender })
   ));
   if (!gameState) return null;
   const { currentPlayer, players, gamePhase, moveHistory, winner } = gameState;
@@ -46,16 +39,17 @@ export function GameStatus({ className = '', spectating = false }: { className?:
   return (
     <aside className={'paper status ' + className}>
       <header>
-        <h3>{ai ? (stage ? '闯关 · ' : 'AI 对战 · ') + levels[ai.difficulty].name : '游戏状态'}</h3>
+        <h3>{chapter ? '楚汉战役' : ai ? (stage ? '闯关 · ' : 'AI 对战 · ') + levels[ai.difficulty].name : '游戏状态'}</h3>
         <span>{phases[gamePhase]}</span>
       </header>
-      {gamePhase === GamePhase.GAME_OVER && (stage ?
+      {gamePhase === GamePhase.GAME_OVER && (chapter ? <StoryResult chapter={chapter} /> : stage ?
         <CampaignResult won={winner === playerColor} draw={!winner} steps={moveHistory.length} /> :
         <div className="outcome" role="status">
           <Trophy size={20} /><strong>游戏结束！</strong>
           <span>{winner ? (winner === PlayerColor.RED ? '红方获胜' : '黑方获胜') : '平局'}</span>
         </div>
       )}
+      {!!replay?.actions.length && <ReviewButton key={replay.id} record={replay} />}
       <div className="seats">
         {players.map(({ color, hero }) => (
           <div key={color} className={'seat ' + color + (playing && currentPlayer === color ? ' moving' : '')}>
@@ -96,18 +90,18 @@ export function GameStatus({ className = '', spectating = false }: { className?:
           ))}
         </div>
       </section>
-      {!spectating && <div className={'match-tools reset-tools' + (ai && !playing && !stage ? ' ai-rematch' : '')}>
-        <ConfirmAction title="重开" detail={classic ? '清空本局棋谱，由红方先行。' : '清空本局棋谱，保留双方武将，由红方先行。'} required={guardReset} onConfirm={() => request('restart')}>
-          <RotateCcw />{stage && !playing ? '再战本关' : ai && !playing ? '再来一局' : '重开'}
+      {!spectating && <div className={'match-tools reset-tools' + (ai && !playing && !stage && !chapter ? ' ai-rematch' : '')}>
+        <ConfirmAction title="重开" detail={chapter ? '恢复本关初始布阵，保留通关记录。' : classic ? '清空本局棋谱，由红方先行。' : '清空本局棋谱，保留双方武将，由红方先行。'} required={guardReset} onConfirm={() => request('restart')}>
+          <RotateCcw />{(stage || chapter) && !playing ? '再战本关' : ai && !playing ? '再来一局' : '重开'}
         </ConfirmAction>
-        {ai && !stage && !playing && harder && <button onClick={() => useGameStore.getState().startAiGame({ ...ai, difficulty: harder })}>
+        {ai && !stage && !chapter && !playing && harder && <button onClick={() => useGameStore.getState().startAiGame({ ...ai, difficulty: harder })}>
           <Trophy />挑战{levels[harder].name}
         </button>}
-        {ai && !stage && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
-        {!classic && <ConfirmAction title={stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
-          detail={stage ? '结束当前对局，已通关的记录会保留。' : ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
+        {ai && !stage && !chapter && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
+        {!classic && <ConfirmAction title={chapter ? '返回战役' : stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
+          detail={chapter ? '返回战役路线，本局进度将丢失。' : stage ? '结束当前对局，已通关的记录会保留。' : ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
           required={guardReset} onConfirm={() => request('reselect')}>
-          <Users />{stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
+          <Users />{chapter ? '返回战役' : stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
         </ConfirmAction>}
       </div>}
     </aside>

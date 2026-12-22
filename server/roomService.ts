@@ -7,7 +7,7 @@ import { GamePhase } from '../src/types/game.js';
 import { recallMinutes, type RealtimeConfig, type RoomResult } from '../src/types/multiplayer.js';
 import { applyAction } from './actions.js';
 import { sendChat, syncChat } from './roomChat.js';
-import { hash, Room, type RoomData } from './roomManager.js';
+import { hash, Room, roundInfo, type RoomData } from './roomManager.js';
 import type { RoomStore } from './roomStore.js';
 
 const heartbeatMs = 12_000;
@@ -56,7 +56,7 @@ export function roomService(store: RoomStore, realtime?: Omit<RealtimeConfig, 't
       }));
       return {
         ...unchanged, chat, previews: choosing ? previews(data.players) : undefined,
-        room: { id: roomId, revision: version, code: data.lobby ? data.code : undefined, clock, players, gameState, availableSkillIds: [], lobby: data.lobby,
+        room: { ...roundInfo(data, gameState), id: roomId, revision: version, code: data.lobby ? data.code : undefined, clock, players, gameState, availableSkillIds: [], lobby: data.lobby,
           status: data.lobby ? 'waiting' : gameState.gamePhase === GamePhase.GAME_OVER ? 'ended' : 'active' },
         realtime: !revision && realtime ? { ...realtime, topic: data.topic } : undefined,
       };

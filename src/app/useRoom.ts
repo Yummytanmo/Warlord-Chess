@@ -33,7 +33,7 @@ export function useRoom(roomId: string, spectating: boolean) {
         toast(`对方${reply.accepted ? '同意' : '拒绝'}了${requestNames[reply.kind]}请求`);
         if (!reply.accepted) playCue('deny');
       }
-      updateGameState(view.gameState, view.availableSkillIds);
+      updateGameState(view.gameState, view.availableSkillIds, view.replay, view.roundKey);
       if (yourColor && view.roundKey) syncOnlineCapture(view.roundKey, useGameStore.getState().gameState!, yourColor);
       previous = view;
       setRoom(view);

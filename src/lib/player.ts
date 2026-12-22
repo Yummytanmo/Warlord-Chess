@@ -16,6 +16,7 @@ export type EmailAction = 'bind' | 'login' | 'password';
 export const pieceSkins = ['classic', 'jade'] as const;
 export type PieceSkin = typeof pieceSkins[number];
 export interface PlayerProfile {
+  libraryId?: string;
   name?: string;
   progress: Progress;
   emailBound: boolean;
