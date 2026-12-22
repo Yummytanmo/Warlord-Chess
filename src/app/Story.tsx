@@ -4,9 +4,9 @@ import { Check, ChevronRight, Flag, Lightbulb, LockKeyhole, Map, Swords, X } fro
 import { Portrait } from '@/components/game/Portrait';
 import { getHeroById } from '@/lib/heroes';
 import { chapters, drills, routeFor, storyTurn, type Chapter } from '@/lib/story';
-import { puzzles } from '@/lib/storyPuzzles';
+import { puzzles, puzzleThemes } from '@/lib/storyPuzzles';
 import { useGameStore } from '@/store/gameStore';
-import { useLibrary } from '@/store/library';
+import { unlockedChapter, useLibrary } from '@/store/library';
 import { PlayerColor } from '@/types/game';
 import './story.css';
 
@@ -21,21 +21,30 @@ export function Story({ onOpen }: { onOpen(): void }) {
   const route = routeFor(chapter);
   const index = route.indexOf(chapter);
   const selectChapter = (target: Chapter) => openChapters(chapters.indexOf(target));
+  const theme = chapter.puzzle && puzzleThemes[chapter.puzzle.theme];
+  const visible: Chapter[] = theme?.levels ?? drills;
+  const locked = !unlockedChapter(chapters.indexOf(chapter));
+  const previous = route[index - 1];
   const hero = getHeroById(chapter.heroId)!;
   const count = route.filter(c => best[c.id]).length;
+  const subtitle = !count ? '残局挑战 · 技能演练' : count === route.length ? '全关告捷 · 重温名局'
+    : (chapter.puzzle?.number ?? '演练') + ' · ' + chapter.title;
+  const note = locked ? '先通过 ' + previous.puzzle?.number + ' · ' + previous.title
+    : !persistent ? '当前浏览器无法保存进度'
+    : best[chapter.id] ? '最佳棋谱 · 共 ' + best[chapter.id] + ' 步' : '进度保存在本机，不计入闯关榜';
   return <Dialog.Root open={selected !== null} onOpenChange={open => {
     if (open) onOpen();
     openChapters(open ? chapters.indexOf(chapter) : null);
   }}>
     <Dialog.Trigger className="banner story-banner" aria-label="楚汉战役">
-      <Map /><span>楚汉战役<small>{!count ? '残局挑战 · 技能演练' : count === route.length ? '六战皆捷 · 重温名局' : '第' + numerals[index] + '战 · ' + chapter.title}</small></span><ChevronRight />
+      <Map /><span>楚汉战役<small>{subtitle}</small></span><ChevronRight />
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade" />
       <Dialog.Content className="sheet paper story-sheet">
         <header>
           <Dialog.Title className="brush">楚汉战役</Dialog.Title>
-          <Dialog.Description>单人战役 · 已过 {count} / {route.length} 战</Dialog.Description>
+          <Dialog.Description>{theme ? '残局' : '演练'} · 已过 {count} / {route.length} 战</Dialog.Description>
           <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
         </header>
         <div className="mode-tabs story-tabs" role="group" aria-label="战役类型">
@@ -43,21 +52,36 @@ export function Story({ onOpen }: { onOpen(): void }) {
           <button aria-pressed={route === drills} onClick={() => selectChapter(resume(drills))}><Lightbulb size={16} />技能演练</button>
         </div>
         <div className="sheet-body">
-          <div className="story-route" role="group" aria-label="战役路线">
-            {route.map((battle, i) => {
-              const locked = i > 0 && !best[route[i - 1].id];
-              return <button key={battle.id} disabled={locked} aria-pressed={index === i}
-                aria-label={battle.title + (locked ? ' 未解锁' : best[battle.id] ? ' 已通关' : '')}
-                onClick={() => selectChapter(battle)}>
-                <span>{locked ? <LockKeyhole /> : best[battle.id] ? <Check /> : numerals[i]}</span>
-                {battle.title}
-              </button>;
-            })}
+          <div className="story-path">
+            {theme && <div className="story-themes" role="group" aria-label="选择章节">
+              {puzzleThemes.map((group, i) => {
+                const passed = group.levels.every(c => best[c.id]);
+                return <button key={group.title} aria-pressed={group === theme}
+                  onClick={() => selectChapter(resume(group.levels))}>
+                  <small>第{numerals[i]}章 {passed && <Check size={13} aria-label="已通关" />}</small>
+                  {group.title}
+                </button>;
+              })}
+            </div>}
+            <div className="story-route" role="group" aria-label="战役路线" data-puzzles={!!theme}>
+              {visible.map((battle, i) => {
+                const unavailable = !unlockedChapter(chapters.indexOf(battle));
+                const status = unavailable ? ' 未解锁' : best[battle.id] ? ' 已通关' : '';
+                return <button key={battle.id} disabled={!theme && unavailable} data-locked={unavailable}
+                  aria-pressed={battle === chapter} aria-label={(battle.puzzle ? battle.puzzle.number + ' ' : '') + battle.title + status}
+                  onClick={() => selectChapter(battle)}>
+                  <span>{battle.puzzle?.number}
+                    {unavailable ? <LockKeyhole /> : best[battle.id] ? <Check /> : !theme && numerals[i]}
+                  </span>
+                  {battle.title}
+                </button>;
+              })}
+            </div>
           </div>
           <article className="story-scroll" aria-live="polite">
             <Portrait key={hero.id} hero={hero} />
             <div>
-              <small>第{numerals[index]}战 · {hero.name}出阵</small>
+              <small>{chapter.puzzle?.number ?? '演练 ' + (index + 1)} · {hero.name}出阵</small>
               <h3>{chapter.title}</h3>
               <p>{chapter.story}</p>
             </div>
@@ -69,9 +93,9 @@ export function Story({ onOpen }: { onOpen(): void }) {
           </div>
         </div>
         <footer>
-          <p>{!persistent ? '当前浏览器无法保存进度' : best[chapter.id] ? '最佳棋谱 · 共 ' + best[chapter.id] + ' 步' : '进度保存在本机，不计入闯关榜'}</p>
-          <button className="primary" onClick={() => useGameStore.getState().startChapter(chapters.indexOf(chapter))}>
-            <Swords size={18} />{best[chapter.id] ? '再战此关' : '开始战役'}
+          <p>{note}</p>
+          <button className="primary" disabled={locked} onClick={() => useGameStore.getState().startChapter(chapters.indexOf(chapter))}>
+            {locked ? <><LockKeyhole size={16} />未解锁</> : <><Swords size={18} />{best[chapter.id] ? '再战此关' : '开始战役'}</>}
           </button>
         </footer>
       </Dialog.Content>
@@ -83,7 +107,7 @@ export function StoryMission({ chapter }: { chapter: Chapter }) {
   const [hint, showHint] = useState(0);
   const turn = useGameStore(s => storyTurn(s.gameState!));
   return <section className="story-mission" aria-label="战役目标">
-    <div><strong>第 {turn}/{chapter.turns} 回合</strong><span>{chapter.puzzle ? '击败黑方' : chapter.objective}</span>
+    <div><strong>第 {turn}/{chapter.turns} 回合</strong><span>{chapter.puzzle ? chapter.puzzle.number + ' · 击败黑方' : chapter.objective}</span>
       <button onClick={() => showHint(hint ? 0 : 1)} aria-expanded={!!hint}><Lightbulb size={15} />{hint ? '收起' : '提示'}</button>
     </div>
     {!!hint && <p>{hint === 1 ? chapter.hint : chapter.puzzle?.clue}
@@ -97,11 +121,14 @@ export function StoryResult({ chapter }: { chapter: Chapter }) {
   const won = state.winner === PlayerColor.RED;
   const route = routeFor(chapter);
   const next = route[route.indexOf(chapter) + 1];
+  const success = chapter.puzzle
+    ? !next ? '十二关全破' : next.puzzle?.theme === chapter.puzzle.theme ? '战役告捷' : '第' + numerals[chapter.puzzle.theme] + '章告捷'
+    : next ? '战役告捷' : '六战皆捷';
   return <section className="story-result" role="status">
-    <strong>{won ? next ? '战役告捷' : '六战皆捷' : state.endReason === '回合用尽' ? '回合用尽' : '未能破局'}</strong>
+    <strong>{won ? success : state.endReason === '回合用尽' ? '回合用尽' : '未能破局'}</strong>
     <p>{won && chapter.puzzle && <b>参考思路 · </b>}{won ? chapter.aftermath : chapter.puzzle ? '可悔棋换一种走法，或复盘看看黑方从哪一步化解了攻势。' : chapter.hint}</p>
     {won && next && <button className="primary" onClick={() => useGameStore.getState().startChapter(chapters.indexOf(next))}>
-      下一战 · {next.title}<ChevronRight size={16} />
+      下一战 · {next.puzzle && next.puzzle.number + ' '}{next.title}<ChevronRight size={16} />
     </button>}
   </section>;
 }

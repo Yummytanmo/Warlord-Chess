@@ -28,13 +28,34 @@
 .story-route { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0 20px; }
 .story-route button { display: grid; justify-items: center; gap: 6px; position: relative; color: #57381f; font-size: 14px; font-weight: 600; }
 .story-route button + button::before { content: ''; height: 1px; width: calc(100% - 34px); position: absolute; right: calc(50% + 21px); top: 16px; background: #b18d5d8a; }
-.story-route button:disabled { color: #807664; }
+.story-route button[data-locked=true] { color: #76664f; }
 .story-route span { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; border: 1px solid #b59a6f; background: #f3e5cc; }
-.story-route button:enabled span { background: #20534b; color: #fff4ce; border-color: transparent; }
+.story-route button[data-locked=false] span { background: #20534b; color: #fff4ce; border-color: transparent; }
 .story-route svg { width: 15px; }
 .story-route button[aria-pressed=true] { color: var(--red); }
 .story-route button[aria-pressed=true] span { background: var(--red); outline: 1px solid #b44a27; outline-offset: 2px; }
 .story-route button:enabled:hover span { filter: brightness(1.25); }
+.story-themes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px;
+  margin-top: 4px; border-bottom: 1px solid var(--line);
+}
+.story-themes button {
+  display: grid; justify-items: center; padding: 7px 0 9px; gap: 2px;
+  border-bottom: 3px solid transparent; color: #624e36; font-size: clamp(13px, 2.8vw, 16px); font-weight: 700;
+}
+.story-themes small {
+  display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; letter-spacing: .06em;
+}
+.story-themes button:hover { background: #b77e3312; }
+.story-themes button[aria-pressed=true] { color: var(--red); border-color: currentColor; background: linear-gradient(transparent, #a5381510); }
+.story-route[data-puzzles=true] { grid-template-columns: repeat(3, minmax(0,1fr)); margin-block: 16px; }
+.story-route[data-puzzles=true] span {
+  display: flex; justify-content: center; gap: 4px; width: 58px; height: 30px;
+  border-radius: 18px; font: 700 14px/1 Arial, sans-serif; font-variant-numeric: tabular-nums;
+}
+.story-route[data-puzzles=true] svg { width: 13px; height: 13px; }
+.story-route[data-puzzles=true] button + button::before { width: calc(100% - 64px); right: calc(50% + 36px); top: 15px; }
+.story-route button[aria-pressed=true][data-locked=true] span { color: #fff4ce; }
 .story-scroll {
   position: relative; overflow: hidden; isolation: isolate; min-height: 202px; display: flex; align-items: center;
   padding: 25px 4%; border-radius: 5px; color: #fff2d6;
@@ -92,9 +113,17 @@
   .sheet.story-sheet { padding: 12px 18px; }
   .story-sheet > header { padding-bottom: 3px; }
   .story-sheet .sheet-body { display: grid; grid-template-columns: 32% 1fr; gap: 4px 14px; }
-  .story-sheet .story-route { grid-row: span 2; margin: 0; grid-template-columns: repeat(2,1fr); gap: 4px; align-items: center; }
+  .story-path { grid-row: span 2; align-self: center; }
+  .story-sheet .story-route { margin: 0; grid-template-columns: repeat(2,1fr); gap: 4px; align-items: center; }
   .story-route button { font-size: 13px; gap: 2px; }
   .story-route button:nth-child(odd)::before { display: none; }
+  .story-themes { grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 0 5px; border: none; }
+  .story-themes button { font-size: 13px; padding: 3px 0; border-bottom-width: 2px; }
+  .story-themes small { display: none; }
+  .story-sheet .story-route[data-puzzles=true] { display: grid; grid-template-columns: 1fr; }
+  .story-route[data-puzzles=true] button { display: flex; justify-content: center; gap: 6px; }
+  .story-route[data-puzzles=true] button::before { display: none; }
+  .story-route[data-puzzles=true] span { height: 24px; width: 48px; font-size: 12px; }
   .story-route span { height: 26px; width: 26px; }
   .story-scroll { min-height: 126px; padding: 12px 15px; }
   .story-scroll p { font-size: 12px; line-height: 1.5; margin-top: 0; }
@@ -105,6 +134,27 @@
   .story-sheet .primary { padding-block: 6px; }
 }
 .story-tabs { margin-top: 12px; }
+@media (max-height: 735px) and (min-height: 521px) {
+  .sheet.story-sheet { padding-block: 12px; }
+  .story-sheet > header { padding-bottom: 5px; }
+  .story-tabs { margin-top: 6px; }
+  .story-route[data-puzzles=true] { margin-block: 10px; }
+  .story-scroll { min-height: 0; padding-block: 16px; }
+  .story-order { margin-top: 10px; }
+}
+@media (max-height: 610px) and (orientation: portrait) {
+  .story-tabs button { min-height: 28px; }
+  .story-themes button { padding-block: 3px; gap: 0; }
+  .story-route[data-puzzles=true] { margin-block: 8px; }
+  .story-route[data-puzzles=true] span { height: 26px; }
+  .story-route[data-puzzles=true] button + button::before { top: 13px; }
+  .story-scroll { padding-block: 12px; }
+  .story-scroll p { margin-top: 19px; font-size: 13px; }
+  .story-scroll h3 { margin: 1px 0; font-size: 24px; }
+  .story-order { gap: 7px; margin-top: 6px; font-size: 14px; }
+  .story-order p { margin-top: 2px; font-size: 12px; }
+  .story-sheet footer { margin-top: 2px; padding-top: 5px; }
+}
 .story-rank { background: #902b1c; color: #fff6df; font-size: 12px; border-radius: 3px; margin-right: 7px; padding: 2px 6px; }
 .story-mission p button { display: inline-flex; margin-left: 9px; color: #16584c; text-decoration: underline; text-underline-offset: 3px; }
 @media (orientation: landscape) and (max-height: 520px) {

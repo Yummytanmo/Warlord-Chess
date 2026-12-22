@@ -39,7 +39,7 @@ export function GameStatus({ className = '', spectating = false }: { className?:
   return (
     <aside className={'paper status ' + className}>
       <header>
-        <h3>{chapter ? '楚汉战役' : ai ? (stage ? '闯关 · ' : 'AI 对战 · ') + levels[ai.difficulty].name : '游戏状态'}</h3>
+        <h3>{chapter ? (chapter.puzzle ? '残局 ' + chapter.puzzle.number : '技能演练') : ai ? (stage ? '闯关 · ' : 'AI 对战 · ') + levels[ai.difficulty].name : '游戏状态'}</h3>
         <span>{phases[gamePhase]}</span>
       </header>
       {gamePhase === GamePhase.GAME_OVER && (chapter ? <StoryResult chapter={chapter} /> : stage ?

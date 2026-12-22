@@ -1,4 +1,10 @@
 .cover .ai-banner { background: linear-gradient(105deg, #784414, #945c21 46%, #6a370f); }
+.ai-letters {
+  font-family: Georgia, Cambria, "Liberation Serif", serif;
+  font-size: .92em;
+  font-weight: 700;
+  letter-spacing: .035em;
+}
 .sheet.ai-setup { width: min(94vw, 688px); padding: clamp(16px, 3vw, 26px); }
 .ai-setup > header { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .ai-setup .sheet-body { display: grid; gap: 18px; padding-block: 13px 6px; }

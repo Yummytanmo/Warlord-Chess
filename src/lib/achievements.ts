@@ -2,7 +2,7 @@ import { type BattleRecord } from './ai/record';
 import { heroStages, type Progress } from './ai/campaign';
 import { bosses } from './ai/settings';
 import { drills } from './story';
-import { puzzles } from './storyPuzzles';
+import { puzzles, puzzleThemes } from './storyPuzzles';
 import { getAllHeroes } from './heroes';
 
 export function achievements(battles: BattleRecord, progress: Progress, best: Record<string, number>, studied: boolean) {
@@ -10,7 +10,9 @@ export function achievements(battles: BattleRecord, progress: Progress, best: Re
   const clears = heroes.map(h => heroStages(h.id).filter(s => progress[s.key]).length);
   const victories = bosses.filter(b => battles.rivals[b.id].wins > 0 ||
     heroes.some(h => progress[[h.id, b.id, 'normal'].join('/')])).length;
-  const solved = puzzles.filter(c => best[c.id]).length;
+  const clearsByTheme = puzzleThemes.map(t => t.levels.filter(c => best[c.id]).length);
+  const original = clearsByTheme[0] + clearsByTheme[1];
+  const solved = clearsByTheme.reduce((n, count) => n + count, 0);
   const practiced = drills.filter(c => best[c.id]).length;
   const trophy = (name: string, text: string, score: number, target = 1) =>
     ({ name, text, score: Math.min(target, score), target, earned: score >= target });
@@ -26,7 +28,10 @@ export function achievements(battles: BattleRecord, progress: Progress, best: Re
     trophy('棋逢对手', '在联机对弈中吃将', Object.values(battles.captures.online).reduce((n, x) => n + x, 0)),
     trophy('温故知新', '复盘一局棋，看到最后一步', Number(studied)),
     trophy('鸿门解围', '通过任一路线的鸿门赴宴', Number(!!(best[drills[0].id] || best[puzzles[0].id]))),
-    trophy('天下归一', '完成任一路线的六战', Math.max(practiced, solved), drills.length),
-    trophy('破阵无双', '攻克六道战役残局', solved, puzzles.length),
+    trophy('天下归一', '完成六场演练或前两章残局', Math.max(practiced, original), drills.length),
+    trophy('破阵无双', '攻克前两章的六道残局', original, 6),
+    trophy('炮火连营', '攻克第三章「借炮破阵」', clearsByTheme[2], puzzleThemes[2].levels.length),
+    trophy('绝处逢生', '攻克第四章「解围反击」', clearsByTheme[3], puzzleThemes[3].levels.length),
+    trophy('知行合一', '完成全部残局与技能演练', solved + practiced, puzzles.length + drills.length),
   ];
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameManager } from '@/lib/gameManager';
 import { actions as legalActions } from '@/lib/ai/actions';
-import { preparedReply, puzzles } from '@/lib/storyPuzzles';
+import { preparedReply, puzzles, puzzleThemes } from '@/lib/storyPuzzles';
 import { chapters, drills, settleChapter, storyPosition, storyTurn } from '@/lib/story';
 import { replayFrames, roundRecord } from '@/lib/replay';
 import { achievements } from '@/lib/achievements';
@@ -10,7 +10,7 @@ import { chooseAction } from '@/lib/ai/search';
 import { type BoardAction } from '@/lib/ai/settings';
 import { GamePhase, PlayerColor, type GameState } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
-import { useLibrary, archive, recordLimit } from '@/store/library';
+import { useLibrary, archive, recordLimit, unlockedChapter } from '@/store/library';
 import { usePlayer } from '@/store/playerStore';
 
 const { RED, BLACK } = PlayerColor;
@@ -30,6 +30,15 @@ const scripts: Record<string, BoardAction[]> = {
     move(1,3,2,1), move(5,5,3,5), move(3,5,3,1)],
   'gaixia-battery': [move(8,5,8,0), move(0,0,2,1), move(8,0,6,0), skill('zhangliang_juesheng'),
     move(3,8,3,7), move(2,2,2,3), move(2,3,5,3), move(5,3,5,1)],
+  'borrow-king': [move(0,4,0,0), skill('liubang_qinzheng'), move(3,1,3,0), move(0,0,5,0)],
+  'patient-pawn': [move(3,5,5,5), move(4,4,5,4), pass, move(2,2,3,0), move(5,4,5,3), move(5,3,5,2), move(5,5,5,1)],
+  'twin-cannons': [move(3,8,4,8), skill('hanxin_yongbing', 'red-pawn-13', 'red-cannon-10'), move(6,4,3,4),
+    move(3,3,3,2), move(6,3,3,3), move(3,4,3,1)],
+  'sword-relief': [skill('fankuai_wujian', 'red-chariot-0', 'black-chariot-0'), move(4,4,6,3), move(6,3,7,1),
+    move(8,6,8,1), move(7,1,5,0)],
+  'edge-pawn': [move(3,7,5,7), move(3,1,3,0), move(3,0,4,0), move(5,7,5,6), move(6,0,5,2)],
+  'double-command': [skill('zhangliang_juesheng'), move(4,9,4,8), move(1,0,1,3), move(4,8,4,7), move(1,3,5,3),
+    move(4,7,4,8), move(2,4,3,2), move(5,3,3,3), move(3,3,3,0)],
   hongmen: [skill('fankuai_wujian', 'red-horse-1', 'black-horse-1'), move(1,7,1,2)],
   chencang: [{ type: 'skill', skillId: 'hanxin_dianbing', target: { position: { x: 4, y: 5 } } }, move(4,8,4,0)],
   pengcheng: [move(3,1,4,1), move(4,1,4,0)],
@@ -86,12 +95,15 @@ describe('楚汉战役', () => {
     for (const turn of line) {
       expect(winsThisTurn(state)).toBe(false);
       for (const action of turn) {
-        if (turn === line.at(-1) && state.currentPlayer === BLACK) {
-          // The final combination must win even if Black chooses another defense.
+        if (state.currentPlayer === BLACK && (chapter.puzzle.theme >= 2 || turn === line.at(-1))) {
+          // In the new chapters only the prepared reply can delay the finish.
+          // On the final turn every legal defense loses, including a countercheck.
           for (const defense of legalActions(game, state)) {
             const reply = game.playAction(state, defense);
             if (!reply.success) throw Error(reply.error);
-            expect(winsThisTurn(reply.state), JSON.stringify(defense)).toBe(true);
+            if (turn !== line.at(-1) && !winsThisTurn(reply.state)) {
+              expect(defense).toEqual(action);
+            } else if (turn === line.at(-1)) expect(winsThisTurn(reply.state), JSON.stringify(defense)).toBe(true);
           }
         }
         const next = game.playAction(state, action);
@@ -108,6 +120,26 @@ describe('楚汉战役', () => {
     store().initializeGame();
     useLibrary.setState({ records: [], best: {}, studied: false });
   });
+  it('旧版六关保留旧成就和关号，新增两章顺次解锁，全部演练完成后解锁知行合一', () => {
+    expect(new Set(chapters.map(c => c.id)).size).toBe(chapters.length);
+    expect(puzzleThemes.map(t => t.levels.map(c => c.puzzle.number))).toEqual([
+      ['1-1', '1-2', '1-3'], ['2-1', '2-2', '2-3'], ['3-1', '3-2', '3-3'], ['4-1', '4-2', '4-3'],
+    ]);
+    const progress = (n: number) => Object.fromEntries(chapters.slice(0, n).map(c => [c.id, 7]));
+    const earned = (n: number) => achievements(readRecord(), {}, progress(n), false).filter(b => b.earned).map(b => b.name);
+    useLibrary.setState({ best: progress(6) });
+    expect(unlockedChapter(6)).toBe(true);
+    expect(unlockedChapter(7)).toBe(false);
+    store().startChapter(9);
+    expect(store().chapter).toBeNull();
+    expect(earned(6)).toEqual(['鸿门解围', '天下归一', '破阵无双']);
+    expect(earned(9)).toEqual([...earned(6), '炮火连营']);
+    expect(earned(12)).toEqual([...earned(9), '绝处逢生']);
+    expect(earned(17)).toEqual(earned(12));
+    expect(earned(18)).toEqual([...earned(12), '知行合一']);
+    for (const level of puzzleThemes[3].levels) expect(storyPosition(new GameManager(), level).inCheck).toBe(true);
+  });
+
   it('演练不解锁残局，偏离主线后按实际棋局判胜，悔棋撤销记录', () => {
     useLibrary.setState({ best: Object.fromEntries(drills.map(d => [d.id, 1])) });
     store().startChapter(1);

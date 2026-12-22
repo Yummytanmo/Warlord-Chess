@@ -4,14 +4,20 @@ import { openHome, squares } from './home';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const skill = (page: Page, name: string) => page.locator('.skills:not(.compact) .skill-action').filter({ hasText: name }).click();
 
-test('默认进入残局挑战，六战按回合推进，两层提示按需展开，进度与演练分开', async ({ page }) => {
+test('默认进入残局挑战，前两章按回合推进，两层提示按需展开，进度与演练分开', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   const nextTurn = () => expect(page.getByText('您的回合 · 红方')).toBeVisible();
   await openHome(page);
   await button(page, '楚汉战役').click();
   await expect(button(page, '残局挑战')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.story-route button:disabled')).toHaveCount(5);
+  await expect(page.locator('.story-themes button')).toHaveCount(4);
+  await expect(page.locator('.story-route [data-locked=true]')).toHaveCount(2);
+  await page.getByRole('button', { name: /借炮破阵/ }).click();
+  await button(page, '3-2 悬兵待发 未解锁').click();
+  await expect(page.locator('.story-sheet footer')).toContainText('先通过 3-1');
+  await expect(button(page, '未解锁')).toBeDisabled();
+  await page.getByRole('button', { name: /引敌离位/ }).click();
   await button(page, '开始战役').click();
   const mission = page.locator('.story-mission');
   await expect(mission).toContainText('第 1/3 回合');
@@ -31,7 +37,7 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await squares(page, [1,1], [4,4], [4,7], [4,0]);
   await expect(page.locator('.story-result')).toContainText('参考思路');
 
-  await button(page, '下一战 · 暗度陈仓').click();
+  await button(page, '下一战 · 1-2 暗度陈仓').click();
   await squares(page, [4,5], [4,1]);
   await skill(page, '用兵');
   await squares(page, [1,1], [4,1]);
@@ -40,7 +46,7 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await nextTurn();
   await squares(page, [2,0], [3,0]);
 
-  await button(page, '下一战 · 彭城反击').click();
+  await button(page, '下一战 · 1-3 彭城反击').click();
   await squares(page, [3,3], [1,2]);
   await nextTurn();
   await squares(page, [1,2], [2,0]);
@@ -49,7 +55,7 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await nextTurn();
   await squares(page, [1,0], [3,0]);
 
-  await button(page, '下一战 · 荥阳突围').click();
+  await button(page, '下一战 · 2-1 荥阳突围').click();
   await squares(page, [3,9], [2,9]);
   await nextTurn();
   await squares(page, [0,6], [0,0]);
@@ -60,7 +66,7 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await nextTurn();
   await squares(page, [2,9], [2,1]);
 
-  await button(page, '下一战 · 井陉奇兵').click();
+  await button(page, '下一战 · 2-2 井陉奇兵').click();
   await squares(page, [0,5], [5,5]);
   await skill(page, '用兵');
   await squares(page, [1,3], [6,3]);
@@ -73,7 +79,7 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await nextTurn();
   await squares(page, [3,5], [3,1]);
 
-  await button(page, '下一战 · 垓下合围').click();
+  await button(page, '下一战 · 2-3 垓下合围').click();
   await squares(page, [8,5], [8,0]);
   await nextTurn();
   await squares(page, [0,0], [2,1]);
@@ -85,15 +91,100 @@ test('默认进入残局挑战，六战按回合推进，两层提示按需展�
   await nextTurn();
   await expect(mission).toContainText('第 5/5 回合');
   await squares(page, [5,3], [5,1]);
-  await expect(page.getByText('六战皆捷', { exact: true })).toBeVisible();
+  await expect(page.getByText('第二章告捷', { exact: true })).toBeVisible();
   await page.reload();
   await button(page, '我的成就').click();
   await expect(page.locator('.medals li[data-earned=true]')).toContainText(['破阵无双']);
   await button(page, '关闭').click();
   await button(page, '楚汉战役').click();
-  await expect(page.locator('.story-sheet')).toContainText('已过 6 / 6 战');
+  await expect(page.locator('.story-sheet')).toContainText('已过 6 / 12 战');
+  await expect(button(page, '3-1 借将搭台')).toHaveAttribute('aria-pressed', 'true');
   await button(page, '技能演练').click();
   await expect(page.locator('.story-sheet')).toContainText('已过 0 / 6 战');
+});
+
+test('旧版六关存档从 3-1 续玩，新章反击、跨章和成就都能完成', async ({ page }) => {
+  test.setTimeout(95000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nextTurn = () => expect(page.getByText('您的回合 · 红方')).toBeVisible();
+  await openHome(page);
+  await page.evaluate(() => {
+    const { libraryId } = JSON.parse(localStorage.getItem('warlord-chess.player.v1')!);
+    const ids = ['hongmen-sacrifice', 'chencang-decoy', 'pengcheng-horse', 'xingyang-pin', 'jingxing-relay', 'gaixia-battery'];
+    localStorage.setItem('warlord-chess.library.v1.' + libraryId, JSON.stringify({ best: Object.fromEntries(ids.map(id => [id, 9])) }));
+  });
+  await page.reload();
+  await expect(button(page, '楚汉战役')).toContainText('3-1');
+  await button(page, '楚汉战役').click();
+  await expect(button(page, '3-1 借将搭台')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '开始战役').click();
+  await squares(page, [0,4], [0,0]);
+  await nextTurn();
+  await skill(page, '亲征');
+  await nextTurn();
+  await squares(page, [3,1], [3,0]);
+  await nextTurn();
+  await squares(page, [0,0], [5,0]);
+
+  await button(page, '下一战 · 3-2 悬兵待发').click();
+  await squares(page, [3,5], [5,5]);
+  await nextTurn();
+  await squares(page, [4,4], [5,4]);
+  await button(page, '跳过').click();
+  await nextTurn();
+  await squares(page, [2,2], [3,0]);
+  await nextTurn();
+  await squares(page, [5,4], [5,3], [5,2]);
+  await nextTurn();
+  await squares(page, [5,5], [5,1]);
+
+  await button(page, '下一战 · 3-3 双炮叠影').click();
+  await squares(page, [3,8], [4,8]);
+  await skill(page, '用兵');
+  await squares(page, [6,3], [3,3]);
+  await nextTurn();
+  await squares(page, [6,4], [3,4]);
+  await nextTurn();
+  await squares(page, [3,3], [3,2]);
+  await nextTurn();
+  await squares(page, [6,3], [3,3]);
+  await nextTurn();
+  await squares(page, [3,4], [3,1]);
+  await expect(page.locator('.story-result')).toContainText('第三章告捷');
+
+  await button(page, '下一战 · 4-1 撤车腾马').click();
+  await skill(page, '舞剑');
+  await squares(page, [2,3], [4,5], [4,4], [6,3]);
+  await nextTurn();
+  await squares(page, [6,3], [7,1]);
+  await nextTurn();
+  await squares(page, [8,6], [8,1]);
+  await nextTurn();
+  await squares(page, [7,1], [5,0]);
+
+  await button(page, '下一战 · 4-2 底兵横刀').click();
+  await squares(page, [3,7], [5,7]);
+  await nextTurn();
+  await squares(page, [3,1], [3,0], [4,0]);
+  await nextTurn();
+  await squares(page, [5,7], [5,6]);
+  await nextTurn();
+  await squares(page, [6,0], [5,2]);
+
+  await button(page, '下一战 · 4-3 两度运筹').click();
+  await skill(page, '决胜');
+  await squares(page, [4,8], [1,0], [1,3], [4,8], [4,7], [1,3], [5,3]);
+  await nextTurn();
+  await squares(page, [4,7], [4,8], [2,4], [3,2]);
+  await nextTurn();
+  await squares(page, [5,3], [3,3]);
+  await nextTurn();
+  await squares(page, [3,3], [3,0]);
+  await expect(page.locator('.story-result')).toContainText('十二关全破');
+  await page.reload();
+  await button(page, '我的成就').click();
+  await expect(page.locator('.medals li[data-earned=true]')).toContainText(['破阵无双', '炮火连营', '绝处逢生']);
+  await expect(page.locator('.medals li[data-earned=false]')).toContainText(['知行合一']);
 });
 
 test('技能演练打通六战，技能和回合末换位可复盘，通关后刷新保留成就和棋谱', async ({ page }) => {

@@ -17,7 +17,7 @@ const sources = { ai: 'AI 对战', local: '同屏', campaign: '闯关', story: '
 function matchName(record: Replay) {
   const chapter = chapters.find(c => c.id === record.chapter);
   const names = record.mode === 'classic' ? '经典象棋' : record.heroes.map(id => getHeroById(id)?.name ?? '未知').join(' 对 ');
-  return (chapter ? (chapter.puzzle ? '残局' : '演练') + ' · ' + chapter.title : sources[record.source]) + ' · ' + names;
+  return (chapter ? (chapter.puzzle ? '残局 ' + chapter.puzzle.number : '演练') + ' · ' + chapter.title : sources[record.source]) + ' · ' + names;
 }
 
 function result(record: Replay) {

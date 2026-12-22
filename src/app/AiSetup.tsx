@@ -49,13 +49,13 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
       setOpen(next);
     }}>
       <Dialog.Trigger className="banner ai-banner" aria-label="AI 对战">
-        <Swords /><span>AI 对战<small>自由对战 · 武将闯关</small></span><ChevronRight />
+        <Swords /><span><b className="ai-letters">AI</b> 对战<small>自由对战 · 武将闯关</small></span><ChevronRight />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="sheet-shade" />
         <Dialog.Content className="paper sheet ai-setup">
           <header>
-            <Dialog.Title className="brush">AI 对战</Dialog.Title>
+            <Dialog.Title className="brush"><b className="ai-letters">AI</b> 对战</Dialog.Title>
             <Dialog.Description>{campaign ? '红方先手 · 可悔棋' + campaignUndoLimit + '次' : '本地练习 · 不限时 · 可悔棋'}</Dialog.Description>
             <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
           </header>
