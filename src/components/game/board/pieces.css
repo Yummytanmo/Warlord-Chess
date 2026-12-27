@@ -44,6 +44,7 @@
   container-type: inline-size;
 }
 .stone-cell {
+  --engraving-size: 110%;
   position: absolute;
   top: 0;
   left: 0;
@@ -56,31 +57,40 @@
   display: grid;
   place-items: center;
   position: relative;
-  width: 85%;
+  width: 91%;
   aspect-ratio: 1;
   border-radius: 50%;
   font: 400 5.625cqw/1 var(--font-brush);
-  background: linear-gradient(152deg, #fffbef 12%, #faf4e6 42%, #efdcbf 65%, #c19b6c 90%);
-  --stone-rim:
-    inset 0 0 0 max(1px, .033em) #63452e,
-    inset .02em .075em .025em #fffbef,
-    inset -.015em -.066em .04em #aa8256,
-    0 .052em #cea979, 0 .108em #815d3b, 0 .135em #553c27;
-  box-shadow: var(--stone-rim), .015em .18em .13em #30241875, .05em .24em .24em #37271350;
-  text-shadow: 0 .022em #fffefa;
+  /* Each material covers the same rounded face and shoulder. */
+  background: #f7c585 url('./boxwood.webp') center / cover;
+  --letter: #352e2a;
+  --stone-rim: inset 0 0 .024em #60341169, inset 0 -.022em .047em #733c1945;
+  box-shadow: var(--stone-rim), .012em .035em .046em #44240782,
+    .09em .145em .14em -.018em #43271085, .17em .23em .25em -.055em #43250e50;
 }
+.stone:where([data-side=red]) { --letter: #912c1c; }
+/* The engraving sits above the centre, leaving the near edge in view. */
 .stone::before {
   content: '';
   position: absolute;
-  inset: 8.5%;
-  border-radius: inherit;
-  background: radial-gradient(ellipse at 38% 22%, #fffdf6, #f6efdd 75%, #eee3cb);
-  box-shadow: inset 0 0 0 max(.9px, .04em) currentColor, inset .01em .059em .067em #836d4f38;
+  inset: 5.6% 10.5% 18%;
+  border-radius: 50%;
+  color: var(--letter);
+  color: color-mix(in srgb, var(--letter) 86%, #b57135);
+  box-shadow: 0 .012em .01em #fff3c3ad, inset 0 0 0 max(.86px, .041em) currentColor,
+    inset 0 .054em .017em #97542655;
 }
 .stone-glyph {
-  color: var(--letter, inherit);
+  color: var(--letter);
   position: relative;
+  top: -4.5%;
+  font-size: var(--engraving-size, 100%);
+  scale: 1 .86;
+  -webkit-text-stroke: .019em;
+  text-shadow: 0 -.014em .014em #5d2b17a6, 0 .021em .014em #fff1c1;
 }
+/* Leave clearance for the long lower-right stroke of 炮. */
+.stone-glyph:where([data-type=cannon]) { scale: .92 .8; }
 .chengye-mark, .resting-mark {
   position: absolute;
   top: -5%;
@@ -104,40 +114,29 @@
   font: 600 max(10px, 2.75cqw)/1 var(--font-ui);
 }
 .stone.selected {
-  background: linear-gradient(145deg, #ffecbe, #f6d69b 60%, #cb995e);
+  --stone-rim: inset 0 0 0 .032em #ffeca0, inset 0 0 .21em .065em #ffbb24c9;
+  box-shadow: var(--stone-rim), .06em .18em .15em #41220882, .15em .27em .24em #562a0847;
   transform: translateY(-5%) scale(1.035);
 }
 .stone.selected::before {
-  background: radial-gradient(ellipse at 33% 22%, #fff4d9, #f5d596 80%, #e9bc73);
+  background: #fff1a880;
 }
-/* Inlay and brass rim scale with the glyph, from the small gift badge to the board. */
+/* Only the material, inlay and lettering change when a side equips jade. */
 :where([data-red-skin=jade]) .stone[data-side=red] {
-  --lacquer: #bb525a, #912932 52%, #641c28 90%, #3d101b;
-  --letter: #f6e5c5;
+  background: #92222b url('./jade-red.webp') center / cover;
+  --letter: #ffebc3;
 }
 :where([data-black-skin=jade]) .stone[data-side=black] {
-  --lacquer: #48628f, #263f6a 48%, #1a2a4b 80%, #0c132a;
-  --letter: #f5e9cf;
-}
-:where([data-red-skin=jade]) .stone[data-side=red],
-:where([data-black-skin=jade]) .stone[data-side=black] {
-  background: conic-gradient(from -45deg, #f2dfaf, #b59160 14%, #e3c797 25%, #8b6c41 36%,
-    #f2dfaf 48%, #b59160 64%, #e3c797 80%, #795832 91%, #f2dfaf);
-  --stone-rim: inset 0 0 0 max(.7px, .023em) #412c1e, inset 0 .036em .02em #fff9cf,
-    0 .04em #b59160, 0 .088em #412c1e;
-  box-shadow: var(--stone-rim), 0 .14em .15em #2b1209a8;
+  background: #1b2e52 url('./jade-blue.webp') center / cover;
+  --letter: #fff0cd;
 }
 :where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]) .stone-glyph {
-  text-shadow: 0 .025em .035em #1d1009a3;
+  text-shadow: 0 -.012em #fff9df, 0 .018em #ba8043, 0 .037em .035em #1d1009ac;
 }
 :where([data-red-skin=jade]) .stone[data-side=red]::before,
 :where([data-black-skin=jade]) .stone[data-side=black]::before {
-  inset: 5.5%;
-  box-shadow: inset 0 0 0 .02em #48220d;
-  background:
-    linear-gradient(150deg, #fff7dd0a, #100f0b26),
-    url('./inlay.svg') center / 105% 105% no-repeat,
-    radial-gradient(ellipse at 36% 27%, var(--lacquer));
+  background: url('./inlay.svg') center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 .045em #30120d96;
 }
 :where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]).selected {
   outline: max(1px, .055em) solid #fff5bd;

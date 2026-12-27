@@ -47,6 +47,15 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
   await expect(page.locator('[data-red-skin=jade] .stone[data-side=red]')).toHaveCount(16);
   await expect(page.locator('[data-black-skin=jade] .stone[data-side=black]')).toHaveCount(16);
   await page.reload();
+  for (const name of ['同屏对弈', '经典象棋', '开始游戏']) await button(page, name).click();
+  for (const side of ['red', 'black']) {
+    const match = page.locator(`.match[data-${side}-skin=jade]`);
+    const stones = match.locator(`.chess-board .stone[data-side=${side}]`);
+    await expect(stones).toHaveCount(16);
+    const material = await stones.first().evaluate(el => getComputedStyle(el).backgroundImage);
+    await expect(match.locator(`.side-stone .stone[data-side=${side}]`)).toHaveCSS('background-image', material);
+  }
+  await page.reload();
   await button(page, '玩家档案').click();
   await button(page, '棋子外观').click();
   await page.getByRole('button', { name: /经典原木/ }).click();

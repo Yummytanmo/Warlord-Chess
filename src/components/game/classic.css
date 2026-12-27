@@ -38,7 +38,7 @@
 .classic-duel > div > div { width: clamp(3.375rem, 16vw, 4.625rem); }
 .classic-duel small { padding: 2px 10px; border-radius: 3px; color: var(--muted-ink); background: #ead8bc; }
 .classic-duel small[data-ready=true] { background: #365389; color: var(--paper); }
-.classic-duel .stone, .side-stone .stone { font-size: 46cqw; width: 100%; }
+.classic-duel .stone, .side-stone .stone { font-size: 60cqw; width: 100%; }
 .side-stone, .classic-duel > div > div { container-type: inline-size; }
 .side-stone { width: clamp(1.875rem, 7vw, 2.5rem); flex: none; }
 .classic-preview ul { margin: .9375rem 2px 4px 1.25rem; list-style: disc; display: grid; gap: 6px; font-size: .875rem; }

@@ -180,12 +180,13 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
         <div className="sound-nav"><Guide classic={classic} /><SoundSettings /></div>
       </header>}
       <BoardGate>
-        <section className={'match' + (finished ? ' finished' : '')}>
+        <section className={'match' + (finished ? ' finished' : '')}
+          data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
           <GameStatus spectating={spectating} />
           <div className="play-area">
             {chapter && !finished && <StoryMission key={chapter.id} chapter={chapter} />}
             <ActionHint />
-            <div className="board-frame" data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
+            <div className="board-frame">
               <Board flipBoard={spectating ? flipView : playerColor === PlayerColor.BLACK} />
             </div>
           </div>
