@@ -68,7 +68,7 @@
   animation-name: leaf-fall;
 }
 .river-scene :nth-child(8n + 1).wind-leaf { width: clamp(10px, 1vw, 18px); }
-body:has(.sheet-shade) .river-scene * { animation-play-state: paused; }
+body:has(.sheet-shade, .setup-shade) .river-scene * { animation-play-state: paused; }
 
 .cover[data-motion=true] .menu h1 { animation: ink-title .74s cubic-bezier(.16,.7,.23,1) backwards; }
 .cover[data-motion=true] .subtitle { animation: inscription .8s .12s ease-out backwards; }

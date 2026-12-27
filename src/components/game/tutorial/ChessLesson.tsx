@@ -4,6 +4,7 @@ import { classicMoves, files, moves, opening, point, practiceMatch } from './ope
 import { StoneFace } from '../board/StoneFace';
 import { FlowerMark } from '../board/HighlightLayer';
 import { COLORS, pieceText } from '../board/constants';
+import { changeScene } from '@/app/sceneChange';
 import { Portrait } from '../Portrait';
 import { getHeroById } from '@/lib/heroes';
 import { useGameStore } from '@/store/gameStore';
@@ -125,7 +126,7 @@ export function Opening({ body, classic = false }: { body: string; classic?: boo
       {done && canChallenge ? <>
         <p className="lesson-caption">新开一局，你执红先行。</p>
         <button ref={challenge} className="primary lesson-challenge"
-          onClick={() => useGameStore.getState().startAiGame(practiceMatch)}>
+          onClick={() => changeScene(() => useGameStore.getState().startAiGame(practiceMatch))}>
           <Swords size={17} />用项羽挑战新手刘邦
         </button>
       </> : <p className="lesson-caption">{done ? '练习不会改变你的对局或战绩。'

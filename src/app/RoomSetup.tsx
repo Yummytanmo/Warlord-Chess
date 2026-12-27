@@ -20,7 +20,7 @@ export function RoomSetup({ open, close, create }: {
   return (
     <Dialog.Root open={open} onOpenChange={next => { if (!next) close(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-shade" />
+        <Dialog.Overlay className="setup-shade" />
         <Dialog.Content className="scene-backdrop muster-screen">
           <section className="muster">
             <header>

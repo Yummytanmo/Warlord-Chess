@@ -15,6 +15,7 @@ import { ReplayBoard } from '@/components/game/board/Board';
 import { BoardGate } from '@/components/game/board/BoardGate';
 import { Portrait } from '@/components/game/Portrait';
 import { ConfirmAction } from '@/components/game/RequestDialog';
+import { changeScene } from './sceneChange';
 import './records.css';
 
 const side = (color: PlayerColor) => color === PlayerColor.RED ? '红方' : '黑方';
@@ -27,7 +28,9 @@ const moves = (record: GameRecord) => record.actions.filter(a => a.type === 'mov
 const date = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 function resume(id: string) {
-  if (!useGameStore.getState().resumeGame(id)) toast.error('无法恢复这盘棋，棋谱可能已损坏或版本不兼容。');
+  changeScene(() => {
+    if (!useGameStore.getState().resumeGame(id)) toast.error('无法恢复这盘棋，棋谱可能已损坏或版本不兼容。');
+  });
 }
 
 export function ContinueGame({ disabled }: { disabled: boolean }) {

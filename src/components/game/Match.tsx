@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { isSpectating, useGameStore } from '@/store/gameStore';
 import { useArchive } from '@/store/archive';
+import { changeScene } from '@/app/sceneChange';
 import { usePlayer } from '@/store/playerStore';
 import type { RoomView } from '@/types/multiplayer';
 import { isHanxinMirrorOpening } from '@/lib/heroes';
@@ -172,7 +173,7 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
     <div className="battle scene-backdrop">
       {!spectating && (!playerColor || ai) && <header className="game-head">
         <ConfirmAction title="返回首页" detail={persistent ? "本局已自动保存，可从首页或「历史对局」继续。" : "本局仅在当前页面保留，关闭页面后可能丢失。"} required={!finished}
-          onConfirm={() => useGameStore.getState().initializeGame()}>
+          onConfirm={() => changeScene(() => useGameStore.getState().initializeGame())}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
         <h1 className={chapter ? 'chapter-title' : 'brush'}>{chapter ? chapter.title : ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>

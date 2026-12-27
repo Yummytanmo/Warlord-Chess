@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Pencil, Play, RotateCcw, ScrollText, Swords, Volume2, X } from 'lucide-react';
 import { ModeMark } from './ModeMark';
+import { changeScene } from '@/app/sceneChange';
 import { useSpeaking } from '@/audio/dialogue';
 import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
@@ -65,14 +66,14 @@ export function HeroSelection() {
   }
 
   return (
-    <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { reset(); setHeroSelectionOpen(open); }}>
+    <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { if (open) reset(); setHeroSelectionOpen(open); }}>
       <Dialog.Trigger asChild>
         <button className="banner" aria-label="同屏对弈" aria-describedby="local-mode">
           <ModeMark mode="local" /><span>同屏对弈<small id="local-mode">双人同屏 · 武将或经典</small></span><ChevronRight />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="draft-shade" />
+        <Dialog.Overlay className="setup-shade" />
         <Dialog.Content className="draft scene-backdrop" onKeyDown={browse}>
           <header className="duel-head">
             <div className="duel-title">
@@ -129,7 +130,7 @@ export function HeroSelection() {
                   isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
               ))}
             </div>}
-            <button className="primary duel-start" disabled={!classic && (!red || !black)} onClick={start}>
+            <button className="primary duel-start" disabled={!classic && (!red || !black)} onClick={() => changeScene(start)}>
               开始游戏<ChevronRight aria-hidden />
             </button>
           </footer>

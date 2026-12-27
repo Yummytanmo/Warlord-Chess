@@ -5,6 +5,7 @@ import { Portrait } from './Portrait';
 import { ConfirmAction } from './RequestDialog';
 import { formatMove } from '@/lib/gameRecord';
 import { CurrentRecord } from '@/app/Records';
+import { changeScene } from '@/app/sceneChange';
 import { useArchive } from '@/store/archive';
 import { pieceText } from './board/constants';
 import { useGameStore } from '@/store/gameStore';
@@ -139,7 +140,7 @@ export function GameStatus({ className = '', spectating = false }: { className?:
           {ai && !stage && !chapter && !playing && <button onClick={() => request('swap')}><ArrowLeftRight />交换先后手</button>}
           {!classic && <ConfirmAction title={chapter ? '返回战役' : stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
             detail={chapter ? '返回战役路线，当前对局将结束。' : stage ? '结束当前对局，已通关的记录会保留。' : ai ? '结束当前对局，重新选择擂主、难度和己方武将。' : '结束当前对局，双方重新选择武将。'}
-            required={guardReset} onConfirm={() => request('reselect')}>
+            required={guardReset} onConfirm={() => isOnline ? request('reselect') : changeScene(() => request('reselect'))}>
             <Users />{chapter ? '返回战役' : stage ? '返回关卡' : ai ? '重选擂主' : '重选武将'}
           </ConfirmAction>}
         </div>

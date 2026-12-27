@@ -8,6 +8,7 @@ import { puzzles, puzzleThemes } from '@/lib/storyPuzzles';
 import { useGameStore } from '@/store/gameStore';
 import { unlockedChapter, useLibrary } from '@/store/library';
 import { PlayerColor } from '@/types/game';
+import { changeScene } from './sceneChange';
 import './story.css';
 
 const numerals = '一二三四五六';
@@ -100,7 +101,7 @@ export function Story({ onOpen }: { onOpen(): void }) {
         </div>
         <footer>
           <p>{note}</p>
-          <button className="primary" disabled={locked} onClick={() => useGameStore.getState().startChapter(chapters.indexOf(chapter))}>
+          <button className="primary" disabled={locked} onClick={() => changeScene(() => useGameStore.getState().startChapter(chapters.indexOf(chapter)))}>
             {locked ? <><LockKeyhole size={16} />未解锁</> : <><Swords size={18} />{best[chapter.id] ? '再战此关' : '开始战役'}</>}
           </button>
         </footer>
@@ -133,7 +134,7 @@ export function StoryResult({ chapter }: { chapter: Chapter }) {
   return <section className="story-result campaign-result" role="status">
     <strong>{won ? success : state.endReason === '回合用尽' ? '回合用尽' : '未能破局'}</strong>
     <p>{won && chapter.puzzle && <b>参考思路 · </b>}{won ? chapter.aftermath : chapter.puzzle ? '可悔棋换一种走法，或复盘看看黑方从哪一步化解了攻势。' : chapter.hint}</p>
-    {won && next && <button className="primary" onClick={() => useGameStore.getState().startChapter(chapters.indexOf(next))}>
+    {won && next && <button className="primary" onClick={() => changeScene(() => useGameStore.getState().startChapter(chapters.indexOf(next)))}>
       下一战 · {next.puzzle && next.puzzle.number + ' '}{next.title}<ChevronRight size={16} />
     </button>}
   </section>;

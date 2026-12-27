@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
 import Home from './app/Home';
@@ -6,8 +6,10 @@ import { registerBrush } from './app/brush';
 import Room from './app/Room';
 import { installGameAudio } from './audio/gameAudio';
 import { installLibrary } from './store/library';
+import { useEffects } from './effects/preferences';
 import './app/globals.css';
 import './app/folio.css';
+import './app/sceneChange.css';
 
 function currentRoom() {
   return location.pathname.match(/^\/room\/([^/]+)\/?$/)?.[1];
@@ -16,6 +18,11 @@ function currentRoom() {
 function App() {
   useEffect(installGameAudio, []);
   useEffect(installLibrary, []);
+  const { active } = useEffects();
+  useLayoutEffect(() => {
+    // Radix mounts full-screen dialogs outside the React root.
+    document.documentElement.dataset.sceneMotion = active ? 'on' : 'off';
+  }, [active]);
   const [roomId, setRoomId] = useState(currentRoom);
   useEffect(() => {
     const onPopState = () => setRoomId(currentRoom());

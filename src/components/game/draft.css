@@ -1,6 +1,7 @@
-.draft, .draft-shade { position: fixed; inset: 0; z-index: 12; }
-.draft-shade { background: var(--scene-ink); }
 .draft {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
   --gutter: max(var(--scene-edge), env(safe-area-inset-left), env(safe-area-inset-right));
   display: grid;
   grid-template-columns: minmax(0, 1fr);

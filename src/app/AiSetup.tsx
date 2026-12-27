@@ -12,6 +12,7 @@ import { PlayerColor } from '@/types/game';
 import { campaignUndoLimit, currentStage, heroStages, nextStage, unlocked } from '@/lib/ai/campaign';
 import { usePlayer } from '@/store/playerStore';
 import { Campaign } from './Campaign';
+import { changeScene } from './sceneChange';
 import '@/components/game/duel.css';
 import './ai.css';
 
@@ -109,7 +110,7 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
         <ModeMark mode="ai" /><span>AI 对战<small>自由对战 · 武将闯关</small></span><ChevronRight />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-shade" />
+        <Dialog.Overlay className="setup-shade" />
         <Dialog.Content className="scene-backdrop ai-setup" data-campaign={campaign} data-motion={active}>
           <header className="duel-head">
             <div className="duel-title">
@@ -175,7 +176,7 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
               <span aria-live="polite">
                 {heroId === rival.id ? mine.name + '镜像对战' : mine.name + ' 对 ' + rival.name} · {levels[campaign ? stage.difficulty : level].name}
               </span>
-              <button className="primary duel-start" onClick={start}>
+              <button className="primary duel-start" onClick={() => changeScene(start)}>
                 {campaign ? progress[stage.key] ? '再次挑战' : '开始闯关' : '开始挑战'}<ChevronRight size={17} />
               </button>
               <Dialog.Description>{campaign ? '红方先手 · 可悔棋' + campaignUndoLimit + '次' : '本地练习 · 不限时 · 可悔棋'}</Dialog.Description>

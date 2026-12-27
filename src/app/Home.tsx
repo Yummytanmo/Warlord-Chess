@@ -11,6 +11,7 @@ import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
 import { ContinueGame, HistoryButton } from './Records';
 import { useArchive } from '@/store/archive';
+import { getAllHeroes } from '@/lib/heroes';
 import { Story } from './Story';
 import { Library } from './Library';
 import { RoomSetup } from './RoomSetup';
@@ -20,6 +21,27 @@ import { Announcement } from './Announcement';
 import { RiverScene } from './RiverScene';
 import { useEffects } from '@/effects/preferences';
 import './home.css';
+
+// Two shared atlases serve the entire roster. Let the cover and font load first.
+function preparePortraits() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (connection?.saveData) return;
+  const warm = () => {
+    for (const src of new Set(getAllHeroes().map(hero => hero.avatar))) {
+      if (!src) continue;
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.src = src;
+      void image.decode?.().catch(() => {});
+    }
+  };
+  if (window.requestIdleCallback) {
+    const id = window.requestIdleCallback(warm);
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(warm, 300);
+  return () => window.clearTimeout(id);
+}
 
 function useLastMatch(enabled: boolean) {
   // undefined while checking, null once there is no game to resume.
@@ -64,6 +86,7 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
   const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => initializeGame(), [initializeGame]);
+  useEffect(preparePortraits, []);
 
   function cancel() {
     if (!attempt.current) return;

@@ -53,45 +53,33 @@
   place-items: center;
 }
 .stone {
-  /* A cylinder in orthographic projection. Both rims have the same
-     vertical radius, with a straight side between their widest points. */
-  --projection: .90;
-  /* Fade the rounded edge into the side instead of drawing a seam. */
-  --face: #faf4e6 83%, #fffbef 87%, #faf2e2 91%, #efdcbf 94%, #e1c096cc 96%, transparent;
-  --wall: #63452e, #b38d60 10%, #cea979 23%, #c19b6c 46%, #aa8256 71%, #815d3b 92%, #553c27;
-  display: block;
+  display: grid;
+  place-items: center;
   position: relative;
   width: 85%;
   aspect-ratio: 1;
-  border-radius: 50% / calc(50% * var(--projection));
-  font: 400 5.625cqw/1 var(--font-brush);
-  background: linear-gradient(90deg, var(--wall));
-  box-shadow: inset 0 0 .035em .004em #4d362580, inset 0 -.04em .045em #482e2291,
-    0 .04em .04em #30241875, 0 .11em .14em #37271350;
-}
-/* Project the rim, engraving, and lettering together so their circles stay concentric. */
-.stone-glyph {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding-top: 3%; /* Optical centering for the brush lettering. */
-  transform-origin: top;
-  transform: scaleY(var(--projection));
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--face));
-  box-shadow: inset 0 .026em .035em -.015em #66452580, inset -.01em -.04em .055em -.04em #663f1745;
-  color: var(--letter, inherit);
+  font: 400 5.625cqw/1 var(--font-brush);
+  background: linear-gradient(152deg, #fffbef 12%, #faf4e6 42%, #efdcbf 65%, #c19b6c 90%);
+  --stone-rim:
+    inset 0 0 0 max(1px, .033em) #63452e,
+    inset .02em .075em .025em #fffbef,
+    inset -.015em -.066em .04em #aa8256,
+    0 .052em #cea979, 0 .108em #815d3b, 0 .135em #553c27;
+  box-shadow: var(--stone-rim), .015em .18em .13em #30241875, .05em .24em .24em #37271350;
   text-shadow: 0 .022em #fffefa;
 }
-.stone-glyph::before {
+.stone::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: 8.3%;
-  border-radius: 50%;
+  inset: 8.5%;
+  border-radius: inherit;
   background: radial-gradient(ellipse at 38% 22%, #fffdf6, #f6efdd 75%, #eee3cb);
   box-shadow: inset 0 0 0 max(.9px, .04em) currentColor, inset .01em .059em .067em #836d4f38;
+}
+.stone-glyph {
+  color: var(--letter, inherit);
+  position: relative;
 }
 .chengye-mark, .resting-mark {
   position: absolute;
@@ -116,10 +104,10 @@
   font: 600 max(10px, 2.75cqw)/1 var(--font-ui);
 }
 .stone.selected {
-  --face: #f7dfad 83%, #ffecbe 87%, #f6d69b 91%, #eec795 94%, #cb995ecc 96%, transparent;
-  transform: scale(1.035);
+  background: linear-gradient(145deg, #ffecbe, #f6d69b 60%, #cb995e);
+  transform: translateY(-5%) scale(1.035);
 }
-.stone.selected .stone-glyph::before {
+.stone.selected::before {
   background: radial-gradient(ellipse at 33% 22%, #fff4d9, #f5d596 80%, #e9bc73);
 }
 /* Inlay and brass rim scale with the glyph, from the small gift badge to the board. */
@@ -133,14 +121,17 @@
 }
 :where([data-red-skin=jade]) .stone[data-side=red],
 :where([data-black-skin=jade]) .stone[data-side=black] {
-  --face: #ccad78 82%, #f2dfaf 89%, #e3c797 92%, #c7a369d9 96%, transparent;
-  --wall: #412c1e, #8b6c41 15%, #b59160 34%, #795832 74%, #3b291e;
+  background: conic-gradient(from -45deg, #f2dfaf, #b59160 14%, #e3c797 25%, #8b6c41 36%,
+    #f2dfaf 48%, #b59160 64%, #e3c797 80%, #795832 91%, #f2dfaf);
+  --stone-rim: inset 0 0 0 max(.7px, .023em) #412c1e, inset 0 .036em .02em #fff9cf,
+    0 .04em #b59160, 0 .088em #412c1e;
+  box-shadow: var(--stone-rim), 0 .14em .15em #2b1209a8;
 }
 :where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]) .stone-glyph {
   text-shadow: 0 .025em .035em #1d1009a3;
 }
-:where([data-red-skin=jade]) .stone[data-side=red] .stone-glyph::before,
-:where([data-black-skin=jade]) .stone[data-side=black] .stone-glyph::before {
+:where([data-red-skin=jade]) .stone[data-side=red]::before,
+:where([data-black-skin=jade]) .stone[data-side=black]::before {
   inset: 5.5%;
   box-shadow: inset 0 0 0 .02em #48220d;
   background:
@@ -155,7 +146,7 @@
 .stone.target {
   outline: max(2px, .72cqw) solid #2d5498;
   outline-offset: .28cqw;
-  box-shadow: 0 0 0 1.22cqw #fffae0, 0 .55cqw 1.1cqw #172b53a8;
+  box-shadow: var(--stone-rim), 0 0 0 1.22cqw #fffae0, 0 .55cqw 1.1cqw #172b53a8;
 }
 .stone.checked::after, .impact::after {
   content: '';
@@ -171,7 +162,7 @@
 .impact { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .stone-cell { transition: translate var(--travel) cubic-bezier(.24,.68,.28,1); }
-  .piece-layer .stone { transition: transform 110ms ease-out; animation: stone-appear 175ms ease-out; }
+  .piece-layer .stone { transition: transform 110ms ease-out; }
   .stone.checked::after { animation: check-ring 550ms ease-out 2; }
   .impact { display: grid; }
   .impact::after {
@@ -192,10 +183,6 @@
     animation-duration: 380ms;
     animation-delay: 65ms;
   }
-}
-@keyframes stone-appear {
-  from { transform: scale(.75); opacity: 0; }
-  75% { transform: scale(1.045); }
 }
 @keyframes capture {
   from { transform: scale(1); opacity: 1; }
