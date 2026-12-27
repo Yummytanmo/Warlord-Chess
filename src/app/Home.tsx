@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Globe2, LogIn, Play } from 'lucide-react';
+import { BookOpen, ChevronRight, LogIn, Play, X } from 'lucide-react';
+import { ModeMark } from '@/components/game/ModeMark';
 import { Guide, HeroSelection } from '@/components/game/HeroSelection';
 import { Match } from '@/components/game/Match';
 import { SoundSettings } from '@/components/game/SoundSettings';
@@ -8,12 +9,39 @@ import { createRoom, lastMatch, RoomCreationError, type CreationStage } from '@/
 import { useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor } from '@/types/game';
 import type { RoomSettings } from '@/types/multiplayer';
+import { ContinueGame, HistoryButton } from './Records';
+import { useArchive } from '@/store/archive';
+import { getAllHeroes } from '@/lib/heroes';
+import { Story } from './Story';
+import { Library } from './Library';
 import { RoomSetup } from './RoomSetup';
 import { AiSetup } from './AiSetup';
 import { PlayerPanel } from './PlayerPanel';
 import { Announcement } from './Announcement';
 import { RiverScene } from './RiverScene';
 import { useEffects } from '@/effects/preferences';
+import './home.css';
+
+// Two shared atlases serve the entire roster. Let the cover and font load first.
+function preparePortraits() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (connection?.saveData) return;
+  const warm = () => {
+    for (const src of new Set(getAllHeroes().map(hero => hero.avatar))) {
+      if (!src) continue;
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.src = src;
+      void image.decode?.().catch(() => {});
+    }
+  };
+  if (window.requestIdleCallback) {
+    const id = window.requestIdleCallback(warm);
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(warm, 300);
+  return () => window.clearTimeout(id);
+}
 
 function useLastMatch(enabled: boolean) {
   // undefined while checking, null once there is no game to resume.
@@ -45,6 +73,7 @@ function useLastMatch(enabled: boolean) {
 
 export default function Home({ openRoom }: { openRoom(id: string, watch?: boolean): void }) {
   const { active } = useEffects();
+  const beginner = useArchive(s => !s.games.length);
   const phase = useGameStore(state => state.gameState?.gamePhase);
   const match = useLastMatch(phase === GamePhase.HERO_SELECTION);
   const initializeGame = useGameStore(state => state.initializeGame);
@@ -53,15 +82,21 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
   const [stage, setStage] = useState<CreationStage>();
   const [code, setCode] = useState('');
   const [entering, setEntering] = useState(false);
+  const roomCodeButton = useRef<HTMLButtonElement>(null);
   const [settingUp, setSettingUp] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => initializeGame(), [initializeGame]);
+  useEffect(preparePortraits, []);
 
   function cancel() {
     if (!attempt.current) return;
     attempt.current.abort();
     attempt.current = null;
     setStage(undefined);
+  }
+  function closeCode() {
+    setEntering(false);
+    requestAnimationFrame(() => roomCodeButton.current?.focus());
   }
   useEffect(() => {
     if (choosingHeroes) cancel();
@@ -92,21 +127,20 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
       {phase === GamePhase.HERO_SELECTION ? (
         <section className="cover" data-motion={active}>
           {active && <RiverScene />}
-          {import.meta.env.VITE_VERCEL_ENV === 'preview' && <span className="preview-stamp">测试版</span>}
-          <div className="cover-tools">
-            <PlayerPanel gift="home" />
+          <header className="cover-tools">
             <PlayerPanel profile />
-            <Announcement canAutoOpen={match === null} />
+            <PlayerPanel gift="home" />
+            {import.meta.env.VITE_VERCEL_ENV === 'preview' && <span className="preview-stamp">测试版</span>}
+            <Announcement />
             <Tutorial />
             <SoundSettings />
-          </div>
+          </header>
           <div className="menu">
-            <h1 className="brush">
-              <img src="/art/logo.svg?v=2" className="brand-mark" width="112" height="112" alt="" />
-              楚汉棋战
-            </h1>
-            <p className="subtitle">Warlord Chess</p>
-            <div className="modes">
+            <div className="title-art">
+              <h1 className="brush" aria-label="楚汉棋战"><span>楚汉</span><span>棋战</span></h1>
+              <p className="subtitle">Warlord Chess</p>
+            </div>
+            <div className="quick-play">
               {match && (
                 <button type="button" className="continue-match" aria-label="继续未完成的对局" disabled={!!stage}
                   onClick={() => openRoom(match.roomId)}>
@@ -115,34 +149,51 @@ export default function Home({ openRoom }: { openRoom(id: string, watch?: boolea
                   <ChevronRight size={18} aria-hidden />
                 </button>
               )}
+              <ContinueGame disabled={!!stage} />
+              {beginner && !match && <Tutorial><BookOpen size={16} />新手入门 · 跟着走四步<ChevronRight size={15} /></Tutorial>}
+            </div>
+            <nav className="modes" aria-label="开始对局" onKeyDown={event => {
+              if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+              const modes = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.banner'));
+              const index = modes.indexOf(document.activeElement as HTMLButtonElement);
+              if (index < 0) return;
+              event.preventDefault();
+              modes[(index + (event.key === 'ArrowRight' ? 1 : -1) + modes.length) % modes.length].focus();
+            }}>
               <HeroSelection />
               <AiSetup onOpen={cancel} />
+              <Story onOpen={cancel} />
               <button className="banner ink" onClick={stage ? cancel : () => setSettingUp(true)}
                 aria-label={stage ? '取消连接' : '联机对弈'} aria-describedby="online-mode">
-                <Globe2 /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">
+                <ModeMark mode="online" /><span aria-live="polite">{stage ?? '联机对弈'}<small id="online-mode">
                   {stage ? '点击取消' : error ? '点击重试' : '邀请好友 · 武将或经典'}
                 </small></span>
                 <ChevronRight />
               </button>
               <RoomSetup open={settingUp} close={() => setSettingUp(false)} create={enter} />
+            </nav>
+            <footer className="home-nav">
+              <Guide><HistoryButton /><Library /><PlayerPanel /></Guide>
               {!entering ? (
-                <button type="button" className="join-code" disabled={!!stage}
+                <button type="button" className="join-code" disabled={!!stage} ref={roomCodeButton}
                   onClick={() => { setEntering(true); setError(''); }}>
                   <LogIn size={17} aria-hidden />输入房间码加入
                 </button>
               ) : (
-                <form className="code-form" onSubmit={event => {
+                <form className="code-form" onKeyDown={event => {
+                  if (event.key === 'Escape') closeCode();
+                }} onSubmit={event => {
                   event.preventDefault();
                   if (code.length === 6) void enter(code);
                 }}>
                   <input aria-label="房间码" inputMode="numeric" autoFocus maxLength={6} placeholder="6 位房间码"
                     value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} />
                   <button type="submit" disabled={!!stage || code.length !== 6}>加入</button>
+                  <button type="button" aria-label="取消输入" onClick={closeCode}><X size={16} /></button>
                 </form>
               )}
               {error && <p role="alert" className="room-error">{error}</p>}
-            </div>
-            <Guide><PlayerPanel /></Guide>
+            </footer>
           </div>
         </section>
       ) : <Match />}

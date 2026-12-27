@@ -9,7 +9,7 @@
   animation: skill-fade 1080ms ease-out both;
 }
 .skill-fx.liubang { color: #b47710; }
-.skill-fx.hanxin { color: #127565; }
+.skill-fx.hanxin { color: #185493; }
 .skill-fx.xiaohe { color: #426891; }
 .skill-fx.zhangliang { color: #544086; }
 .skill-fx.fankuai { color: #b63223; }
@@ -61,7 +61,7 @@
 }
 .skill-seal {
   background: #aa2716;
-  font: 400 3.7cqw/1 Brush, KaiTi, serif;
+  font: 400 3.7cqw/1 var(--font-brush);
   color: #fff0d2;
   border: 1px solid currentColor;
   padding: .34cqw;
@@ -70,7 +70,7 @@
   transform: rotate(8deg);
   animation: imprint-side 280ms 190ms ease-out backwards;
 }
-.skill-seal.black { background: #234540; box-shadow: 0 0 0 1px #3c6463; }
+.skill-seal.black { background: #1a2a4b; box-shadow: 0 0 0 1px #45628e; }
 @keyframes skill-fade { 0%, 80% { opacity: 1; } to { opacity: 0; } }
 @keyframes brush-stroke {
   from { clip-path: inset(0 100% 0 0); transform: translateX(-5%); }

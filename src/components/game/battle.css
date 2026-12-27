@@ -1,0 +1,739 @@
+/* Red and black keep their positions through a turn. The board and its commands share the middle track. */
+.battle.scene-backdrop, .room:has(.battle) {
+  --game-header: clamp(3rem, 6.6dvh, 4.5rem);
+  padding-bottom: 6px;
+}
+.room .battle.scene-backdrop { background: none; padding: 0; }
+.battle > .game-head, .room:has(.battle) > .game-head {
+  max-width: 104rem;
+  min-height: var(--game-header);
+}
+.match {
+  --ink: var(--scene-text);
+  --muted-ink: var(--scene-sub);
+  --red: var(--red-side);
+  --line: var(--scene-line);
+  --hint-height: clamp(3rem, 5.7dvh, 3.25rem);
+  --tools-height: clamp(2.75rem, 5.8dvh, 3.375rem);
+  --tools-gap: clamp(.75rem, 1.8dvh, 1.625rem);
+  /* Keep room for the commands below the 64:71 board and the optional reconnect banner. */
+  --play-height: calc(100dvh - var(--game-header) - var(--tools-height) - var(--tools-gap)
+    - 10px - var(--recall-height, 0px));
+  --board-width: min(var(--board-limit, 48vw), (var(--play-height) - var(--hint-height)) * 64 / 71);
+  --flank-gap: clamp(1rem,2.5vw,3.625rem);
+  --portrait-size: min(25vw, 34dvh, clamp(26dvh, var(--play-height) - 25rem, 26rem));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  column-gap: var(--flank-gap);
+  grid-template-columns: minmax(0,1fr) minmax(0,var(--board-width)) minmax(0,1fr);
+  grid-template-rows: var(--portrait-size) minmax(min-content,1fr) auto auto;
+  align-items: start;
+  margin: auto;
+  color: var(--ink);
+  max-width: min(104rem, calc(var(--board-width) + 53rem));
+}
+.duel-mark { display: none; }
+.match :is(.tactics,.status,.seats,.battle-commands) { display: contents; }
+.match [data-wing=red] { grid-column: 1; --side: var(--red-side); --wash: #c0535954; }
+.match [data-wing=black] { grid-column: 3; --side: var(--black-side); --wash: #466dcc62; }
+.match .play-area { grid-area: 1 / 2 / 4 / 3; align-self: start; }
+.match .seat {
+  grid-row: 1;
+  align-self: stretch;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  isolation: isolate;
+  overflow: clip;
+  padding-bottom: .875rem;
+  color: var(--scene-text);
+}
+.seat::before, .seat::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.seat::before {
+  z-index: -2;
+  background: radial-gradient(ellipse at 50% 94%, var(--wash), transparent 65%);
+  opacity: .35;
+}
+.seat::after {
+  top: auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--side),transparent);
+  opacity: .4;
+}
+.seat:is(.moving,[data-winner=true])::before, .seat:is(.moving,[data-winner=true])::after { opacity: 1; }
+.seat .portrait {
+  position: absolute;
+  top: 0;
+  width: min(113%,calc(1.27 * var(--portrait-size)));
+  z-index: -1;
+  mask-image: radial-gradient(ellipse 51% 52% at 50% 36%, #000 32%, #000b 64%, transparent 100%),
+    linear-gradient(transparent,#000 16%, #000 38%, transparent 82%);
+  mask-composite: intersect;
+  transition: opacity .32s;
+  pointer-events: none;
+}
+.seat:not(.moving,[data-winner=true]) .portrait { opacity: .79; }
+.seat .commander {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  text-shadow: 0 2px 4px #050c0f, 0 0 13px #071116;
+}
+.seat strong { font: 400 clamp(1.5625rem,2.6vw,2.625rem)/1.25 var(--font-brush); }
+.seat p { color: var(--side); font-size: .875rem; letter-spacing: .12em; display: flex; align-items: center; gap: .65em; }
+.seat.moving p { color: var(--scene-text); }
+.seat.moving p::before, .seat.moving p::after {
+  content: '';
+  width: 5px; height: 5px;
+  transform: rotate(45deg);
+  background: var(--side);
+}
+.match .seat .side-stone {
+  width: min(12vw,16dvh);
+  position: absolute;
+  top: 15%;
+  filter: drop-shadow(0 12px 16px #071015aa);
+}
+.tactics > :is(.skills, .opponent), .classic-summary > div { grid-row: 2; min-width: 0; }
+.tactics > :is(.skills, .opponent) { align-self: start; }
+.skills header, .intel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: clamp(2.625rem, 5.5dvh, 4rem);
+  color: var(--scene-sub);
+  font-size: .875rem;
+}
+.skills header h3, .classic-summary > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skills .ready { color: var(--scene-text); font-weight: 600; }
+.skill-info, .intel-title span { color: var(--scene-gold); font-size: .8125rem; white-space: nowrap; }
+.skill-info { min-height: 2.375rem; display: inline-flex; align-items: center; gap: 5px; }
+.skill-info::after {
+  content: ''; width: 7px; height: 7px; margin: -3px 3px 0;
+  border-bottom: 1px solid; border-right: 1px solid; transform: rotate(45deg);
+}
+.expanded .skill-info::after, .opponent[open] .intel-title svg { rotate: 180deg; }
+.skills .skill-entry, .intel-list > span {
+  position: relative;
+  padding-block: clamp(6px, 1dvh, .875rem);
+}
+.skill-line {
+  display: grid;
+  grid-template-columns: auto max-content max-content 1fr;
+  align-items: center;
+}
+.skill-icon {
+  --size: clamp(1.875rem, 2.6vw, 2.625rem);
+  width: var(--size);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 0 clamp(10px,1vw,1.125rem) 0 6px;
+  position: relative;
+  color: #e4eafe;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #475b86, #233452 63%, #0e1428 84%);
+  box-shadow: inset 0 0 0 1px #98b2df63, 0 2px 5px #0609156b;
+}
+.skill-icon::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(from 35deg, transparent 4%, currentColor 29%, transparent 42% 59%, currentColor 84%, transparent 96%);
+  mask: radial-gradient(closest-side, transparent calc(100% - 1.6px), black calc(100% - 1px));
+  opacity: .68;
+}
+.skill-action:enabled .skill-icon {
+  background: radial-gradient(circle at 32% 24%, #fff3d2, #ecc075 55%, #b17336 85%);
+  box-shadow: 0 0 16px #ffbc525e, inset 0 1px 1px #fff5d8;
+  color: var(--scene-ink);
+}
+.skill-action:enabled .skill-icon::before { color: #ffdc90; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .skill-action:enabled .skill-icon::before { animation: ready-ring 7s linear infinite; }
+}
+@keyframes ready-ring { to { transform: rotate(1turn); } }
+.skill-icon svg { width: 58%; height: auto; }
+.skill-line .kind { grid-area: 1 / 3; position: relative; margin-left: 7px; }
+.skill-action {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-area: 1 / 1 / 2 / -1;
+  align-items: center;
+  text-align: left;
+  min-height: 2.5rem;
+}
+.skill-action:disabled { cursor: default; }
+.skill-action b, .intel-list b { font-size: clamp(1rem,1.22vw,1.1875rem); letter-spacing: .04em; }
+.skill-state { grid-column: 4; justify-self: end; font-size: .8125rem; color: var(--muted-ink); }
+.skill-action:enabled .skill-state {
+  padding: 7px .9375rem;
+  background: var(--gold-stroke);
+  color: var(--scene-ink);
+  font-size: .9375rem;
+  letter-spacing: .1em;
+}
+.skill-action:enabled:hover { filter: brightness(1.2); }
+.skill-entry p, .intel-list small {
+  display: block;
+  color: var(--muted-ink);
+  font-size: clamp(.8125rem,1vw,1rem);
+  line-height: 1.55;
+  margin-top: 3px;
+}
+.skills:not(.expanded,.compact) .skill-entry p, .intel-list small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.intel-title b { font-weight: 400; margin-right: auto; }
+.opponent summary { list-style: none; cursor: pointer; }
+.opponent summary::-webkit-details-marker { display: none; }
+.opponent summary:hover .intel-title, .skill-info:hover { color: var(--scene-text); }
+.intel-list > span { display: grid; grid-template-columns: auto 1fr; align-items: center; min-height: 3.875rem; }
+.intel-list small { grid-column: 1 / -1; }
+.opponent[open] .intel-list { display: none; }
+.army-markers {
+  grid-row: 3;
+  align-self: end;
+  padding: 5px 0;
+}
+.army-markers > div { display: flex; align-items: center; gap: 8px; min-height: 1.625rem; font-size: .8125rem; }
+.army-markers .black strong { color: var(--black-side); }
+.classic-summary [data-wing] b { color: var(--side); }
+
+/* The move list opens upwards from the same spot as the last move. */
+.match-tools, .move-log {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--tools-height);
+  margin-top: var(--tools-gap);
+}
+.match-tools { grid-area: 4 / 1; }
+.match .reset-tools { grid-area: 4 / 3; }
+.match-tools button, .move-log h4 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 2.75rem;
+  font-size: .875rem;
+  color: var(--scene-sub);
+  white-space: nowrap;
+}
+.match-tools button { flex: 1; }
+.match-tools svg, .move-log h4 svg { width: 1rem; height: 1rem; color: var(--scene-gold); flex-shrink: 0; }
+.match:not(.finished) .match-tools:not(.reset-tools) button:last-child { color: var(--red); }
+.match-tools button:enabled:hover, .move-log h4 button:hover { color: var(--scene-text); background: #ffffff0c; }
+.match-tools button:disabled { opacity: .5; }
+.move-log { grid-area: 4 / 2; position: relative; gap: .75rem; }
+.move-log h4 button span { color: var(--muted-ink); font-size: .8125rem; }
+.move-log .history { flex: 1; min-width: 0; overflow: hidden; color: var(--scene-sub); }
+.history p { display: flex; gap: 8px; align-items: center; padding: 7px 8px; font-size: .875rem; }
+.history b.black { color: var(--black-side); }
+.history p span { color: var(--muted-ink); }
+.history p em { color: var(--red); font-style: normal; }
+.move-log[data-expanded=false] .history p:not(:first-child) { display: none; }
+.move-log[data-expanded=false] .history p { align-items: center; white-space: nowrap; background: none; box-shadow: none; }
+.move-log[data-expanded=false] .history p span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.move-log[data-expanded=false] .history p small { display: none; }
+.move-log[data-expanded=true] .history {
+  position: absolute;
+  inset: auto 0 calc(100% + 3px);
+  max-height: min(36dvh,23.125rem);
+  overflow-y: auto;
+  background: var(--scene-panel);
+  z-index: 3;
+  border: 1px solid var(--scene-line);
+  box-shadow: 0 4px 20px #03070899;
+  padding: 7px;
+}
+.move-log[data-expanded=true] h4 svg:last-child { transform: rotate(180deg); }
+.move-log[data-expanded=true] .history p + p { border-top: 1px solid var(--line); }
+.match .move-log .view-record { width: auto; min-width: max-content; padding: 0 .75rem; margin: 0; }
+.move-log .archive-warning { position: absolute; inset: auto 0 100%; background: #381512; color: #ffdca8; padding: 4px; }
+.finished .outcome, .finished .campaign-result {
+  grid-area: 2 / 1 / 4 / 2;
+  padding-block: 1.25rem;
+  color: var(--scene-gold);
+}
+.finished .outcome { display: grid; justify-items: center; gap: .75rem; }
+.outcome strong { display: inline-flex; align-items: center; gap: 7px; font-size: .9375rem; font-weight: 400; }
+.outcome small { font-size: .875rem; color: var(--muted-ink); }
+.finished .tactics:not(.classic-summary) { display: none; }
+.finished .reset-tools { flex-wrap: wrap; padding-top: 6px; }
+.finished .reset-tools button:first-child { background: var(--gold-stroke); color: var(--scene-ink); }
+.finished .reset-tools button:first-child svg { color: currentColor; }
+@media (min-width: 961px) and (min-height: 621px) {
+  /* Expanded descriptions scroll independently without pushing the board controls down. */
+  .tactics > :is(.skills, .opponent) {
+    contain: size;
+    align-self: stretch;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #e2c08480 transparent;
+  }
+  .finished .outcome, .finished .campaign-result, .match.finished .reset-tools {
+    grid-row: 2;
+    align-self: center;
+  }
+  .finished .outcome .brush { font-size: clamp(2.375rem, 3.9vw, 4.5rem); }
+  .match.finished .reset-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    margin: 0;
+    padding: .75rem 0;
+    border: 0;
+    justify-self: center;
+    width: min(100%, 15rem);
+  }
+  .match.finished .reset-tools button { grid-column: 1; font-size: 1rem; }
+  .finished .reset-tools button::before { display: none; }
+  .finished .classic-summary > div[data-wing] { grid-row: 3; }
+}
+@media (max-height: 840px), (max-width: 1230px) {
+  .match { --flank-gap: clamp(12px,1.8vw,25px); --tools-height: 48px; }
+  .skill-state { font-size: 12px; }
+  .skills header, .intel-title { min-height: 39px; font-size: 13px; }
+  .skills .skill-entry, .intel-list > span { padding-block: 6px; }
+  .skill-action b { font-size: 15px; }
+  .match-tools button, .move-log h4 button { gap: 4px; font-size: 13px; }
+  .seat p { font-size: 13px; }
+}
+@media (min-width: 961px) and (max-height: 735px), (min-width: 961px) and (max-width: 1120px) {
+  .skills:not(.expanded,.compact) .skill-entry p, .intel-list small { -webkit-line-clamp: 1; }
+}
+@media (min-width: 961px) and (max-width: 1120px) {
+  .match { --board-limit: 45vw; --portrait-size: min(21vw, 30dvh); }
+  .skill-icon { margin-right: 6px; }
+  .skill-line .kind { margin-left: 4px; }
+  .skill-action:enabled .skill-state { padding-inline: 10px; }
+}
+@media (max-width: 960px), (max-height: 620px) {
+  .battle.scene-backdrop, .room:has(.battle) { padding-inline: 10px; }
+  .match {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: min(96vw,660px);
+    --portrait-size: 70px;
+  }
+  .match .seats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 5px; }
+  .match .seat {
+    min-height: clamp(50px,7svh,72px);
+    overflow: hidden;
+    grid-area: auto;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 0;
+  }
+  .seat .portrait {
+    width: min(18vw,94px);
+    top: -8%;
+    mask-image: linear-gradient(90deg, #000 47%, transparent 97%);
+  }
+  .seat .commander { padding-left: min(15vw,82px); justify-items: start; }
+  .seat strong { font-size: clamp(15px,4.2vw,21px); white-space: nowrap; }
+  .seat p { font-size: clamp(11px,2.9vw,13px); letter-spacing: 0; gap: 4px; }
+  .seat.moving p::after { display: none; }
+  .seat.black { flex-direction: row-reverse; }
+  .seat.black .portrait { mask-image: linear-gradient(270deg, #000 47%, transparent 97%); }
+  .seat.black .commander { padding-left: 0; padding-right: min(15vw,82px); justify-items: end; }
+  .seat .side-stone + .commander { padding-inline: 14px; }
+  .match .seat .side-stone { position: static; width: 38px; margin-inline: 4px; }
+  .match .play-area { order: 1; align-self: stretch; }
+  .match .tactics, .match .tactics.classic-summary {
+    display: grid;
+    order: 2;
+    gap: 0;
+    margin-top: 10px;
+  }
+  .match .tactics.classic-summary { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .match .tactics > [data-wing] { grid-row: auto; grid-column: auto; }
+  .match .tactics > .opponent { order: 3; }
+  .match .intel-list { display: none; }
+  .match .intel-title { min-height: 36px; }
+  .match .army-markers { padding-block: 4px; }
+  .skills:not(.compact,.expanded) { display: flex; flex-wrap: wrap; gap: 0 6px; }
+  .skills header { width: 100%; min-height: 34px; }
+  .skills header div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .skills header h3 { position: static; width: auto; height: auto; clip-path: none; font-weight: 600; font-size: 14px; }
+  .skill-info { min-height: 34px; }
+  .skills:not(.compact,.expanded) .skill-entry {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 0 0 5px;
+  }
+  .skills:not(.compact,.expanded) .skill-line {
+    grid-template-columns: 1fr auto auto 1fr;
+    grid-template-rows: 31px 23px;
+  }
+  .skills:not(.compact,.expanded) .skill-action {
+    grid-row: 1 / 3;
+    grid-template-rows: subgrid;
+    background: none;
+  }
+  .skills:not(.compact,.expanded) .skill-action:enabled { color: var(--scene-gold); }
+  .skills:not(.compact,.expanded) .skill-action b { grid-area: 1 / 2; font-size: 14px; }
+  .skills:not(.compact,.expanded) .kind { grid-area: 1 / 3; padding-inline: 3px; margin-left: 4px; }
+  .skills:not(.compact,.expanded) .skill-state { grid-area: 2 / 1 / 3 / -1; justify-self: center; padding: 0; border: none; background: none; font-size: 12px; }
+  .skills:not(.compact,.expanded) .skill-action:enabled .skill-state { font-weight: 600; letter-spacing: .12em; color: var(--scene-gold); }
+  .skills:not(.compact,.expanded) :is(.skill-entry p,.skill-icon) { display: none; }
+  .match .match-tools, .match .move-log { margin-top: 5px; min-height: 43px; }
+  .match .match-tools { order: 3; }
+  .match .move-log { order: 4; gap: 5px; }
+  .match .move-log .view-record { padding-inline: 6px; }
+  .match .reset-tools { order: 5; }
+  .match .classic-summary > div { padding-top: 6px; }
+  .match.finished .outcome, .match.finished .campaign-result { order: 2; padding-block: 10px; }
+  .match.finished .outcome { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+  .match.finished .outcome .brush { font-size: 22px; }
+  .match.finished .reset-tools { order: 3; }
+  .match.finished .tactics:not(.classic-summary) { display: none; }
+}
+@media (max-width: 720px) {
+  .match .action-hint { min-height: 40px; }
+  .match .army-markers > div { min-height: 22px; }
+}
+@media (max-width: 390px) {
+  .move-log h4 button { font-size: 0; gap: 1px; }
+  .move-log h4 button span { font-size: 12px; }
+  .history p { font-size: 12px; }
+}
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 960px),
+       (orientation: landscape) and (min-width: 480px) and (max-height: 620px) {
+  .battle > .game-head, .room:has(.battle) > .game-head { min-height: 38px; }
+  .game-head .brush { font-size: 23px; }
+  .game-head .guide button { padding-block: 4px; }
+  .room .game-head > div { font-size: 11px; width: auto; padding-bottom: 0; }
+  .match {
+    display: grid;
+    grid-template-columns: min(50vw, calc(88dvh - 64px - var(--recall-height, 0px))) minmax(0,1fr);
+    grid-template-rows: auto;
+    gap: 4px 10px;
+    max-width: 1000px;
+    align-items: start;
+  }
+  .match .play-area { grid-area: 1 / 1 / span 8 / 2; position: sticky; top: 0; min-width: 0; }
+  .match > .tactics, .match .status :is(.match-tools,.move-log,.seats,.outcome,.campaign-result) { grid-area: auto / 2; }
+  .match .tactics { margin-top: 0; }
+  .match .action-hint { min-height: 35px; padding-block: 3px; font-size: 12px; gap: 3px 7px; }
+  .match .action-hint b { font-size: 14px; }
+  .action-hint button { padding: 4px 8px; min-height: 28px; }
+  .match .seat { min-height: 50px; }
+  .seat .portrait { width: 64px; }
+  .seat .commander { padding-left: 48px; }
+  .seat.black .commander { padding-right: 48px; }
+  .seat strong { font-size: 15px; }
+  .seat p { font-size: 11px; }
+  .skills header div { gap: 0 6px; }
+  .match .move-log { flex-wrap: wrap; }
+  .match .move-log .history { min-width: 70px; }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  .match .seat .portrait { opacity: .45; }
+  .match .seat .commander { padding: 0 6px; }
+  .skills:not(.compact,.expanded) .kind { font-size: 11px; margin-left: 2px; padding-inline: 2px; }
+  .skills:not(.compact,.expanded) .skill-action b { font-size: 13px; }
+}
+
+/* Phone battle. Keep the board above variable-length skill prompts so a
+   selection or a second target never moves the square under a finger. */
+@media (orientation: portrait) and (max-width: 960px) {
+  .battle.scene-backdrop, .room:has(.battle) {
+    --game-header: clamp(42px, 5.6dvh, 54px);
+    min-height: 100dvh;
+    padding: 0 7px max(4px, env(safe-area-inset-bottom));
+  }
+  .room .battle.scene-backdrop { min-height: 0; padding: 0; }
+  .battle > .game-head { padding-inline: 2px; gap: 2px; }
+  .battle > .game-head .brush { font-size: clamp(20px,5.65vw,26px); white-space: nowrap; }
+  .battle > .game-head .sound-nav { gap: 0; }
+  .battle > .game-head .guide button, .battle > .game-head .sound-toggle {
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    width: clamp(32px, 9.8vw, 44px);
+    min-height: 40px;
+  }
+  .match {
+    --strip: clamp(34px, 4.8dvh, 46px);
+    --seat-height: clamp(48px, 7.5dvh, 78px);
+    --skill-height: clamp(52px, 7.5dvh, 74px);
+    --command-height: clamp(48px, 7.2dvh, 66px);
+    max-width: min(96vw, 35rem);
+  }
+  .match .seats {
+    position: relative;
+    margin: 0 0 6px;
+  }
+  .seats .duel-mark {
+    position: absolute;
+    display: block;
+    align-self: center;
+    justify-self: center;
+    width: 5.2vw;
+    max-width: 26px;
+    height: auto;
+    color: var(--scene-gold);
+    filter: drop-shadow(0 2px 3px #040d0c);
+  }
+  .match .seat { min-height: var(--seat-height); }
+  .seat::before { background: radial-gradient(ellipse at 18% 50%, var(--wash), transparent 70%); }
+  .seat.black::before { transform: scaleX(-1); }
+  .match .seat .portrait {
+    width: min(15.2vw, .88 * var(--seat-height));
+    top: auto;
+    margin-inline: 3px;
+    mask-image: none;
+    border-radius: 50%;
+  }
+  .match .seat.moving .portrait { box-shadow: 0 0 0 1px var(--side), 0 0 15px var(--wash); }
+  .seat .commander { padding-left: min(17.6vw,1.11 * var(--seat-height)); gap: 2px; }
+  .seat.black .commander { padding-right: min(17.6vw,1.11 * var(--seat-height)); }
+  .seat .commander strong { font-size: clamp(16px, 4.9vw, 24px); }
+  .seat .commander p { font-size: clamp(11px, 3vw, 14px); }
+  .seat::after { content: none; }
+  .match .play-area { display: flex; flex-direction: column; align-items: center; }
+  .match .board-frame { width: 100%; }
+  .match .action-hint {
+    order: 1;
+    min-height: calc(var(--strip) + 5px);
+    padding: 7px 0 2px;
+    gap: 4px 8px;
+    font-size: clamp(13px,3.6vw,16px);
+    width: 100%;
+  }
+  .match .action-hint b { font-size: inherit; }
+  .match .turn { padding: .18em 0; }
+  .match .action-hint button { padding: 5px 13px; }
+  .match .tactics { margin: 0; }
+  .match .skills header, .match .skill-info, .match .intel-title { min-height: var(--strip); }
+  .match .skills header div { gap: 0 6px; }
+  .match .skills header h3 { color: var(--side); }
+  .match .skills:not(.compact,.expanded) .skill-entry { padding: 0; }
+  .match .skills:not(.compact,.expanded) .skill-line {
+    grid-template-columns: 1fr auto auto auto 1fr;
+    grid-template-rows: 56% 44%;
+    height: var(--skill-height);
+  }
+  .match .skills:not(.compact,.expanded) .skill-action:enabled:active { filter: brightness(1.36); }
+  .match .skills:not(.compact,.expanded) .skill-icon {
+    display: grid;
+    grid-area: 1 / 2 / 3 / 3;
+    width: clamp(28px, 9.5vw, 48px);
+    margin: 0 clamp(5px, 1.6vw, 10px) 0 0;
+  }
+  .match .skills:not(.compact,.expanded) .skill-action b {
+    grid-area: 1 / 3;
+    align-self: end;
+    font: 400 clamp(16px,4.7vw,22px)/1.4 var(--font-brush);
+  }
+  .match .skills:not(.compact,.expanded) .kind { grid-area: 1 / 4; align-self: end; padding: 0; font-size: 11px; }
+  .match .skills:not(.compact,.expanded) .kind::before { content: ''; position: absolute; inset: -5px -4px -2px; }
+  .match .skills:not(.compact,.expanded) .skill-state {
+    grid-area: 2 / 3 / 3 / 5;
+    place-self: start;
+    font-size: clamp(11px, 3.05vw, 15px);
+    white-space: nowrap;
+  }
+  .match .tactics:has(.opponent:not([open])) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .match .tactics > .skills { grid-column: 1 / -1; }
+  .match .tactics > .opponent:not([open]) { grid-column: 2; grid-row: 2; align-self: center; }
+  .match .tactics > .army-markers { grid-area: auto / 1; border: 0; padding: 0; align-self: center; }
+  .match .tactics > .army-markers > div { font-size: 12px; gap: 5px; }
+  .match .army-markers .tally { gap: 3px; margin: 0 0 0 3px; }
+  .match .tally i { width: 7px; height: 12px; }
+  .match .intel-title { color: var(--scene-gold); gap: 5px; }
+  .match .intel-title span { display: none; }
+  .match .move-log { margin-top: 0; min-height: var(--strip); }
+  .match .move-log h4 button, .match .move-log .view-record { min-height: var(--strip); }
+  .match .move-log .view-record { border: none; color: var(--scene-gold); }
+}
+@media (orientation: portrait) and (max-width: 960px),
+       (orientation: landscape) and (min-width: 480px) and (max-height: 570px) {
+  .match:not(.finished) .battle-commands {
+    display: flex;
+    order: 5;
+    min-height: var(--command-height, 44px);
+  }
+  .match:not(.finished) .match-tools { display: contents; }
+  .match:not(.finished) .match-tools button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: clamp(12px,3.25vw,14px);
+  }
+  .match:not(.finished) .match-tools button svg { width: 18px; height: 18px; }
+  .match:not(.finished) .match-tools:not(.reset-tools) button:last-child { order: 1; }
+  .match:not(.finished) .match-tools:not(.reset-tools) button:last-child svg { color: currentColor; }
+}
+
+/* On a shorter phone share one row between counters, history and the
+   opponent. Opening either panel gives the text the full width again. */
+@media (orientation: portrait) and (max-width: 960px) and (max-height: 826px),
+       (orientation: portrait) and (max-width: 960px) and (min-aspect-ratio: 12/25) {
+  .match {
+    --seat-height: clamp(44px, 6.65dvh, 64px);
+    --strip: clamp(33px, 4.65dvh, 42px);
+    --skill-height: clamp(50px, 7.25dvh, 68px);
+    --command-height: clamp(46px, 6.8dvh, 60px);
+    /* Reserve both status rows, prompt and commands before fitting the 64:71 board. */
+    --free-height: calc(100dvh - var(--game-header) - var(--seat-height) - var(--skill-height) -
+      var(--strip) * 3 - var(--command-height) - 20px - env(safe-area-inset-bottom));
+  }
+  .match .board-frame { width: min(100%, max(265px, var(--free-height) * 64 / 71)); }
+  .match:has(.opponent:not([open])):not(.finished) {
+    display: grid;
+    grid-template: none / auto minmax(0,1fr) auto;
+    column-gap: 4px;
+  }
+  .match :is(.seats,.play-area,.battle-commands) { grid-area: auto / 1 / auto / -1; }
+  .match:not(.finished) .tactics:has(.opponent:not([open])) { display: contents; }
+  .match .tactics:has(.opponent:not([open])) .skills { order: 2; }
+  .match .tactics:has(.opponent:not([open])) .army-markers { grid-area: auto / 1; order: 2; }
+  .match .army-markers .tally { display: none; }
+  .match .tactics > .opponent:not([open]) { grid-area: auto / 3; order: 4; }
+  .match:has(.opponent:not([open])):not(.finished) .move-log {
+    grid-area: auto / 1 / auto / 3;
+    order: 3;
+    border: 0;
+    position: static;
+    gap: 1px;
+  }
+  .match:has(.opponent:not([open])):has(.army-markers):not(.finished) .move-log {
+    grid-column: 2;
+    justify-content: center;
+  }
+  .match:not(.finished):has(.army-markers) .move-log[data-expanded=false] .history { display: none; }
+  .match:has(.opponent:not([open])):not(.finished) .move-log :is(.history,.archive-warning) {
+    bottom: calc(var(--command-height) + var(--strip));
+  }
+  .match .move-log h4 button { font-size: 0; gap: 1px; }
+  .match .action-hint button { min-height: 32px; padding-block: 4px; }
+  .match .move-log .view-record { padding: 0 3px; font-size: 12px; }
+  .match .intel-title { font-size: 12px; gap: 1px; }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  /* Keep the end-turn prompt and its button on one row, including the longer online turn label. */
+  .match .action-hint:has(.turn) { column-gap: 4px; }
+  .match .action-hint:has(.turn) button { padding-inline: 5px; }
+  .match .skills:not(.compact,.expanded) .skill-icon { margin-right: 3px; }
+  .match .skills:not(.compact,.expanded) .kind { margin-left: 2px; }
+  .match .tactics > .army-markers > div { font-size: 11px; gap: 3px; }
+  .match:has(.army-markers) .move-log .view-record:not(.terminal) { font-size: 0; width: 36px; justify-content: center; gap: 0; }
+  .match .skill-info, .match .skills header span { font-size: 12px; }
+}
+
+@media (orientation: portrait) and (max-height: 625px) {
+  .battle.scene-backdrop, .room:has(.battle) { --game-header: 38px; padding-bottom: env(safe-area-inset-bottom); }
+  .battle > .game-head :is(.guide button,.sound-toggle), .battle > .game-head > button { min-height: 36px; }
+  .match { --seat-height: 39px; --strip: 30px; --skill-height: 48px; --command-height: 44px; }
+  .match .seats { margin-bottom: 3px; }
+  .seat .commander { gap: 0; }
+  .match .action-hint { padding-bottom: 0; }
+  .match .action-hint button { min-height: 30px; }
+  .match .board-frame { padding: 4px; }
+}
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 570px) {
+  .match .battle-commands { grid-column: 2; }
+  .match:not(.finished) .match-tools button { font-size: 12px; }
+  .match:not(.finished) .match-tools button svg { width: 16px; height: 16px; }
+  /* Landscape keeps the board pinned on the left, even for long prompts. */
+  .match {
+    grid-template-columns: min(49vw, calc((100dvh - 53px - var(--recall-height,0px)) * 64 / 71)) minmax(0,1fr);
+    row-gap: 1px;
+    padding-top: 4px;
+  }
+  .match .play-area { display: contents; }
+  .match .board-frame { grid-area: 1 / 1 / span 8 / 2; position: sticky; top: 1px; }
+  .match .action-hint { order: 1; grid-column: 2; padding-block: 1px; }
+  .match .action-hint button { padding-block: 3px; min-height: 32px; }
+  .match .seats { margin-top: 0; }
+  .match .skills:not(.compact,.expanded) .skill-entry { padding: 0; }
+  .match .skills:not(.compact,.expanded) .skill-line { grid-template-rows: 28px 22px; }
+  .match .tactics:has(.opponent:not([open])) { grid-template-columns: minmax(0,1fr) auto; }
+  .match .tactics > .skills { grid-column: 1 / -1; }
+  .match .tactics > .opponent:not([open]) { grid-area: 2 / 2; }
+  .match .intel-title { color: var(--scene-gold); font-size: 12px; }
+  .match .intel-title span { display: none; }
+  .match .army-markers { align-self: center; border: 0; }
+  .match .army-markers > div { gap: 5px; min-height: 20px; font-size: 12px; }
+  .match .army-markers .tally { margin: 0 0 0 4px; }
+  .match .move-log { margin-top: 0; min-height: 36px; }
+  .match .move-log h4 button { min-height: 35px; }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  .match .army-markers .tally { display: none; }
+  .match .move-log h4 button { font-size: 0; gap: 1px; }
+  .match .move-log .view-record { font-size: 12px; gap: 2px; }
+  .match .move-log .history { min-width: 0; }
+  .match .skills header, .match .skill-info, .match .intel-title { min-height: 30px; }
+  .match:not(.finished) .match-tools button { font-size: 11px; }
+}
+
+@media (orientation: landscape) and (max-height: 350px) {
+  .battle.scene-backdrop, .room:has(.battle) { padding-bottom: 2px; }
+  .match .seat { min-height: 42px; }
+  .match .action-hint { font-size: 12px; gap: 3px; }
+  .match .action-hint b { padding-inline: 5px; font-size: 12px; }
+  .match .action-hint:has(button) .turn { position: absolute; clip-path: inset(50%); }
+  .match .skills header div { flex-wrap: nowrap; white-space: nowrap; }
+  .match .action-hint button { padding: 3px 5px; }
+  .match .move-log, .match .move-log h4 button, .match .move-log .view-record { min-height: 32px; }
+  .match .move-log .history p { padding-block: 3px; }
+  .match .skills header div { gap: 4px; font-size: 12px; }
+  .match .skills header h3 { font-size: 12px; }
+}
+
+@media (orientation: portrait) and (max-width: 960px) {
+  /* In timed games keep both clocks visible next to the room controls. */
+  .room:has(.battle) .game-head:has(.room-clocks):not(:has(.watch-badge)) { top: 0; flex-wrap: nowrap; gap: 3px; }
+  .room:has(.battle) .game-head:has(.room-clocks) h1:not(:has(.watch-badge)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .room:has(.battle) .game-head:not(:has(.watch-badge)) .room-clocks {
+    order: 0;
+    width: auto;
+    flex: 1;
+    max-width: 260px;
+    padding-bottom: 0;
+    gap: 2px;
+  }
+  .room:has(.battle) .game-head:not(:has(.watch-badge)) .room-clocks > div {
+    flex-direction: column;
+    font-size: 11px;
+    line-height: 1.15;
+    gap: 0;
+    padding: 1px 0;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+  .room:has(.battle) .room-clocks > div:not([data-active=true]) { background: var(--scene-panel); color: var(--scene-text); }
+  .room:has(.battle) .room-clocks [data-low=true] strong { color: #ffbc87; }
+  .match .tactics.classic-summary { margin-top: 0; gap: 0 10px; }
+  .match .classic-summary > div { padding-block: 4px; }
+  .match .classic-summary [data-wing] { display: flex; align-items: baseline; gap: 8px; border: 0; }
+  .match .classic-summary [data-wing] b { white-space: nowrap; font-size: 14px; }
+  .match .classic-summary p { margin: 0; font-size: clamp(12px,3.35vw,15px); }
+}
+@media (orientation: portrait) and (max-height: 625px) {
+  .match .classic-summary > div { padding-block: 2px; }
+  .room:has(.battle) .room-clocks strong { font-size: 15px; }
+}

@@ -112,7 +112,7 @@ export function RoomChat({ chat, withViewers, timed }: {
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade chat-shade" />
-      <Dialog.Content className="sheet paper chat-sheet" data-audio-controls
+      <Dialog.Content className="sheet ink-panel chat-sheet" data-audio-controls
         onOpenAutoFocus={event => { event.preventDefault(); log.current?.focus(); }}>
         <header>
           <Dialog.Title>房间聊天</Dialog.Title>

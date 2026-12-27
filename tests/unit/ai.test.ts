@@ -227,7 +227,7 @@ describe('本地 AI 对战', () => {
     expect(store().canUndoMove()).toBe(true);
     store().request('undo');
     expect(board()).toBe(opening);
-    expect(store().campaignLog).toEqual([]);
+    expect(store().actions).toEqual([]);
     expect(store().campaignUndosLeft).toBe(0);
     expect(store().play(red)).toBe(true);
     expect(store().playAi(board(), black)).toBe(true);
@@ -235,15 +235,15 @@ describe('本地 AI 对战', () => {
     expect(store().canUndoMove()).toBe(false);
     store().request('undo');
     expect(board()).toBe(before);
-    expect(store().campaignLog).toEqual([red, black]);
+    expect(store().actions).toEqual([red, black]);
     store().request('restart');
     expect(store().campaignUndosLeft).toBe(2);
-    expect(store().campaignLog).toEqual([]);
+    expect(store().actions).toEqual([]);
     expect(board().moveHistory).toEqual([]);
     expect(store().playAi(before, black)).toBe(false);
     store().startAiGame(settings);
     expect(store().play(red)).toBe(true);
-    expect(store().campaignLog).toEqual([]);
+    expect(store().actions).toEqual([red]);
   });
 
   it.each(bosses)('$id 镜像局可以用双方视角开局，武将和技能各自独立', ({ id }) => {
@@ -296,7 +296,7 @@ describe('本地 AI 对战', () => {
     expect(store().play({ type: 'skip' })).toBe(true);
     expect(store().playAi(board(), move(8, 0, 8, 1))).toBe(true);
     const before = board();
-    const log = store().campaignLog;
+    const log = store().actions;
     expect(store().play(move(2, 3, 2, 2))).toBe(true);
     expect(board().turnOwner).toBe(RED);
     const discard = chooseAction(board(), 'novice');
@@ -317,10 +317,10 @@ describe('本地 AI 对战', () => {
     expect(board()).toBe(before);
     if (campaign) {
       expect(log).toHaveLength(7);
-      expect(store().campaignLog).toEqual(log);
+      expect(store().actions).toEqual(log);
       expect(store().campaignUndosLeft).toBe(1);
       store().undoLastMove();
-      expect(store().campaignLog).toEqual(log.slice(0, 2));
+      expect(store().actions).toEqual(log.slice(0, 2));
       expect(store().campaignUndosLeft).toBe(0);
     }
   });

@@ -77,7 +77,7 @@ export function PlayerEmail({ initial, unsaved, close, bindOnly }: EmailProps) {
     {action === 'bind' && <p>验证后获赠「赤金玄玉」棋子，并保留「{name}」的进度和排名。可用验证码登录，密码选填。</p>}
     {action === 'password' && <p>请用当前档案绑定的邮箱接收验证码，再设置新密码。</p>}
     {login && <p>{hasProgress ? '登录不会合并游客成绩。建议先生成恢复码，保存当前进度。' :
-      '用已绑定的邮箱找回原有昵称、进度和排名。'}</p>}
+      '用已绑定的邮箱找回原有昵称、进度和排名。'}切换档案后只显示该档案的本机棋谱。未绑定或备份的游客档案可能无法找回。</p>}
     <input ref={address} aria-label="邮箱地址" placeholder="邮箱地址" type="email" autoComplete="username"
       autoCapitalize="none" spellCheck={false} required maxLength={254} readOnly={!!busy} value={email}
       onChange={event => { setEmail(event.target.value); setCode(''); setError(''); }} />

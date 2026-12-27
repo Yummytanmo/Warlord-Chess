@@ -1,5 +1,5 @@
 import type { PlayerColor } from '../../types/game';
-import type { GameAction, GameSnapshot } from '../../types/multiplayer';
+import type { GameSnapshot } from '../../types/multiplayer';
 
 export const bosses = [
   { id: 'xiangyu', style: '快攻', tactic: '兵马突袭，过河兵可连走' },
@@ -25,7 +25,7 @@ export interface AiSettings {
   heroId: string;
   color: PlayerColor;
 }
-export type BoardAction = Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>;
+export type { BoardAction } from '../../types/multiplayer';
 export interface SearchRequest {
   snapshot: GameSnapshot;
   difficulty: Difficulty;

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1560" width="1560" height="1560">
   <title>楚汉棋战 · 圆角方形</title>
-  <rect width="1560" height="1560" rx="340" fill="#122f2b"/>
+  <rect width="1560" height="1560" rx="340" fill="#11192e"/>
   <g fill="none" stroke="#b89756" stroke-width="8" stroke-linejoin="round">
     <path id="cross" d="M140 360 V140 H360 M182 296 V182 H296 V224 H224 V296 Z"/>
     <use href="#cross" transform="rotate(90 780 780)"/>
@@ -11,7 +11,7 @@
   <g transform="translate(155 155)">
     <circle cx="625" cy="625" r="610" fill="#bc9030"/>
     <circle cx="625" cy="625" r="596" fill="#fceccc"/>
-    <path fill="#ac2a1a" fill-rule="evenodd" d="M692 68
+    <path fill="#a72f2e" fill-rule="evenodd" d="M692 68
         C757 71 820 111 793 154
         C757 216 813 233 856 242
         C906 253 936 263 942 276
@@ -50,7 +50,7 @@
         C867 332 871 340 828 288 Z
         M868 411 Q922 382 1025 426
         L991 476 C949 445 918 425 868 411 Z"/>
-    <path fill="#113a34" fill-rule="evenodd" d="M1144 455
+    <path fill="#182c53" fill-rule="evenodd" d="M1144 455
         C1238 590 1148 821 950 841
         Q1129 905 1177 726
         C1194 932 902 1077 783 953

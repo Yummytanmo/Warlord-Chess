@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="710" viewBox="0 0 640 710">
+  <defs>
+    <!-- Bend the fine grain with a second, much broader field. Both are
+         deterministic so the same wood lies under every replay frame. -->
+    <filter id="grain" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".004 .009" numOctaves="2" seed="28" result="flow"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".004 .17" numOctaves="3" seed="17" result="fibres"/>
+      <feDisplacementMap in="fibres" in2="flow" xChannelSelector="R" yChannelSelector="G" scale="38"/>
+      <feColorMatrix values=".47 .10 0 0 .50
+                             .63 .16 0 0 .23
+                             .69 .19 0 0 .00
+                             0 0 0 0 1"/>
+    </filter>
+  </defs>
+  <rect width="640" height="710" filter="url(#grain)" opacity=".085"/>
+</svg>

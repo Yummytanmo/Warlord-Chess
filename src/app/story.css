@@ -1,0 +1,198 @@
+.sheet.story-sheet { --folio-half: 32rem; }
+.story-sheet .story-tabs { width: min(100%, 28rem); align-self: center; }
+.story-sheet .sheet-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.75rem, 2.4dvh, 2rem);
+  padding-block: clamp(.5rem, 2dvh, 1.5rem);
+}
+.story-themes, .story-route {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: .5rem .25rem;
+  color: var(--scene-sub);
+  text-align: center;
+}
+.story-themes button, .story-route button {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 44px;
+  gap: 4px;
+  font-size: clamp(.875rem, 2vw, 1.125rem);
+  font-weight: 600;
+  padding-block: .25rem;
+}
+.story-themes small, .story-route span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .8125rem;
+  font-weight: 400;
+}
+.story-route { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.story-route[data-puzzles=true] {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin-top: clamp(.625rem, 2.8dvh, 2.5rem);
+}
+.story-route span { font: 600 1.125rem Georgia, serif; }
+.story-route svg { width: 14px; height: 14px; }
+.story-route button[data-locked=true] { color: #a5b4ce; }
+.story-path button:is(:enabled:hover, [aria-pressed=true]) { color: var(--scene-gold); }
+.story-path button[aria-pressed=true]::before {
+  content: '';
+  position: absolute;
+  inset: -.625rem 0;
+  background: radial-gradient(ellipse,#ffcc6d2b, transparent 70%);
+}
+.story-scroll {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-height: 14rem;
+  padding: 1rem 4%;
+}
+.story-scroll .portrait {
+  width: min(54%, 45dvh);
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  mask-image: radial-gradient(ellipse 52% 50% at 55% 44%, black 45%, transparent 100%);
+}
+.story-scroll > div { width: 54%; text-shadow: 0 1px 7px #080f24; }
+.story-scroll small { color: var(--scene-gold); letter-spacing: .1em; }
+.story-scroll h3 {
+  font: 600 clamp(2rem,5vw,3.5rem)/1.25 var(--font-heading);
+  letter-spacing: .1em;
+  margin: .45rem 0 .75rem;
+}
+.story-scroll p { font-size: 1rem; line-height: 1.8; }
+.story-order { display: flex; align-items: flex-start; gap: .625rem; color: var(--scene-gold); }
+.story-order svg { margin-top: 3px; flex: none; }
+.story-rank { color: var(--scene-gold); margin-right: .625rem; }
+.story-order p, .story-sheet footer p { margin-top: 4px; color: var(--scene-sub); font-size: .875rem; }
+.story-sheet footer p { margin-right: auto; }
+.story-sheet .primary, .story-result .primary {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.game-head .chapter-title { font: 600 clamp(19px, 3.5dvh, 2rem)/1.25 var(--font-heading); letter-spacing: .1em; }
+.story-mission { width: 100%; font-size: .9375rem; color: var(--scene-sub); }
+.story-mission div, .story-mission button { display: flex; align-items: center; gap: .5rem; }
+.story-mission strong { white-space: nowrap; color: var(--scene-gold); margin-right: .25rem; }
+.story-mission button { white-space: nowrap; margin-left: auto; color: var(--scene-gold); min-height: 40px; }
+.story-mission p { padding: .25rem 0; color: var(--scene-text); line-height: 1.6; }
+.story-mission p button { display: inline-flex; margin-left: .75rem; }
+.story-result strong { color: var(--scene-gold); font: 600 1.5rem/1.35 var(--font-heading); }
+.story-result p { font-size: .9375rem; line-height: 1.6; color: var(--scene-sub); }
+.story-result .primary { background: var(--gold-stroke); color: var(--scene-ink); min-height: 44px; }
+@media (min-width: 961px) and (min-height: 621px) {
+  .match:has(.story-mission) { --recall-height: 40px; }
+  .match:has(.story-mission p) { --recall-height: 128px; }
+}
+@media (max-width: 960px), (max-height: 620px) {
+  .story-mission { position: relative; z-index: 3; font-size: 13px; }
+  .story-mission div, .story-mission button { gap: 3px; }
+  .story-mission button { min-height: 34px; }
+  .story-mission span { line-height: 1.3; }
+  .story-mission p {
+    position: absolute;
+    inset: 100% 0 auto;
+    padding: .5rem 1rem;
+    background: var(--scene-ink);
+    box-shadow: 0 8px 18px #03071680;
+  }
+  .match.finished:has(.story-result) .battle-commands {
+    display: flex;
+    grid-column: 2;
+    order: 3;
+    width: 100%;
+  }
+  .match.finished:has(.story-result) .match-tools { display: contents; }
+  .match.finished:has(.story-result) .match-tools button { gap: 4px; }
+  .match.finished .story-result { padding-block: 5px; gap: 2px; }
+  .story-result .primary { margin-top: 2px; }
+}
+@media (orientation: portrait) and (max-width: 960px) {
+  .game-head .chapter-title { font-size: clamp(19px, 5.65vw, 24px); }
+  /* Leave room for the objective above the board, even on short phones. */
+  .match:has(.story-mission) .board-frame {
+    --story-height: var(--free-height, calc(100dvh - var(--game-header) - var(--seat-height) -
+      var(--skill-height) - var(--strip) * 4 - var(--command-height) - 20px - env(safe-area-inset-bottom)));
+    width: min(100%, max(222px, (var(--story-height) - 34px) * 64 / 71));
+  }
+  .match:has(.story-result) .board-frame {
+    width: min(100%, max(200px, (100dvh - var(--game-header) - var(--seat-height) -
+      var(--strip) * 2 - 208px - env(safe-area-inset-bottom)) * 64 / 71));
+  }
+}
+@media (max-width: 720px) {
+  .story-scroll { padding-inline: 0; min-height: min(50vw, 15rem); }
+  .story-scroll > div { width: 58%; }
+  .story-scroll h3 { font-size: clamp(26px, 7vw, 36px); }
+  .story-scroll small { letter-spacing: .02em; }
+  .story-scroll p { font-size: 14px; line-height: 1.6; }
+  .story-order, .story-order p { font-size: 14px; }
+  .story-sheet footer p { font-size: 12px; }
+  .story-route { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .story-result p { font-size: 13px; }
+}
+@media (max-height: 700px) {
+  .story-sheet .sheet-body { gap: 8px; padding-block: 4px; }
+  .story-sheet .story-tabs { padding: 0; }
+  .story-route[data-puzzles=true] { margin-top: 6px; }
+  .story-route button, .story-themes button { font-size: 13px; }
+  .story-scroll { min-height: 140px; padding-block: 0; }
+  .story-scroll h3 { margin: .2rem 0; }
+  .story-scroll p { font-size: 13px; }
+  .story-order p { font-size: 12px; }
+}
+@media (orientation: portrait) and (max-width: 720px) and (min-height: 701px) {
+  .story-scroll { align-items: end; padding-block: 1.5rem; }
+  .story-scroll .portrait {
+    top: 0;
+    width: min(88%, 39dvh);
+    mask-image: radial-gradient(ellipse 52% 44% at 52% 42%, black 50%, transparent 100%);
+  }
+  .story-scroll > div { width: 93%; }
+  .story-scroll h3 { font-size: 2rem; }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .story-sheet .sheet-body { display: grid; grid-template-columns: 35% 1fr; gap: 5px 16px; padding-block: 0; }
+  .story-path { grid-row: span 2; align-self: center; }
+  .story-sheet .story-route, .story-themes { grid-template-columns: repeat(2,1fr); gap: 4px; }
+  .story-themes small { display: none; }
+  .story-sheet .story-route[data-puzzles=true] { grid-template-columns: 1fr; }
+  .story-route[data-puzzles=true] button { display: flex; align-items: center; gap: 12px; }
+  .story-path button { min-height: 30px; padding-block: 0; }
+  .story-route span { font-size: 13px; }
+  .story-scroll { min-height: 112px; padding-inline: 0; }
+  .story-scroll h3 { font-size: 22px; }
+  .story-scroll p { font-size: 12px; }
+  .story-order { font-size: 14px; }
+  .story-sheet footer { margin-top: 4px; }
+  .match .story-mission { grid-column: 2; order: 1; font-size: 12px; }
+  .story-mission button { min-height: 30px; }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  /* Share the opponent's collapsed row with the move log. */
+  .match:has(.story-mission):has(.opponent:not([open])) .move-log {
+    margin: -31px 128px 0 0;
+    gap: 2px;
+    border: 0;
+  }
+  .match:has(.story-mission):has(.opponent:not([open])):has(.army-markers) .move-log {
+    margin-left: 76px;
+  }
+  .match:has(.story-mission):has(.army-markers) .move-log[data-expanded=false] .history { display: none; }
+  .match:has(.story-mission):has(.army-markers) .move-log .view-record { font-size: 0; gap: 0; }
+  .match.finished .story-result { padding-block: 0; gap: 1px; }
+  .story-result strong { font-size: 18px; }
+  .story-result p { font-size: 12px; }
+  .match .story-result .primary { margin-top: 0; padding-block: 0; }
+  .match:has(.story-result) .move-log { margin-top: 0; }
+  .story-result .primary, .match.finished:has(.story-result) .match-tools button { min-height: 36px; }
+}

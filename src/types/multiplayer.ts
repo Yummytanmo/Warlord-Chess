@@ -17,6 +17,7 @@ export const requestNames = {
 export type RequestKind = keyof typeof requestNames;
 
 export type { GameAction };
+export type BoardAction = Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>;
 
 export interface RoomSettings {
   mode?: GameMode;
@@ -37,6 +38,8 @@ export type GameSnapshot = Omit<GameState, 'board' | 'players'> & {
 
 export interface RoomView {
   roundKey?: string;
+  // The current round's accepted board actions. Older servers omit this field.
+  actions?: BoardAction[];
   lobby?: boolean;
   allowSpectators?: boolean;
   clock?: Clock;

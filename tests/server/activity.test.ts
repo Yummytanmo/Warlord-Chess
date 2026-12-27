@@ -79,6 +79,17 @@ it('counts only a first human action, preserves a match through undo, and alloca
   expect(emit.mock.calls[2][1].id).not.toBe(first.id);
 });
 
+it('战役只记录活跃，返回武将闯关后照常记录对局', () => {
+  const emit = track();
+  get().startChapter(0);
+  expect(get().play({ type: 'move', from: { x: 0, y: 5 }, to: { x: 0, y: 0 } })).toBe(true);
+  get().surrender();
+  expect(emit.mock.calls).toEqual([[true]]);
+  get().startAiGame({ ...ai, campaign: true });
+  expect(get().play(pawn)).toBe(true);
+  expect(emit.mock.calls[1][1]).toMatchObject({ mode: 'campaign', moves: 1 });
+});
+
 it('ignores an unanswered AI opening and a surrender before any human action', () => {
   const emit = track();
   get().startAiGame({ ...ai, color: PlayerColor.BLACK });

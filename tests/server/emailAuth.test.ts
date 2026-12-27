@@ -64,6 +64,8 @@ it('绑定必须验证邮箱，允许选设密码，之后通过密码或验证�
     expect(result).toMatchObject({ name: bind.name, emailBound: true });
     if (!('key' in result) || !('key' in profile)) throw Error('缺少设备身份');
     expect(result.key).not.toBe(profile.key);
+    expect(profile.libraryId).toMatch(/^[0-9a-f]{32}$/);
+    expect(result.libraryId).toBe(profile.libraryId);
     for (const secret of [email, user.id, newPassword, 'test-token']) expect(JSON.stringify(result)).not.toContain(secret);
   }
   expect(calls.some(c => c.path === 'token?grant_type=password')).toBe(true);

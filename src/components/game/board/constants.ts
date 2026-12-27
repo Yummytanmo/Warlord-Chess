@@ -1,8 +1,4 @@
-import { PieceType, PlayerColor } from '@/types/game';
-
-/**
- * Visual constants for the Konva-based board
- */
+export { pieceText } from '@/lib/pieceText';
 
 // Board dimensions (in grid units)
 export const BOARD_COLS = 9;
@@ -17,10 +13,9 @@ export const BOARD_WIDTH = (BOARD_COLS - 1) * GRID_SIZE + BOARD_PADDING * 2;
 export const BOARD_HEIGHT = (BOARD_ROWS - 1) * GRID_SIZE + BOARD_PADDING * 2;
 
 export const COLORS = {
-  background: '#f5deb3', gridLine: '#794927', riverText: '#633617',
-  red: '#ac2519', black: '#202d2c', selection: '#c46b0c', validMove: '#227764',
+  gridLine: '#6a5a49',
+  red: '#a32932', black: '#202b40', selection: '#a14d26', validMove: '#2d5498',
 };
-export const PIECE_CONFIG = { fontFamily: 'Brush, KaiTi, serif' };
 
 // Grid configuration
 export const GRID_CONFIG = {
@@ -35,12 +30,6 @@ export const GRID_CONFIG = {
     { from: { x: 3, y: 7 }, to: { x: 5, y: 9 } },
     { from: { x: 5, y: 7 }, to: { x: 3, y: 9 } },
   ],
-};
-
-// Layer names for organization
-export const LAYER_NAMES = {
-  background: 'background-layer',
-  highlights: 'highlights-layer',
 };
 
 /**
@@ -87,16 +76,3 @@ export function getDisplayPos(x: number, y: number, flip: boolean): { x: number;
   }
   return { x, y };
 }
-
-export const pieceText = (type: PieceType, color: PlayerColor): string => {
-  const pieceNames = {
-    [PieceType.KING]: color === PlayerColor.RED ? '帅' : '将',
-    [PieceType.ADVISOR]: color === PlayerColor.RED ? '仕' : '士',
-    [PieceType.ELEPHANT]: color === PlayerColor.RED ? '相' : '象',
-    [PieceType.HORSE]: '马',
-    [PieceType.CHARIOT]: '车',
-    [PieceType.CANNON]: '炮',
-    [PieceType.PAWN]: color === PlayerColor.RED ? '兵' : '卒',
-  };
-  return pieceNames[type];
-};

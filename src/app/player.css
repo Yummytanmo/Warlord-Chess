@@ -1,0 +1,160 @@
+.sheet-shade.player-shade { z-index: 24; }
+.sheet.player-sheet { --folio-half: 33rem; z-index: 25; }
+.player-sheet .mode-tabs { align-self: center; width: min(100%, 28rem); }
+.player-sheet .sheet-body { flex: 1; padding-top: clamp(.75rem, 3dvh, 2.5rem); }
+.profile-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: clamp(.75rem, 2dvh, 1.5rem);
+  width: min(100%, 34rem);
+  margin: auto;
+}
+.profile-identity {
+  --mark: clamp(4rem, 10dvh, 6.5rem);
+  --gap: 1rem;
+  padding-block: .625rem;
+  position: relative;
+  isolation: isolate;
+}
+.profile-identity::before {
+  content: '';
+  position: absolute;
+  inset: -12% 0;
+  z-index: -1;
+  background: linear-gradient(105deg, #0f2355cb, #1c3252a8), url('/art/river.webp') right bottom / cover no-repeat;
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, black 30%, transparent);
+  pointer-events: none;
+}
+.profile-edit { display: flex; gap: var(--gap); align-items: center; }
+.player-mark { width: var(--mark); flex: none; cursor: text; }
+.player-mark > :is(.portrait,img) { border-radius: 50%; }
+.player-mark > .portrait, .player-mark > img { box-shadow: 0 0 0 2px #f3d499ba, 0 0 30px #ffbd5b33; }
+.profile-edit > div:not(.player-mark) { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.profile-edit div label { display: flex; align-items: center; gap: .625rem; color: var(--scene-gold); cursor: text; font-size: .8125rem; }
+.profile-edit input {
+  min-width: 0;
+  font-size: clamp(1.375rem, 4vw, 1.75rem);
+  font-weight: 600;
+  background: transparent;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+.profile-edit input:focus { outline: 0; color: var(--scene-gold); }
+.profile-edit:focus-within label { color: white; }
+.player-sheet .profile-edit .primary { padding-inline: .75rem; }
+.profile-note, .rank-rule, .player-access p, .profile-total > p { font-size: .8125rem; color: var(--scene-sub); line-height: 1.65; }
+.profile-identity .profile-note { margin: .2rem 0 0 calc(var(--mark) + var(--gap)); }
+/* Keep the current profile and clear count visible when switching or recovering a player. */
+.profile-home:has(.player-access :is(form,.backup-token)) :is(.profile-total > :not(h3),.battle-summary,.gift-row) { display: none; }
+.profile-total h3, .battle-summary summary, .rank-rule summary, .access-summary, .rank-filter, .rank-filter label,
+.player-sheet .player-access button, .rank-filter button, .sync-retry {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+}
+.profile-total h3, .battle-summary summary, .access-summary { font-weight: 600; }
+.battle-summary summary, .rank-rule summary { cursor: pointer; list-style: none; }
+.player-sheet summary::-webkit-details-marker { display: none; }
+.player-sheet summary:hover, .player-sheet button:not(.primary):enabled:hover { color: var(--scene-gold); }
+.player-sheet details[open] > summary > svg:last-child { transform: rotate(180deg); }
+.profile-total h3 > svg, .battle-summary summary svg, .profile-total strong { color: var(--scene-gold); }
+.profile-total h3 span, .battle-summary summary span {
+  margin-left: auto;
+  color: var(--scene-sub);
+  font-size: .875rem;
+  font-weight: 400;
+}
+.profile-total strong { font: 600 1.25rem/1.2 Georgia, serif; }
+.hero-totals { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: clamp(4px, 1.6vw, .75rem); margin-top: .5rem; }
+.hero-totals button { display: grid; gap: .375rem; }
+.hero-totals .portrait { border-radius: 50%; width: 100%; }
+.hero-totals .hero-arc { display: grid; padding: 2px; border-radius: 50%; }
+.hero-totals .brush { font-size: clamp(.9375rem, 4.1vw, 1.25rem); }
+.hero-totals small { font-size: .75rem; color: var(--scene-sub); }
+.hero-totals [aria-expanded=true] { color: var(--scene-gold); }
+.hero-totals [aria-expanded=true] .hero-arc { box-shadow: 0 0 0 1px, 0 0 1.25rem #fad28f45; }
+.profile-total > p { text-align: center; margin: .625rem 0; font-size: .75rem; }
+.battle-summary, .player-access { font-size: .9375rem; }
+.battle-summary p { margin-block: 10px; font-size: .8125rem; line-height: 1.7; }
+.player-access p { margin-block: .25rem .625rem; }
+.access-summary { justify-content: space-between; }
+.access-summary button, .player-access .email-action, .email-code button, .rank-filter button { color: var(--scene-gold); }
+.access-summary button, .rank-filter button, .email-code button { font-size: .875rem; font-weight: 500; }
+.access-options { display: flex; gap: .5rem; align-items: center; }
+.access-options button { flex: 1; justify-content: center; font-size: .875rem; white-space: nowrap; }
+.access-options button:not(.primary,.email-action) { color: var(--black-side); }
+.player-access svg { width: 1rem; height: 1rem; }
+.player-access input {
+  width: 100%;
+  font-size: 1rem;
+  padding: .625rem .75rem;
+  margin-block: .375rem;
+  border-radius: .5rem;
+  background: #0911237a;
+  color: var(--scene-text);
+}
+.player-access :disabled { opacity: .5; }
+.player-access input::placeholder { color: var(--scene-sub); }
+.player-access .backup-token { font: 600 clamp(.75rem, 3.85vw, 1.0625rem)/1.5 monospace; text-align: center; }
+.email-code { display: flex; gap: .625rem; align-items: center; }
+.email-code input { min-width: 0; }
+.email-code button { flex: none; }
+.sync-retry { color: var(--red-side); font-size: .875rem; }
+.leaderboard { max-width: 36rem; margin: auto; }
+.rank-filter { justify-content: space-between; font-size: .875rem; }
+.rank-filter label { color: var(--scene-sub); }
+.rank-filter select { color: var(--scene-gold); background: transparent; font-size: 1rem; min-height: 44px; cursor: pointer; }
+.rank-filter option { background: var(--scene-ink); }
+.my-rank {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: clamp(.625rem, 3vw, 2rem);
+  margin-block: 1rem;
+  padding-block: 1rem;
+  background: radial-gradient(ellipse at center, #83acff25, transparent 72%);
+}
+.my-rank > span { min-width: 0; display: grid; gap: .2rem; }
+.my-rank > span:not(:first-of-type) { text-align: center; color: var(--scene-gold); }
+.my-rank strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-rank small { color: var(--scene-sub); font-size: .8125rem; }
+.my-rank svg { width: 2.5rem; height: auto; color: var(--scene-gold); }
+.rank-rule summary { width: fit-content; color: var(--black-side); }
+.rank-table { width: 100%; margin-top: .75rem; text-align: center; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.rank-table :is(th,td) { padding: .5rem .25rem; overflow-wrap: anywhere; }
+.rank-table th { font-weight: 500; color: var(--scene-sub); }
+.rank-table caption { color: var(--scene-gold); padding: .625rem; }
+.rank-table td svg { margin: auto; color: var(--scene-sub); }
+.leaderboard td:nth-child(2) { width: 44%; }
+.leaderboard tbody tr:nth-child(-n + 3) td:first-child, .leaderboard td svg { color: var(--scene-gold); }
+.rank-table tr[data-mine=true] { background: radial-gradient(ellipse, #7cabff2e, transparent 74%); color: var(--black-side); font-weight: 600; }
+.rank-table small { margin-left: 5px; color: var(--scene-gold); }
+.rank-empty { text-align: center; padding-block: 5dvh; color: var(--scene-sub); }
+@media (min-width: 940px) {
+  .player-sheet .sheet-body { padding-top: min(8dvh, 5rem); }
+  .profile-home {
+    width: 100%;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.35fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 2rem 4rem;
+    align-items: start;
+  }
+  .profile-stats { grid-area: 1 / 2 / 4; }
+  .profile-home:has(.player-access :is(form,.backup-token)) { display: block; max-width: 26rem; }
+  .profile-account { margin-top: 1rem; }
+  .access-options button { gap: 4px; }
+  .battle-summary summary { min-height: 3.625rem; }
+  .hero-totals { margin-top: 1rem; }
+}
+@media (max-width: 390px) {
+  .profile-home { gap: .75rem; }
+  .profile-identity { --gap: .75rem; --mark: 3.75rem; }
+  .access-options { gap: .25rem; }
+  .access-options button { font-size: .8125rem; gap: 4px; }
+  .battle-summary summary { font-size: .875rem; gap: 5px; }
+  .battle-summary summary span { font-size: .8125rem; }
+  .my-rank { gap: .5rem; font-size: .875rem; }
+  .my-rank svg { width: 1.75rem; }
+}

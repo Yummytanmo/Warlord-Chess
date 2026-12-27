@@ -34,8 +34,9 @@ export function observePlay(emit: (played: boolean, match?: LocalMatch) => void)
     const firstToday = acted && (lastPlayDay !== day() || lastKey !== key);
     if (firstToday) { lastPlayDay = day(); lastKey = key; }
     const finished = game.gamePhase === GamePhase.GAME_OVER;
-    // Online results come exclusively from the server's committed room snapshot.
-    if (next.isOnline || (round ? !finished : !acted)) {
+    // The server reports online results. Story puzzles and drills count as
+    // activity but must not enter the regular AI or campaign match totals.
+    if (next.isOnline || next.chapter || (round ? !finished : !acted)) {
       if (firstToday) emit(true);
       return;
     }

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameManager } from '@/lib/gameManager';
-import { GamePhase, PieceType as P, PlayerColor, type GameState, type Move } from '@/types/game';
+import { GamePhase, PieceType as P, PlayerColor, type GameState } from '@/types/game';
 import { kingCapture, undoable } from '@/lib/kingCapture';
-import { quietMoves } from '@/lib/classic';
 import { checkCue } from '@/components/game/board/CheckEffect';
 import { checkAttacker, checkTheme } from '@/effects/checkCue';
 import { gameSounds } from '@/audio/gameAudio';
@@ -109,15 +108,17 @@ describe('经典象棋', () => {
     }
   });
 
-  it('吃掉最后的攻子后双方只有将帅士象判和', () => {
+  it('吃掉最后的攻子后仍可继续走将帅士象', () => {
     const before = position([red, P.KING, 4, 9], [black, P.KING, 3, 0], [red, P.ADVISOR, 3, 9],
       [black, P.ELEPHANT, 2, 0], [black, P.HORSE, 4, 8]);
     const after = play(before, [3, 9], [4, 8]);
-    expect(after).toMatchObject({ gamePhase: GamePhase.GAME_OVER, endReason: '双方无攻子' });
-    expect(after.winner).toBeUndefined();
+    expect(after.moveHistory[0].capturedPiece?.type).toBe(P.HORSE);
+    expect(after.gamePhase).toBe(GamePhase.PLAYING);
+    expect(after.endReason).toBeUndefined();
+    expect(play(after, [3, 0], [3, 1]).currentPlayer).toBe(red);
   });
 
-  it('还原快照后仍能判循环，单方长将判负，普通往复判和', () => {
+  it('还原快照后单方长将仍判负，普通往复三次后继续行棋', () => {
     for (const checking of [false, true]) {
       let state = position([red, P.KING, 5, 9], [black, P.KING, 4, 0],
         [red, P.CHARIOT, checking ? 3 : 0, 4]);
@@ -130,24 +131,28 @@ describe('经典象棋', () => {
         expect(state.gamePhase).toBe(GamePhase.PLAYING);
         state = play(state, [3, 0], [4, 0]);
       }
-      expect(state.gamePhase).toBe(GamePhase.GAME_OVER);
-      expect(state.winner).toBe(checking ? black : undefined);
-      expect(state.endReason).toBe(checking ? '红方长将' : '连续三次循环');
+      if (checking) {
+        expect(state).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: black, endReason: '红方长将' });
+      } else {
+        expect(state.gamePhase).toBe(GamePhase.PLAYING);
+        expect(state.endReason).toBeUndefined();
+        expect(play(state, [0, 4], [0, 3]).currentPlayer).toBe(black);
+      }
     }
   });
 
-  it('吃子重置自然限着，超过武将模式 200 手仍可行棋，120 手未吃子判和', () => {
-    const state = game.createNewGame('classic');
-    const pawn = state.players[0].pieces.at(-1)!;
-    const step = (i: number): Move => ({ piece: pawn, from: { x: i % 7, y: i % 9 },
-      to: { x: i % 7, y: i % 9 + 1 }, timestamp: i });
-    state.moveHistory = Array.from({ length: 202 }, (_, i) => step(i));
-    state.moveHistory[82].capturedPiece = state.players[1].pieces.at(-1);
-    expect(quietMoves(state.moveHistory)).toBe(119);
-    expect(game.checkGameEnd(state).isGameOver).toBe(false);
-    const end = play(state, [0, 6], [0, 5]);
-    expect(end.endReason).toBe('连续 60 回合未吃子');
-    expect(quietMoves(play(state, [1, 7], [1, 0]).moveHistory)).toBe(0);
+  it('连续 120 手未吃子仍可行棋，超过武将模式 200 手也不判和', () => {
+    let state = game.createNewGame('classic');
+    for (let i = 0; i < 50; i++) {
+      state = play(state, [1, 9], [2, 7]);
+      state = play(state, [1, 0], [2, 2]);
+      state = play(state, [2, 7], [1, 9]);
+      state = play(state, [2, 2], [1, 0]);
+      expect(state.gamePhase).toBe(GamePhase.PLAYING);
+    }
+    expect(state.moveHistory).toHaveLength(200);
+    expect(state.moveHistory.some(move => move.capturedPiece)).toBe(false);
+    expect(play(state, [0, 6], [0, 5]).gamePhase).toBe(GamePhase.PLAYING);
   });
 
   it('双方沿用将军语音与特效主题，悔棋不重播', () => {

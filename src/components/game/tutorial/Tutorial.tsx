@@ -1,22 +1,23 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, Clock3, FileText, Search, X } from 'lucide-react';
-import skillsPdf from '../../../../docs/楚汉棋战-武将技能规则.pdf?url';
+import { BookOpen, Clock3, Search, X } from 'lucide-react';
 import './tutorial.css';
 
 const Handbook = lazy(() => import('./Handbook'));
 
-export function Tutorial({ shortcut = false, timed = false }: { shortcut?: boolean; timed?: boolean }) {
+export function Tutorial({ shortcut = false, timed = false, children }: {
+  shortcut?: boolean; timed?: boolean; children?: ReactNode;
+}) {
   const [query, setQuery] = useState('');
   return <Dialog.Root onOpenChange={() => setQuery('')}>
     <Dialog.Trigger className="tutorial-trigger" title="游戏教程">
-      <BookOpen size={17} /><span>{shortcut ? '玩法说明' : '教程'}</span>
+      {children ?? <><BookOpen size={17} /><span>{shortcut ? '玩法说明' : '教程'}</span></>}
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade" />
-      <Dialog.Content className="paper sheet tutorial">
+      <Dialog.Content className="sheet scene-backdrop folio tutorial">
         <header>
-          <Dialog.Title>游戏教程</Dialog.Title>
+          <Dialog.Title className="brush">游戏教程</Dialog.Title>
           <label className="tutorial-search">
             <Search size={16} />
             <input type="search" aria-label="搜索教程" placeholder="搜武将、技能或规则" value={query}
@@ -30,14 +31,6 @@ export function Tutorial({ shortcut = false, timed = false }: { shortcut?: boole
         <Suspense fallback={<p role="status" className="tutorial-body">正在打开教程…</p>}>
           <Handbook query={query.trim()} clearSearch={() => setQuery('')} />
         </Suspense>
-        <footer>
-          <a href="/guide-v0.4.pdf" target="_blank" rel="noopener noreferrer" aria-label="查看图文玩法指南（PDF）">
-            <FileText size={16} />玩法指南 PDF
-          </a>
-          <a href={skillsPdf} target="_blank" rel="noopener noreferrer" aria-label="查看武将技能规则（PDF）">
-            <FileText size={16} />技能规则 PDF
-          </a>
-        </footer>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

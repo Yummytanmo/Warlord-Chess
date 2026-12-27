@@ -1,4 +1,40 @@
-.chess-board { position: relative; touch-action: manipulation; isolation: isolate; }
+.chess-board {
+  position: relative;
+  touch-action: manipulation;
+  isolation: isolate;
+  container-type: inline-size;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at 45% 34%, #fffcf35c, transparent 72%),
+    url('./maple.svg') center / 100% 100% no-repeat,
+    linear-gradient(135deg, #cfc0a6, #e2d5bd 45%, #d7c8b0 85%, #cbbc9f);
+  box-shadow: inset 0 1px 6px #51432f55;
+}
+.board-grid, .board-highlights {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.board-river {
+  position: absolute;
+  inset: 50% 6.25% auto;
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  color: #564938;
+  font: 400 6.5625cqw/1 var(--font-brush);
+  pointer-events: none;
+}
+.board-river svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 21cqw;
+}
 .piece-layer {
   position: absolute;
   width: 100%;
@@ -8,6 +44,7 @@
   container-type: inline-size;
 }
 .stone-cell {
+  --engraving-size: 110%;
   position: absolute;
   top: 0;
   left: 0;
@@ -20,22 +57,40 @@
   display: grid;
   place-items: center;
   position: relative;
-  width: 85%;
+  width: 91%;
   aspect-ratio: 1;
   border-radius: 50%;
-  font: 400 5.625cqw/1 Brush, KaiTi, serif;
-  background: linear-gradient(145deg, #fffbed 10%, #ffe6b3 55%, #d5964d 96%);
-  box-shadow: inset 0 0 0 .05em #764724, inset 0 .1em .08em #fff9dfaa,
-    0 .085em #8b4e20, 0 .14em .15em #3c210c77;
-  text-shadow: 0 .025em #fff9df;
+  font: 400 5.625cqw/1 var(--font-brush);
+  /* Each material covers the same rounded face and shoulder. */
+  background: #f7c585 url('./boxwood.webp') center / cover;
+  --letter: #352e2a;
+  --stone-rim: inset 0 0 .024em #60341169, inset 0 -.022em .047em #733c1945;
+  box-shadow: var(--stone-rim), .012em .035em .046em #44240782,
+    .09em .145em .14em -.018em #43271085, .17em .23em .25em -.055em #43250e50;
 }
+.stone:where([data-side=red]) { --letter: #912c1c; }
+/* The engraving sits above the centre, leaving the near edge in view. */
 .stone::before {
   content: '';
   position: absolute;
-  inset: 8%;
-  box-shadow: inset 0 0 0 max(1px, .05em) currentColor;
-  border-radius: inherit;
+  inset: 5.6% 10.5% 18%;
+  border-radius: 50%;
+  color: var(--letter);
+  color: color-mix(in srgb, var(--letter) 86%, #b57135);
+  box-shadow: 0 .012em .01em #fff3c3ad, inset 0 0 0 max(.86px, .041em) currentColor,
+    inset 0 .054em .017em #97542655;
 }
+.stone-glyph {
+  color: var(--letter);
+  position: relative;
+  top: -4.5%;
+  font-size: var(--engraving-size, 100%);
+  scale: 1 .86;
+  -webkit-text-stroke: .019em;
+  text-shadow: 0 -.014em .014em #5d2b17a6, 0 .021em .014em #fff1c1;
+}
+/* Leave clearance for the long lower-right stroke of 炮. */
+.stone-glyph:where([data-type=cannon]) { scale: .92 .8; }
 .chengye-mark, .resting-mark {
   position: absolute;
   top: -5%;
@@ -46,9 +101,9 @@
   aspect-ratio: 1;
   border: max(1px, .22cqw) solid #ffdf9a;
   border-radius: 50%;
-  background: #165247;
+  background: #263e6d;
   color: #fff2c6;
-  font: 600 max(10px, 2.5cqw)/1 KaiTi, serif;
+  font: 600 max(10px, 2.5cqw)/1 var(--font-heading);
   text-shadow: none;
 }
 .resting-mark {
@@ -56,54 +111,41 @@
   right: -10%;
   width: max(14px, 45%);
   background: #693045;
-  font: 600 max(10px, 2.75cqw)/1 sans-serif;
+  font: 600 max(10px, 2.75cqw)/1 var(--font-ui);
 }
 .stone.selected {
-  background: linear-gradient(145deg, #fff9d8, #ffda7a 60%, #df9133);
+  --stone-rim: inset 0 0 0 .032em #ffeca0, inset 0 0 .21em .065em #ffbb24c9;
+  box-shadow: var(--stone-rim), .06em .18em .15em #41220882, .15em .27em .24em #562a0847;
   transform: translateY(-5%) scale(1.035);
 }
-/* Inlay and brass rim scale with the glyph, from the small gift badge to the board. */
+.stone.selected::before {
+  background: #fff1a880;
+}
+/* Only the material, inlay and lettering change when a side equips jade. */
 :where([data-red-skin=jade]) .stone[data-side=red] {
-  --lacquer: #df5232, #ad2318 52%, #650e12 83%, #350907;
-  --letter: #ffedaf;
+  background: #92222b url('./jade-red.webp') center / cover;
+  --letter: #ffebc3;
 }
 :where([data-black-skin=jade]) .stone[data-side=black] {
-  --lacquer: #23655f, #0c3a39 48%, #071e25 80%, #030d14;
-  --letter: #fff1c7;
-}
-:where([data-red-skin=jade]) .stone[data-side=red],
-:where([data-black-skin=jade]) .stone[data-side=black] {
-  background:
-    conic-gradient(from -45deg, #fff6be, #c47d2c 10%, #ffe899 19%, #96511e 31%, #fff0ae 47%,
-      #ba6920 57%, #f8c660 74%, #ffe5a1 81%, #884316 89%, #fff6be);
-  background-clip: padding-box;
-  box-shadow: inset 0 0 0 max(.7px, .023em) #532a12, inset 0 .036em .02em #fff9cf,
-    0 .04em #c58b43, 0 .088em #51250e, 0 .14em .15em #2b1209a8;
-}
-.stone-glyph {
-  color: var(--letter, inherit);
-  position: relative;
+  background: #1b2e52 url('./jade-blue.webp') center / cover;
+  --letter: #fff0cd;
 }
 :where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]) .stone-glyph {
-  text-shadow: 0 -.018em #fffbe6, 0 .025em #b2722f, 0 .05em .045em #190704;
+  text-shadow: 0 -.012em #fff9df, 0 .018em #ba8043, 0 .037em .035em #1d1009ac;
 }
 :where([data-red-skin=jade]) .stone[data-side=red]::before,
 :where([data-black-skin=jade]) .stone[data-side=black]::before {
-  inset: 5.5%;
-  box-shadow: inset 0 0 0 .02em #48220d, 0 0 0 .012em #ffe695;
-  background:
-    url('./inlay.svg') center / 108% no-repeat,
-    radial-gradient(circle, transparent 60%, #ffdf9399 61%, #36190ed4 63%, transparent 66%),
-    radial-gradient(ellipse 44% 22% at 40% 11%, #fffed04a, transparent),
-    radial-gradient(circle at 36% 27%, var(--lacquer));
+  background: url('./inlay.svg') center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 .045em #30120d96;
 }
 :where([data-red-skin=jade] .stone[data-side=red], [data-black-skin=jade] .stone[data-side=black]).selected {
   outline: max(1px, .055em) solid #fff5bd;
   filter: brightness(1.16);
 }
 .stone.target {
-  outline: max(2.5px, .72cqw) solid #10745a;
-  box-shadow: inset 0 0 0 .38cqw #ecfff2, 0 0 0 .94cqw #eaffc8, 0 .55cqw 1.1cqw #145044;
+  outline: max(2px, .72cqw) solid #2d5498;
+  outline-offset: .28cqw;
+  box-shadow: var(--stone-rim), 0 0 0 1.22cqw #fffae0, 0 .55cqw 1.1cqw #172b53a8;
 }
 .stone.checked::after, .impact::after {
   content: '';
@@ -119,7 +161,7 @@
 .impact { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .stone-cell { transition: translate var(--travel) cubic-bezier(.24,.68,.28,1); }
-  .piece-layer .stone { transition: transform 110ms ease-out; animation: stone-appear 175ms ease-out; }
+  .piece-layer .stone { transition: transform 110ms ease-out; }
   .stone.checked::after { animation: check-ring 550ms ease-out 2; }
   .impact { display: grid; }
   .impact::after {
@@ -135,15 +177,11 @@
   }
   .capture .stone { animation: capture 115ms 65ms ease-in both; }
   .skill-impact::after {
-    border: .5cqw solid #afffe5;
-    box-shadow: 0 0 1.1cqw #116a51, inset 0 0 1cqw #218471;
+    border: .5cqw solid #d9e9ff;
+    box-shadow: 0 0 1.1cqw #294d91, inset 0 0 1cqw #416ab7;
     animation-duration: 380ms;
     animation-delay: 65ms;
   }
-}
-@keyframes stone-appear {
-  from { transform: scale(.75); opacity: 0; }
-  75% { transform: scale(1.045); }
 }
 @keyframes capture {
   from { transform: scale(1); opacity: 1; }

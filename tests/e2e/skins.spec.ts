@@ -20,6 +20,7 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
     return route.fulfill({ json: { key, name: '赤壁客', progress: {}, emailBound: bound, backedUp: false, pieceSkin } });
   });
   await page.goto('/');
+  await button(page, '公告与反馈').click();
   await page.locator('.bulletin .gift-row').click();
   await expect(button(page, '绑定邮箱领棋子')).toBeInViewport({ ratio: 1 });
   await button(page, '预览兵 / 卒').click();
@@ -35,7 +36,6 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
   await button(page, '使用「赤金玄玉」').click();
   await expect(button(page, '正在使用')).toBeDisabled();
   await button(page, '关闭').click();
-  await page.getByRole('checkbox', { name: '不再提醒' }).check();
   await button(page, '知道了').click();
   await page.reload();
   await expect(button(page, '玩家档案')).toBeVisible();
@@ -46,6 +46,15 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
   await button(page, '开始游戏').click();
   await expect(page.locator('[data-red-skin=jade] .stone[data-side=red]')).toHaveCount(16);
   await expect(page.locator('[data-black-skin=jade] .stone[data-side=black]')).toHaveCount(16);
+  await page.reload();
+  for (const name of ['同屏对弈', '经典象棋', '开始游戏']) await button(page, name).click();
+  for (const side of ['red', 'black']) {
+    const match = page.locator(`.match[data-${side}-skin=jade]`);
+    const stones = match.locator(`.chess-board .stone[data-side=${side}]`);
+    await expect(stones).toHaveCount(16);
+    const material = await stones.first().evaluate(el => getComputedStyle(el).backgroundImage);
+    await expect(match.locator(`.side-stone .stone[data-side=${side}]`)).toHaveCSS('background-image', material);
+  }
   await page.reload();
   await button(page, '玩家档案').click();
   await button(page, '棋子外观').click();
@@ -66,8 +75,11 @@ test('已有账号从注册礼直接登录可使用赠礼，切换游客后重�
   await openHome(page);
   const stamp = page.locator('.preview-stamp');
   if (await stamp.count()) {
+    await expect(stamp).toBeInViewport({ ratio: 1 });
+    await expect(button(page, '注册礼')).toBeInViewport({ ratio: 1 });
     const box = (await stamp.boundingBox())!;
-    expect((await button(page, '注册礼').boundingBox())!.x).toBeGreaterThan(box.x + box.width);
+    const gift = (await button(page, '注册礼').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(gift.x + gift.width);
   }
   await button(page, '注册礼').click();
   await button(page, '已有账号登录').click();

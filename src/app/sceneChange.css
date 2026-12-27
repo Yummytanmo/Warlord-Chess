@@ -1,0 +1,61 @@
+/* Full-screen setup already covers the landscape. No background blur is needed. */
+.setup-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: var(--scene-ink);
+}
+.primary.duel-start:enabled:active, .modes .banner:active, [data-capturing] .duel-start:enabled {
+  filter: brightness(1.2);
+  transition-duration: 45ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The centre opens first, keeping outgoing text off the new board. */
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root) { background: var(--scene-ink); animation-duration: 240ms; }
+  ::view-transition-old(root) {
+    mix-blend-mode: normal;
+    animation: scene-leave 145ms ease-out both;
+  }
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: scene-arrive 240ms cubic-bezier(.32,.72,.27,1) both;
+  }
+
+  /* Radix keeps the previous scene mounted through its exit animation. */
+  :is(.draft, .ai-setup, .muster-screen, .setup-shade)[data-state=open] {
+    animation: shade-in 185ms ease-out;
+  }
+  :is(.draft, .ai-setup, .muster-screen, .setup-shade)[data-state=closed] {
+    animation: setup-leave 130ms ease-in both;
+  }
+  :is(.draft, .ai-setup)[data-state=open] .duel-head,
+  .muster-screen[data-state=open] .muster, .prebattle > .muster {
+    animation: setup-arrive 225ms ease-out;
+  }
+
+  /* The board is one layer. Never displace its hit targets during entry. */
+  /* A sliding seat must not widen the mobile viewport and abort the snapshot. */
+  .battle { overflow-x: clip; }
+  .battle > .match, .battle > .board-loading, .replay-stage .board-frame {
+    animation: board-arrive 220ms ease-out;
+  }
+  .match .seat { animation: wing-arrive 265ms cubic-bezier(.18,.76,.23,1); }
+  .match .seat[data-wing=red] { --from-side: -16px; }
+  .match .seat[data-wing=black] { --from-side: 16px; }
+
+  :root[data-scene-motion=off] :is(.draft, .ai-setup, .muster-screen, .setup-shade,
+    .duel-head, .muster, .match, .board-loading, .replay-stage .board-frame, .match .seat) {
+    animation-duration: 0s;
+  }
+}
+@keyframes scene-leave { to { opacity: 0; transform: scale(1.018); } }
+@keyframes scene-arrive {
+  from { clip-path: inset(0 50%); }
+  to { clip-path: inset(0 0); }
+}
+@keyframes setup-leave { to { opacity: 0; } }
+@keyframes setup-arrive { from { opacity: .25; translate: 0 -8px; } }
+@keyframes board-arrive { from { opacity: .28; } }
+@keyframes wing-arrive { from { translate: var(--from-side) 0; opacity: .25; } }

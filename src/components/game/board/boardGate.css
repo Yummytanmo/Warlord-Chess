@@ -1,0 +1,68 @@
+.battle.scene-backdrop:has(> .board-loading), .room:has(.board-loading), .sheet.folio:has(> .board-loading) {
+  background:
+    radial-gradient(ellipse at 50% 48%, #0d192fdb, transparent 67%),
+    linear-gradient(#11192ef5, #17234382 40%, #11192eb8 75%, #0d172c),
+    var(--river-painting) center / cover no-repeat, var(--scene-ink);
+}
+.room .battle.scene-backdrop:has(> .board-loading) { background: none; }
+:is(.battle, .room):has(.board-loading) > .game-head h1::before { display: none; }
+.board-loading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: calc(100dvh - var(--game-header, 5rem) - var(--recall-height, 0px) - 10px);
+  padding: 1rem 0 9dvh;
+  text-align: center;
+  color: var(--scene-text);
+  text-shadow: 0 2px 8px #08112a;
+}
+.folio > .board-loading { min-height: 0; flex: 1; }
+.loading-seal {
+  position: relative;
+  width: clamp(5rem, min(34vw, 19dvh), 11rem);
+  aspect-ratio: 1;
+  background: url('/art/logo.svg?v=3') center / 78% no-repeat;
+  filter: drop-shadow(0 6px 12px #070e22a6);
+  margin-bottom: clamp(.875rem, 3.4dvh, 2.5rem);
+}
+.loading-seal[role=progressbar]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg, #fff9da, transparent 2%, #efbc6829 22%, #f4cd8b 92%, #fff9da);
+  mask-image: radial-gradient(closest-side, transparent 95%, black 97% 98%, transparent 100%);
+}
+.loading-seal[data-spin=true]::before { animation: seal-turn 1.6s linear infinite; }
+@keyframes seal-turn { to { transform: rotate(1turn); } }
+.board-loading > h2, .folio .board-loading > h2 {
+  font: 600 clamp(1.375rem, min(6vw, 4.25dvh), 2.25rem)/1.4 var(--font-heading);
+  letter-spacing: .15em;
+  text-indent: .15em;
+  margin: 0;
+  color: var(--scene-text);
+}
+.board-loading p {
+  margin-top: .625rem;
+  color: var(--scene-gold);
+  letter-spacing: .1em;
+  font-size: .9375rem;
+}
+.board-loading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  margin-top: clamp(1rem, 3dvh, 2rem);
+  background: var(--gold-stroke);
+  color: var(--scene-ink);
+  width: 11.5rem;
+  min-height: 3.125rem;
+  font-weight: 700;
+}
+.board-loading button:hover { filter: brightness(1.1); }
+@media (max-height: 480px) {
+  .board-loading { padding-block: 6px; }
+  .board-loading p { margin-top: 4px; }
+  .loading-seal { width: 16dvh; margin-bottom: 10px; }
+}

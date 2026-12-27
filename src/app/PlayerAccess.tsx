@@ -93,6 +93,7 @@ export function PlayerAccess({ unsaved, bindOnly, startForm }: { unsaved: boolea
           maxLength={80} onChange={event => setInput(event.target.value)} required autoComplete="off" spellCheck={false} />
       </>}
       {view === 'logout' && <p>退出「{name}」并创建新游客。以后可凭{emailBound ? '已绑定的邮箱' : '已保存的恢复码'}找回当前档案。</p>}
+      {(view === 'logout' || view === 'recover') && <p>切换档案后只显示该档案的本机棋谱。未绑定或备份的游客档案可能无法找回。</p>}
       {unsaved && <p role="alert">请先保存昵称。</p>}
       <div className="access-options">
         <button type="button" disabled={busy} onClick={() => open()}>取消</button>

@@ -3,6 +3,16 @@ import { SkillKind } from './SkillKind';
 
 const cells = ['xiangyu', 'liubang', 'hanxin', 'xiaohe', 'zhangliang', 'fankuai'];
 
+/** A decorative cutout of the same sprite cell used by the roster. */
+export function HeroArtwork({ hero }: { hero: HeroClass }) {
+  const cell = cells.indexOf(hero.id);
+  return <div className="hero-artwork" aria-hidden style={{
+    backgroundImage: hero.avatar ? `url("${hero.avatar}")` : undefined,
+    backgroundSize: cell < 0 ? 'cover' : '300% auto',
+    backgroundPosition: cell < 0 ? 'center' : `${cell % 3 * 50}% ${Math.floor(cell / 3) * 100}%`,
+  }} />;
+}
+
 export function Portrait({ hero }: { hero: { id: string; name: string; avatar?: string } }) {
   const cell = cells.indexOf(hero.id);
   const avatar = hero.avatar ?? getHeroById(hero.id)?.avatar;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BarChart2, ChevronDown } from 'lucide-react';
 import { PieceType } from '@/types/game';
 import { usePlayer } from '@/store/playerStore';
 import type { CaptureMode } from '@/lib/ai/record';
@@ -18,7 +19,7 @@ export function CaptureSummary() {
   })).sort((a, b) => b.count - a.count);
   const total = rows.reduce((sum, item) => sum + item.count, 0);
   return <details className="battle-summary capture-summary">
-    <summary>棋子吃将统计<span>{filters[scope]} · {total} 次</span></summary>
+    <summary><BarChart2 size={18} />棋子吃将统计<span>{filters[scope]} · {total} 次</span><ChevronDown size={16} /></summary>
     <div className="capture-filters" role="group" aria-label="统计范围">
       {(Object.keys(filters) as (keyof typeof filters)[]).map(key =>
         <button key={key} aria-pressed={key === scope} onClick={() => setScope(key)}>{filters[key]}</button>)}

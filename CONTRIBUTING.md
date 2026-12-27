@@ -44,7 +44,7 @@ npm run dev
 | 修改房间操作、计时或重连 | [消息类型](src/types/multiplayer.ts) · [协议校验](src/lib/multiplayer/protocol.ts) · [棋钟](src/lib/multiplayer/clock.ts) · [房间服务](server/roomService.ts) |
 | 修改音效、武将语音或公告 | [音频播放](src/audio/player.ts) · [技能音画触发](src/effects/skillCue.ts) · [公告与群信息](src/app/releaseNotes.ts) |
 
-发布公告时，把新一期放在 `releaseNotes.ts` 的公告列表首位，使用新的 `id`。首页只自动弹出未读的最新一期，其余条目保留在「历史公告」。修正错别字时沿用原 ID。
+发布公告时，把新一期放在 `releaseNotes.ts` 的公告列表首位，使用新的 `id`。首页用红点标记未读的最新一期，打开后按版本 ID 记为已读。其余条目保留在「历史公告」。修正错别字时沿用原 ID。
 
 ### 示例一　调整「背水」
 
@@ -59,6 +59,17 @@ npm run dev
 3. 若增加标记、待选目标等状态，检查[棋局类型](src/types/game.ts)和[联机快照](src/lib/multiplayer/snapshot.ts)，验证悔棋和重连后状态一致。
 4. 头像放在 [`public/art`](public/art)，可参考虞姬的独立图片。台词见 [`voiceLines.ts`](src/audio/voiceLines.ts)，两条录音按 `<ID>-1.mp3`、`<ID>-2.mp3` 放在 [`public/audio/voices`](public/audio/voices)。在 PR 中说明新增素材的来源和使用许可。
 5. 补充技能测试和棋例。涉及双方选择时，用两个浏览器会话分别检查轮到谁操作、对手能看到什么。
+
+### 更新书法字表
+
+棋子、武将名、技能名和部分短标题使用马善政楷书。新增书法文案时，把整词加入 [scripts/brush.txt](scripts/brush.txt)。昵称、长说明和动态结算原因统一使用 `--font-ui` 或 `--font-heading`，以免同一行里只有部分汉字显示为书法。
+
+更新字库时，用 FontTools 的 `pyftsubset` 从 [Ma Shan Zheng Regular 2.003](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 生成本地字体。保留 [字体许可](public/art/OFL.txt)，并递增 [index.html](index.html) 中 `brush.woff` 的版本参数。运行游戏和日常构建无需安装 FontTools。
+
+```sh
+pyftsubset MaShanZheng-Regular.ttf --text-file=scripts/brush.txt --flavor=woff --no-ignore-missing-unicodes --output-file=public/art/brush.woff
+npm run test:e2e -- tests/e2e/fonts.spec.ts tests/e2e/board-loading.spec.ts
+```
 
 ## 验证改动
 

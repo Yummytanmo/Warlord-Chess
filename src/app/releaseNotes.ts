@@ -1,7 +1,7 @@
-import { ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
+import { BookOpen, History, Play, ScrollText, ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
-const logo = '/art/logo.svg?v=2';
+const logo = '/art/logo.svg?v=3';
 
 const debut = {
   id: '0.1-1',
@@ -39,6 +39,40 @@ type Release = typeof debut & {
 // Prepend new releases. In-version changes go in the current changelog.
 export const [release, ...pastReleases]: Release[] = [
   {
+    id: '0.6-story',
+    version: '0.6',
+    date: '2026-12-28',
+    feature: {
+      tag: '新玩法',
+      title: '楚汉战役',
+      image: '/art/river.webp',
+      description: '从首页进入「楚汉战役」，挑战四章十二道残局。卡在某一步时，先看破局思路，再看具体走法。',
+    },
+    updates: [
+      { icon: Swords, title: '技能演练', text: '六场演练带你熟悉武将技能。演练与残局分开记录进度，通关后可在「玩家档案」查看成就。' },
+      { icon: Flag, title: '武将闯关', text: '从「AI 对战」进入「闯关模式」，接着挑战原有的 126 关。战役成绩单独保存在本机，不影响闯关榜。' },
+      { icon: Eye, title: '全新棋桌', text: '首页、选将和对局按手机与电脑屏幕重新布局。经典原木和赤金玄玉换上圆润棋身，开局和落子更连贯。' },
+      { icon: History, title: '续局与复盘', text: '本机对局自动存档。在「历史对局」继续未完棋局，或逐步回看走子、技能和跳过的操作。' },
+    ],
+  },
+  {
+    id: '0.5-beta-1',
+    version: '0.5 β',
+    date: '2026-12-27',
+    feature: {
+      tag: '测试版',
+      title: '棋局复盘',
+      image: logo,
+      description: '从首页打开「历史对局」，逐步回看走子与技能，找出改变胜负的那一手。',
+    },
+    updates: [
+      { icon: Play, title: '自动存档', text: '同屏、AI、闯关和战役随时可停，回到首页点「继续本机对局」接着下。' },
+      { icon: History, title: '历史对局', text: '当前档案在本机保留最近 5 盘未完棋局与 30 盘终局，包含亲自参与的联机终局。' },
+      { icon: ScrollText, title: '完整棋谱', text: '走子、发动技能和跳过都能回看。可定位到任意一步，翻转棋盘或自动播放。' },
+      { icon: BookOpen, title: '新手入门', text: '跟项羽练双马护兵，或切换到经典象棋练应将。经典对局只在双方同意后和棋。' },
+    ],
+  },
+  {
     id: '0.4-rivals',
     version: '0.4',
     date: '2026-12-19',
@@ -46,12 +80,12 @@ export const [release, ...pastReleases]: Release[] = [
       tag: 'AI 对战',
       title: '三位新擂主',
       image: logo,
-      description: '韩信、张良、樊哙登擂！在「AI 对战」中挑一位练手，或带上你的武将闯关。',
+      description: '韩信能让兵和车换位，张良走将后还能调炮。对上樊哙，第一次吃将会被「护主」挡下。',
     },
     updates: [
       { icon: Flag, title: '关卡翻倍', text: '每位武将可闯 18 关，七位武将共 126 关。原有进度和最佳步数保留。' },
       { icon: Swords, title: 'AI 升级', text: '六位擂主的攻防表现都有提升，对战更有挑战。' },
-      { icon: Gauge, title: '自由对战', text: '点「随机擂主」抽个对手。打完一局，还能升一档难度再战，最高到霸王。' },
+      { icon: Gauge, title: '自由对战', text: '点「随机擂主」抽个对手。打完一局，还能把难度调高一档再战。' },
       { icon: Eye, title: '好友观战', text: '双方入座后，点「邀请观战」分享链接或二维码。建房时可关闭观战。' },
       { icon: Trophy, title: '本机战绩', text: '在「玩家档案」查看最高连胜，比较对阵六位擂主的胜率。' },
     ],
@@ -72,7 +106,6 @@ export const [release, ...pastReleases]: Release[] = [
         { icon: Flag, title: '韩信 · 点兵', text: '无论先后手，韩信开局只留中兵，仍有两枚兵符。双韩信对局中，红方首手仍不能吃将。' },
         { icon: Flag, title: '樊哙 · 舞剑', text: '全局首步前不能同时移除双方中兵。红方走出第一步后，双方都可正常发动。' },
         { icon: Flower2, title: '虞姬 · 花魂', text: '仅己子被吃时可种花。「忠贞」结算后，可任选己方同名棋子的原位，须无子、无花。敌子经过或落在花上，花就消失，敌炮越过也算。' },
-        { icon: Flower2, title: '虞姬 · 刎别', text: '将帅被吃时，抵命消耗由一兵改为两兵，同时移除进攻棋子，复原将帅。被将军不扣兵。若只剩两兵，扣完即败。' },
         { icon: Flag, title: '韩信 · 益善', text: '吃掉敌方非转化兵卒，或己方车、马、炮被吃，每枚得一枚兵符。「舞剑」、清线、弃子等直接移除不计。' },
         { icon: Moon, title: '萧何 · 成也', text: '「月下」两子归位时，从中选定一枚非车棋子，整局固定。只有它吃子后可再走一步，不能再吃。双车归位时均不获「成也」。' },
         { icon: Swords, title: '将帅照面', text: '将帅照面不会自动判负。同列且中间无子时，可直接飞将吃掉对方将帅，被「亲征」锁住也能飞将。' },

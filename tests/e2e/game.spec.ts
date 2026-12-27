@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
+import { activitySchema } from '../../server/activityApi';
+import { activityPath } from '../../src/lib/activity';
 import { openHome, takeSeat } from './home';
 import { BOARD_WIDTH, gridToPixel } from '../../src/components/game/board/constants';
 
@@ -21,6 +23,31 @@ async function startLocal(page: Page) {
   await expect(page.getByText('红方 - 刘邦')).toBeVisible();
 }
 
+test('方向键切换模式、预览并选将，收起移动历史保留棋盘选子', async ({ page }) => {
+  await openHome(page);
+  await button(page, '联机对弈').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, '同屏对弈')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button(page, '红方 · 未选择')).toBeVisible();
+  await button(page, '项羽').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, '刘邦')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button(page, '红方 · 刘邦')).toBeVisible();
+  await button(page, '项羽').click();
+  await button(page, '开始游戏').click();
+  await square(page, 1, 7);
+  await square(page, 4, 7);
+  await square(page, 0, 3);
+  const history = page.getByRole('button', { name: /移动历史/ });
+  await history.click();
+  await expect(history).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(history).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.stone.selected')).toHaveText('卒');
+});
+
 test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换边', async ({ page }) => {
   await page.addInitScript(() => {
     // Require an actual worker reply, even though the UI can recover from a worker error.
@@ -31,8 +58,13 @@ test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换�
       }
     };
   });
-  const calls: string[] = [];
-  page.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/')) calls.push(req.url()); });
+  // The worker must play even when every API is unavailable. Production may
+  // send aggregate activity, but must never submit the position for analysis.
+  const calls: Request[] = [];
+  await page.route('**/api/**', route => {
+    calls.push(route.request());
+    return route.fulfill({ status: 404 });
+  });
   await openHome(page);
   await button(page, 'AI 对战').click();
   await expect(page.getByRole('region', { name: '我的武将' }).getByRole('button')).toHaveCount(7);
@@ -71,7 +103,11 @@ test('选择擂主和难度，浏览器本地计算应手，悔棋后可以换�
   await expect(button(page, '黑方后手')).toHaveAttribute('aria-pressed', 'true');
   await button(page, '关闭').click();
   await expect(button(page, '同屏对弈')).toBeVisible();
-  expect(calls).toEqual([]);
+  for (const req of calls) {
+    expect(req.url()).toBe(new URL(activityPath, page.url()).href);
+    expect(req.method()).toBe('POST');
+    expect(activitySchema.safeParse(req.postDataJSON()).success).toBe(true);
+  }
 });
 
 test('手机执黑挑战虞姬镜像局，棋盘翻转，悔棋保留擂主首手', async ({ page }) => {
@@ -155,8 +191,13 @@ test('经典同屏不选将，必须应将，保留将军语音、动画和终�
   await expect(page.locator('.skills, .portrait')).toHaveCount(0);
   await expect(button(page, '重选武将')).toHaveCount(0);
   await expect(page.locator('.chess-board .stone')).toHaveCount(32);
+  const summary = page.locator('.classic-summary');
+  await expect(summary.locator('b')).toHaveText(['红方 · 0 子', '黑方 · 0 子']);
+  await expect(summary.getByRole('progressbar')).toHaveCount(0);
+  await expect(summary).not.toContainText('未吃子');
   await button(page, '教程').click();
   await expect(button(page, '行棋规则')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: '行棋规则' })).toContainText('一方提和，另一方同意后才算和棋');
   await button(page, '关闭教程').click();
   // 中炮隔过河兵将军，黑方必须应将。
   for (const [x, y, tx, ty] of [[1,7,4,7],[0,3,0,4],[4,6,4,5],[4,3,4,4],[4,5,4,4]]) {
@@ -166,6 +207,8 @@ test('经典同屏不选将，必须应将，保留将军语音、动画和终�
   await expect(page.locator('.check-call')).toHaveText('红方将军');
   await expect(page.locator('.stone.checked')).toHaveText('将');
   await expect(page.getByText('必须应将')).toBeVisible();
+  await expect(summary.locator('b')).toHaveText(['红方 · 1 子', '黑方 · 0 子']);
+  await expect(summary.locator('p')).toHaveText(['卒', '暂无吃子']);
   await expect.poll(() => voices.some(v => v.includes('xiangyu_check-1.mp3'))).toBe(true);
   await square(page, 0, 4);
   await square(page, 0, 5);
@@ -181,6 +224,7 @@ test('经典同屏不选将，必须应将，保留将军语音、动画和终�
   await button(page, '确认重开').click();
   await expect(page.getByText('(0 步)')).toBeVisible();
   await expect(page.getByText('红方行棋')).toBeVisible();
+  await expect(summary.locator('p')).toHaveText(['暂无吃子', '暂无吃子']);
   // 重炮杀，黑方不能垫士、移将或反吃解围。
   for (const [x, y, tx, ty] of [[1,7,4,7],[7,2,8,2],[4,7,4,3],[0,3,0,4],[7,7,7,2],[0,4,0,5],[7,2,4,2]]) {
     await square(page, x, y);
@@ -268,6 +312,10 @@ test('双方可单独换将，重新开局前可取消并保留棋谱', async ({
   await button(page, '同屏对弈').click();
   await button(page, '张良').click();
   await button(page, '项羽').click();
+  await button(page, '交换先后手').click();
+  await expect(button(page, '红方 · 项羽')).toBeVisible();
+  await expect(button(page, '黑方 · 张良')).toBeVisible();
+  await button(page, '交换先后手').click();
   await button(page, '红方 · 张良').click();
   await expect(button(page, '项羽')).toBeDisabled();
   await button(page, '刘邦').click();
@@ -275,7 +323,7 @@ test('双方可单独换将，重新开局前可取消并保留棋谱', async ({
   await button(page, '开始游戏').click();
   await expect(page.getByText('红方 - 刘邦')).toBeVisible();
   await square(page, 1, 7);
-  await expect(page.getByText('炮 · 绿点走，绿圈吃')).toBeVisible();
+  await expect(page.getByText('炮 · 圆点可走，圆圈可吃')).toBeVisible();
   await expect(page.locator('.stone.target')).toHaveText('马');
   await square(page, 1, 7);
   await expect(page.locator('.stone.selected')).toHaveCount(0);
@@ -317,10 +365,31 @@ test('窄屏棋盘按容器缩放，点击坐标仍然正确', async ({ page }) 
   await page.setViewportSize({ width: 375, height: 740 });
   await startLocal(page);
   await expect(page.getByTestId('chess-board')).toBeVisible();
+  expect((await page.getByTestId('chess-board').boundingBox())!.width).toBeGreaterThan(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await square(page, 1, 7);
   await square(page, 4, 7);
   await expect(page.getByText('(1 步)')).toBeVisible();
+});
+
+test('小屏横放时换将开局，落子后还能看到整个棋盘并悔棋', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await openHome(page);
+  await button(page, '同屏对弈').click();
+  await button(page, '项羽').click();
+  await button(page, '韩信').click();
+  await button(page, '红方 · 项羽').click();
+  await button(page, '刘邦').click();
+  await expect(button(page, '红方 · 刘邦')).toBeVisible();
+  await button(page, '开始游戏').click();
+  const board = page.getByTestId('chess-board');
+  await expect(board).toBeInViewport({ ratio: 1 });
+  await square(page, 1, 7);
+  await square(page, 4, 7);
+  await expect(page.getByText('(1 步)')).toBeVisible();
+  await expect(board).toBeInViewport({ ratio: 1 });
+  await button(page, '悔棋').click();
+  await expect(page.getByText('(0 步)')).toBeVisible();
 });
 
 test('跳炮吃马时棋子在两格之间滑行，悔棋可直接打断动画', async ({ page }) => {
@@ -405,7 +474,6 @@ test('无效房间可返回首页', async ({ page }) => {
   await page.goto('/room/missing');
   await expect(page.getByRole('alert')).toHaveText('房间不存在或已过期');
   await page.getByRole('link', { name: '返回首页' }).click();
-  await button(page, '知道了').click();
   await expect(button(page, '联机对弈')).toBeVisible();
 });
 
@@ -561,7 +629,6 @@ test('首页续局和跨设备召回都保留原来的执方、兵符和棋谱',
   await expect(invite).toBeVisible();
   await expect(button(red, '继续未完成的对局')).toContainText('红方 · 韩信 · 1 步');
   const nextTab = await red.context().newPage();
-  await red.evaluate(() => localStorage.removeItem('warlord-chess.announcement'));
   await red.close();
   await nextTab.goto('/');
   await button(nextTab, '继续未完成的对局').click();
@@ -912,7 +979,7 @@ test('技能标签支持悬停和键盘查看，Esc 只收起解释', async ({ p
   await expect(tip).toBeHidden();
   await button(page, '关闭').click();
   await button(page, '玩法说明').click();
-  await expect(page.getByRole('link', { name: '查看图文玩法指南（PDF）' })).toHaveAttribute('href', '/guide-v0.4.pdf');
+  await expect(page.getByRole('link', { name: '查看图文玩法指南（PDF）' })).toHaveAttribute('href', '/guide-v0.6.pdf');
   await button(page, '被动技能说明').hover();
   await expect(tip).toHaveText('满足条件时自动生效。');
   await page.locator('.kind-tip').hover();

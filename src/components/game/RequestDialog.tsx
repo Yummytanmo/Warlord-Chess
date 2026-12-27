@@ -23,7 +23,7 @@ function Prompt({ title, detail, children }: { title: string; detail: string; ch
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade" />
-      <Dialog.Content className="paper sheet confirm-sheet">
+      <Dialog.Content className="ink-panel sheet confirm-sheet">
         <Dialog.Title className="brush">{title}</Dialog.Title>
         <Dialog.Description>{detail}</Dialog.Description>
         <footer>{children}</footer>

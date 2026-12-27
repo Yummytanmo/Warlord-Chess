@@ -1,11 +1,11 @@
 import { sharePreview } from '@/lib/multiplayer/roomClient';
 import { useEffect, useState } from 'react';
-import { Check, Clock3, WifiOff } from 'lucide-react';
+import { Check, Clock3, Swords, WifiOff } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
 import { type PlayerColor, GamePhase } from '@/types/game';
 import { HeroCard } from './HeroCard';
-import { HeroDetails } from './Portrait';
+import { HeroDetails, Portrait } from './Portrait';
 import { SidePicker } from './SidePicker';
 
 const opponentStates = {
@@ -24,6 +24,7 @@ interface Props {
 export function MultiplayerHeroSelection({ playerColor, opponentConnected = true, swapPending, share }: Props) {
   const { gameState, roomId, selectHero, cancelReady } = useGameStore();
   const [preview, setPreview] = useState<HeroClass>();
+  const [inspected, setInspected] = useState<HeroClass>();
   const round = gameState?.roundId;
   const ready = !!gameState?.players.find(p => p.color === playerColor)?.hero?.id;
   useEffect(() => {
@@ -39,11 +40,12 @@ export function MultiplayerHeroSelection({ playerColor, opponentConnected = true
   const other = gameState.players.find(p => p.color !== playerColor)!;
   const heroes = getAllHeroes();
   const confirmed = heroes.find(hero => hero.id === me.hero?.id);
+  const shown = confirmed || preview || inspected || heroes[0];
   const status = !opponentConnected ? 'offline' : other.hero?.id ? 'ready' : 'choosing';
   const { icon: StatusIcon, label } = opponentStates[status];
 
   return (
-    <section className="paper lobby">
+    <section className="muster lobby online-draft">
       <header>
         <h2 className="brush">选择武将</h2>
         <SidePicker color={playerColor} pending={swapPending} offline={!opponentConnected} />
@@ -52,13 +54,19 @@ export function MultiplayerHeroSelection({ playerColor, opponentConnected = true
           {label}
         </span>
       </header>
+      <div className="draft-profile" key={shown.id}>
+        <div className="draft-art" aria-hidden>
+          {shown.avatar && <Portrait hero={shown} />}
+        </div>
+        <HeroDetails hero={shown} />
+      </div>
       <div className="hero-grid">
         {heroes.map(hero => (
           <HeroCard key={hero.id} hero={hero} disabled={!!me.hero?.id}
-            onSelect={setPreview} isSelected={(confirmed || preview)?.id === hero.id} />
+            onSelect={setPreview} onPreview={!preview ? setInspected : undefined}
+            isSelected={(confirmed || preview)?.id === hero.id} />
         ))}
       </div>
-      <HeroDetails hero={confirmed || preview || heroes[0]} />
       <footer>
         {confirmed ? <>
           <div className="self-ready" role="status">
@@ -71,7 +79,9 @@ export function MultiplayerHeroSelection({ playerColor, opponentConnected = true
           }}>取消准备</button>
         </> : preview ? <>
           <b>已选择 · {preview.name}</b>
-          <button className="primary" disabled={swapPending} onClick={() => selectHero(me.id, preview)}>确认选择</button>
+          <button className="primary" disabled={swapPending} onClick={() => selectHero(me.id, preview)}>
+            <Swords size={18} aria-hidden />确认选择
+          </button>
         </> : <p>点选武将查看技能，双方确认后开局。</p>}
       </footer>
     </section>

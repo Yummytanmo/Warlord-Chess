@@ -13,15 +13,19 @@ const target = z.strictObject({
   position: square.optional(),
 });
 
+export const boardActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('move'), from: square, to: square }),
+  z.strictObject({ type: z.literal('skill'), skillId: id, target: target.optional() }),
+  z.strictObject({ type: z.literal('skip') }),
+]);
+
 export const actionSchema = z.discriminatedUnion('type', [
+  ...boardActionSchema.options,
   z.strictObject({ type: z.literal('chooseSide'), color: z.enum(PlayerColor) }),
   z.strictObject({ type: z.literal('withdrawSwap') }),
   z.strictObject({ type: z.literal('select'), heroId: id }),
   z.strictObject({ type: z.literal('ready') }),
   z.strictObject({ type: z.literal('unready') }),
-  z.strictObject({ type: z.literal('move'), from: square, to: square }),
-  z.strictObject({ type: z.literal('skill'), skillId: id, target: target.optional() }),
-  z.strictObject({ type: z.literal('skip') }),
   z.strictObject({ type: z.literal('request'), kind }),
   z.strictObject({ type: z.literal('respond'), kind, accept: z.boolean() }),
   z.strictObject({ type: z.literal('surrender') }),

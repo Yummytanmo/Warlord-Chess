@@ -65,6 +65,12 @@ function replay(stage: Stage, actions: GameAction[]) {
   return state.moveHistory.length;
 }
 
+// Stable across device token rotation. This label has no authorization privileges.
+const libraryId = (id: string) => digest('local-library:' + id).slice(0, 32);
+async function personalProfile(store: BoardStore, id: string) {
+  return { ...await store.profile(id), libraryId: libraryId(id) };
+}
+
 async function signIn(store: BoardStore, grant: Grant) {
   const key = 'd1_' + randomBytes(32).toString('hex');
   const player = await store.signIn(grant, digest(key));
@@ -73,11 +79,11 @@ async function signIn(store: BoardStore, grant: Grant) {
     bind: '邮箱或档案已经绑定。使用已有账号请点「邮箱登录」。',
     login: '这个邮箱尚未绑定本服档案，请先绑定邮箱。',
   }[grant.kind] };
-  return { key, ...await store.profile(player) };
+  return { key, ...await personalProfile(store, player) };
 }
 
 type BoardResult = PlayerProfile | (PlayerProfile & { key: string; issue?: string }) | Ranking |
-  { code: string } | { ok: boolean } | { error: string };
+  { code: string; libraryId: string } | { ok: boolean } | { error: string };
 
 export async function leaderboard(store: BoardStore, body: unknown): Promise<BoardResult> {
   const parsed = input.safeParse(body);
@@ -98,14 +104,14 @@ export async function leaderboard(store: BoardStore, body: unknown): Promise<Boa
   }
   const id = command.key.startsWith('d1_') ? await store.device(hash) : hash;
   if (!id) return { error: '此设备已退出，请重新登录或恢复档案' };
-  if (command.op === 'profile') return store.profile(id);
+  if (command.op === 'profile') return personalProfile(store, id);
   if (command.op === 'equip') {
     return await store.equip(id, command.skin) ? { ok: true } : { error: '请先绑定邮箱或登录已注册的档案。' };
   }
   if (command.op === 'backup') {
     const code = Array.from({ length: recoveryLength }, () => recoveryAlphabet[randomInt(recoveryAlphabet.length)]).join('');
     await store.backup(id, command.name, digest('recovery:' + code));
-    return { code: code.match(/.{4}/g)!.join('-') };
+    return { libraryId: libraryId(id), code: code.match(/.{4}/g)!.join('-') };
   }
   if (command.op === 'emailCode') return sendEmailCode(command.email, command.purpose === 'bind');
   if (command.op === 'emailLogin') {

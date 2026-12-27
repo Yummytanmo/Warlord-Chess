@@ -110,14 +110,15 @@ function BoardEffects({ pieces, game, flipBoard }: BoardProps) {
   ));
 }
 
-export function PieceLayer({ pieces, selectedPieceId, targets, flipBoard, game }: BoardProps & {
+export function PieceLayer({ pieces, selectedPieceId, targets, flipBoard, game, replay }: BoardProps & {
+  replay?: boolean;
   selectedPieceId?: string;
   targets: ReadonlySet<string>;
 }) {
   const inCheck = game.inCheck ? game.currentPlayer : undefined;
   return (
     <div className="piece-layer" aria-hidden="true" style={layerStyle}>
-      <BoardEffects pieces={pieces} game={game} flipBoard={flipBoard} />
+      {!replay && <BoardEffects pieces={pieces} game={game} flipBoard={flipBoard} />}
       {pieces.map(piece => {
         const point = getDisplayPos(piece.position.x, piece.position.y, flipBoard);
         return <Stone key={piece.id} {...point} type={piece.type} side={piece.color} target={targets.has(piece.id)}

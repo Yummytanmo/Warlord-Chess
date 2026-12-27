@@ -22,7 +22,7 @@
 .valley-mist.east { left: 50%; top: 62%; animation-duration: 19s; animation-delay: -12s; }
 .river-light {
   position: absolute;
-  bottom: -1%;
+  bottom: 19%;
   left: 44%;
   width: 13%;
   height: 9%;
@@ -68,30 +68,15 @@
   animation-name: leaf-fall;
 }
 .river-scene :nth-child(8n + 1).wind-leaf { width: clamp(10px, 1vw, 18px); }
-body:has(.sheet-shade) .river-scene * { animation-play-state: paused; }
+body:has(.sheet-shade, .setup-shade) .river-scene * { animation-play-state: paused; }
 
 .cover[data-motion=true] .menu h1 { animation: ink-title .74s cubic-bezier(.16,.7,.23,1) backwards; }
-.cover[data-motion=true] .brand-mark { animation: emblem-in .57s cubic-bezier(.2,.7,.25,1) backwards; }
 .cover[data-motion=true] .subtitle { animation: inscription .8s .12s ease-out backwards; }
-.cover[data-motion=true] .banner span::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, transparent 29%, #fff2bd17 39%, #ffefae59 47%, transparent 60%);
-  transform: translateX(-100%);
-  pointer-events: none;
-}
-.cover[data-motion=true] .banner:is(:hover,:focus-visible) span::after {
-  animation: gold-leaf .65s ease-out;
-}
-.cover[data-motion=true] .banner svg:last-child { transition: transform .25s; }
-.cover[data-motion=true] .banner:is(:hover,:focus-visible) svg:last-child { transform: translateX(4px); }
-
 @media (max-aspect-ratio: 11/10) {
   .valley-mist { top: 25%; height: 14%; width: 94%; left: -30%; }
   .valley-mist.east { top: 26%; left: 30%; }
-  .wild-geese { top: 33%; width: 22%; }
-  .river-light { height: 5%; width: 22%; left: 40%; }
+  .wild-geese { top: 60%; width: 22%; }
+  .river-light { bottom: 33%; height: 4%; width: 22%; left: 40%; }
   .gold-dust:nth-child(3n) { display: none; }
 }
 @keyframes valley-breeze {
@@ -128,6 +113,4 @@ body:has(.sheet-shade) .river-scene * { animation-play-state: paused; }
   100% { transform: translate(-5vw, 2vh) scale(.35) rotate(320deg); opacity: 0; }
 }
 @keyframes ink-title { from { opacity: 0; transform: translateY(-6px) scale(1.08); } }
-@keyframes emblem-in { from { transform: rotate(-38deg) scale(.4); } }
 @keyframes inscription { from { opacity: 0; transform: scaleX(.52); } }
-@keyframes gold-leaf { to { transform: translateX(105%); } }

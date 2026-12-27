@@ -70,7 +70,7 @@ export function RecallOpponent({ roomId }: { roomId: string }) {
         <Dialog.Trigger className="primary"><Link2 aria-hidden size={16} />邀请对手回来</Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="sheet-shade" />
-          <Dialog.Content className="paper sheet recall-sheet">
+          <Dialog.Content className="ink-panel sheet recall-sheet">
             <header>
               <Dialog.Title className="brush">邀请对手回来</Dialog.Title>
               <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
@@ -112,8 +112,8 @@ export function ResumeSeat({ roomId, token, onResume }: {
     }
   }
   return (
-    <main className="room">
-      <section className="paper invite resume-seat">
+    <main className="room scene-backdrop">
+      <section className="ink-panel invite resume-seat">
         <h1 className="brush">返回原对局</h1>
         <p>恢复原来的执方、武将、技能状态和棋谱。确认后，原设备将无法再操作这个座位。</p>
         {error && <p role="alert">{error}</p>}
