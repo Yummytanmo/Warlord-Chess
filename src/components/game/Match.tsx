@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { isSpectating, useGameStore } from '@/store/gameStore';
+import { useArchive } from '@/store/archive';
 import { usePlayer } from '@/store/playerStore';
 import type { RoomView } from '@/types/multiplayer';
 import { isHanxinMirrorOpening } from '@/lib/heroes';
@@ -9,7 +10,6 @@ import { marksPerWave } from '@/lib/pieceEffects';
 import { optionalChoice } from '@/lib/skillTargets';
 import { levels } from '@/lib/ai/settings';
 import { PieceSetup } from '@/lib/pieceSetup';
-import { quietLimit, quietMoves } from '@/lib/classic';
 import { GamePhase, PieceType, PlayerColor, type Piece } from '@/types/game';
 import { StoryMission } from '@/app/Story';
 import { AiTurn } from './AiTurn';
@@ -19,9 +19,10 @@ import { ConfirmAction } from './RequestDialog';
 import { SkillPanel } from './SkillPanel';
 import { SoundSettings } from './SoundSettings';
 import { Guide } from './HeroSelection';
+import { Board } from './board/Board';
+import { BoardGate } from './board/BoardGate';
 import { pieceText } from './board/constants';
-
-const Board = lazy(() => import('./board/KonvaBoard'));
+import './battle.css';
 
 const turnHints: Record<string, string> = {
   zhangliang_yunchou: '运筹 · 可再移动一枚非车棋子，不能吃子',
@@ -43,7 +44,8 @@ function ArmyMarkers() {
   const markers = useGameStore(state => state.gameState?.markers);
   if (!markers) return null;
   return (
-    <div className="army-markers" role="status" aria-label="双方兵符" aria-atomic="true">
+    <div className="army-markers" role="status" aria-label="双方兵符" aria-atomic="true"
+      data-wing={markers.red != null ? 'red' : 'black'}>
       {[PlayerColor.RED, PlayerColor.BLACK].map(color => {
         const count = markers[color];
         if (count == null) return null;
@@ -94,8 +96,8 @@ function ActionHint() {
     : extraHint || actionNotice || '已走 ' + gameState.moveHistory.length + ' 步';
   if (selectedPiece && !picker && !turnState?.requiredPieceId) {
     const captures = validMoves.filter(pos => gameState.board.getPiece(pos)).length;
-    const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '点绿点落子'
-      : captures === validMoves.length ? '点绿圈吃子' : '绿点走，绿圈吃';
+    const destinations = !validMoves.length ? '暂无可走位置' : !captures ? '在圆点处落子'
+      : captures === validMoves.length ? '可吃圈内的棋子' : '圆点可走，圆圈可吃';
     hint = gameState.restingPieceIds?.includes(selectedPiece.id) ? '花魂 · 此子下回合可行动'
       : pieceText(selectedPiece.type, selectedPiece.color) + ' · ' + destinations;
   }
@@ -140,25 +142,20 @@ function ActionHint() {
 
 function ClassicSummary() {
   const game = useGameStore(s => s.gameState)!;
-  const quiet = quietMoves(game.moveHistory);
-  return <aside className="paper tactics classic-summary">
+  return <aside className="tactics classic-summary">
     <h3>吃子记录</h3>
     {game.players.map(({ color }) => {
       const captures = game.moveHistory.filter(m => m.piece.color === color && m.capturedPiece);
-      return <div key={color}>
+      return <div key={color} data-wing={color}>
         <b className={color}>{color === PlayerColor.RED ? '红方' : '黑方'} · {captures.length} 子</b>
         <p>{captures.map(m => pieceText(m.capturedPiece!.type, m.capturedPiece!.color)).join(' ') || '暂无吃子'}</p>
       </div>;
     })}
-    <div>
-      <strong>连续未吃子 <span>{quiet} / {quietLimit} 手</span></strong>
-      <progress value={quiet} max={quietLimit} aria-label="连续未吃子手数" />
-      <p>连续 60 回合未吃子判和。吃子后重新计数。</p>
-    </div>
   </aside>;
 }
 
 export function Match({ flipView = false, seats }: { flipView?: boolean; seats?: RoomView['players'] }) {
+  const persistent = useArchive(s => s.persistent);
   const localSkin = usePlayer(s => s.emailBound ? s.pieceSkin : undefined);
   const skin = (side: PlayerColor) => seats ? seats.find(p => p.color === side)?.pieceSkin : localSkin;
   const spectating = useGameStore(isSpectating);
@@ -166,39 +163,38 @@ export function Match({ flipView = false, seats }: { flipView?: boolean; seats?:
   const playerColor = useGameStore(state => state.playerColor);
   const ai = useGameStore(state => state.ai);
   const chapter = useGameStore(state => state.chapter);
-  const isMyTurn = useGameStore(state => state.gameState?.currentPlayer === state.playerColor);
+  const current = useGameStore(state => state.gameState?.currentPlayer);
   const phase = useGameStore(state => state.gameState?.gamePhase);
   const classic = useGameStore(state => state.gameState?.mode === 'classic');
-  if (!phase) return null;
+  if (!phase || !current) return null;
   const finished = phase === GamePhase.GAME_OVER;
   return (
-    <div className="battle">
+    <div className="battle scene-backdrop">
       {!spectating && (!playerColor || ai) && <header className="game-head">
-        <ConfirmAction title="返回首页" detail="离开后，本局进度将丢失。" required={!finished}
+        <ConfirmAction title="返回首页" detail={persistent ? "本局已自动保存，可从首页或「历史对局」继续。" : "本局仅在当前页面保留，关闭页面后可能丢失。"} required={!finished}
           onConfirm={() => useGameStore.getState().initializeGame()}>
           <ChevronLeft size={18} />返回首页
         </ConfirmAction>
-        <h1 className="brush">{chapter ? chapter.title : ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>
+        <h1 className={chapter ? 'chapter-title' : 'brush'}>{chapter ? chapter.title : ai ? (ai.campaign ? '闯关 · ' : 'AI · ') + levels[ai.difficulty].name : classic ? '经典象棋' : '楚汉棋战'}</h1>
         <div className="sound-nav"><Guide classic={classic} /><SoundSettings /></div>
       </header>}
-      <section className={'match' + (finished ? ' finished' : '')}>
-        <GameStatus spectating={spectating} />
-        <div className="play-area">
-          {chapter && !finished && <StoryMission key={chapter.id} chapter={chapter} />}
-          <ActionHint />
-          <div className="board-frame" data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
-            <Suspense fallback={<p>正在加载棋盘…</p>}>
+      <BoardGate>
+        <section className={'match' + (finished ? ' finished' : '')}>
+          <GameStatus spectating={spectating} />
+          <div className="play-area">
+            {chapter && !finished && <StoryMission key={chapter.id} chapter={chapter} />}
+            <ActionHint />
+            <div className="board-frame" data-red-skin={skin(PlayerColor.RED)} data-black-skin={skin(PlayerColor.BLACK)}>
               <Board flipBoard={spectating ? flipView : playerColor === PlayerColor.BLACK} />
-            </Suspense>
+            </div>
           </div>
-        </div>
-        {classic ? <ClassicSummary /> : <aside className="paper tactics">
-          <ArmyMarkers />
-          {spectating ? players?.map(p => <SkillPanel key={p.color} playerId={p.id} viewOnly />) : playerColor
-            ? <DualHeroInfoPanel myColor={playerColor} isMyTurn={isMyTurn && !finished} />
-            : <SkillPanel viewOnly={finished} />}
-        </aside>}
-      </section>
+          {classic ? <ClassicSummary /> : <aside className="tactics">
+            {spectating ? players?.map(p => <SkillPanel key={p.color} playerId={p.id} viewOnly />) :
+              <DualHeroInfoPanel myColor={playerColor ?? current} isMyTurn={(!playerColor || playerColor === current) && !finished} />}
+            <ArmyMarkers />
+          </aside>}
+        </section>
+      </BoardGate>
     </div>
   );
 }

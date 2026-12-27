@@ -200,17 +200,22 @@ test('技能演练打通六战，技能和回合末换位可复盘，通关后�
   await button(page, '提示').click();
   await expect(page.locator('.story-mission')).toContainText('舞剑');
   await skill(page, '舞剑');
-  await squares(page, [7,9], [1,5], [1,7], [1,2]);
+  await squares(page, [7,9], [1,5]);
+  await page.reload();
+  await button(page, '继续本机对局').click();
+  await expect(page.locator('.story-mission')).toContainText('本回合吃掉黑车');
+  await expect(page.getByTestId('chess-board').locator('.stone')).toHaveCount(8);
+  await squares(page, [1,7], [1,2]);
   await expect(page.getByText('战役告捷')).toBeVisible();
   await button(page, '复盘本局').click();
   const review = page.getByRole('dialog', { name: '棋局复盘' });
   await expect(review.locator('.stone-cell:not(.impact) .stone')).toHaveCount(10);
   await button(page, '下一步').click();
   await expect(review.locator('.stone-cell:not(.impact) .stone')).toHaveCount(8);
-  await expect(review.locator('.review-caption')).toContainText('舞剑');
+  await expect(review.locator('.replay-caption')).toContainText('舞剑');
   await button(page, '翻转棋盘').click();
-  await button(page, '自动回放').click();
-  await expect(review.locator('.review-caption')).toContainText('吃车');
+  await button(page, '自动播放').click();
+  await expect(review.locator('.replay-caption')).toContainText('吃车');
   await button(page, '关闭复盘').click();
   await button(page, '下一战 · 暗度陈仓').click();
   await skill(page, '点兵');
@@ -237,22 +242,62 @@ test('技能演练打通六战，技能和回合末换位可复盘，通关后�
   await page.reload();
   await button(page, '我的成就').click();
   await expect(page.locator('.medals li[data-earned=true]')).toHaveCount(3);
-  await button(page, '复盘').click();
-  await expect(page.locator('.record-row')).toHaveCount(6);
-  await page.locator('.record-title').first().click();
-  await button(page, '跳到终局').click();
-  await expect(review.locator('.review-caption')).toContainText('吃将');
-  await page.getByLabel('只看关键操作').check();
-  await expect(review.locator('.review-log')).toContainText('决胜');
-  await button(page, '关闭复盘').click();
-  await page.getByRole('button', { name: /删除棋谱/ }).first().click();
-  await button(page, '确认删除').click();
-  await expect(page.locator('.record-row')).toHaveCount(5);
   await button(page, '关闭').click();
+  await button(page, '历史对局').click();
+  await expect(page.locator('.saved-game')).toHaveCount(6);
+  await expect(page.locator('.saved-game').first()).toContainText('垓下合围');
+  await button(page, '复盘').first().click();
+  await button(page, '跳至最后').click();
+  await expect(review.locator('.replay-caption')).toContainText('吃将');
+  await page.getByLabel('只看关键操作').check();
+  await expect(review.locator('.replay-list')).toContainText('决胜');
+  await button(page, '返回历史对局').click();
+  await button(page, '删除棋谱').first().click();
+  await button(page, '确认删除棋谱').click();
+  await expect(page.locator('.saved-game')).toHaveCount(5);
+  await button(page, '关闭历史对局').click();
   await button(page, '楚汉战役').click();
   await button(page, '技能演练').click();
   await expect(page.locator('.story-sheet')).toContainText('已过 6 / 6 战');
   expect(requests).toEqual([]);
+});
+
+test('旧战役棋谱首次打开时迁入历史对局，能复盘，删除后刷新不会再次导入', async ({ page }) => {
+  await openHome(page);
+  await page.evaluate(() => {
+    const key = 'warlord-chess.player.v1';
+    const profile = JSON.parse(localStorage.getItem(key)!);
+    delete profile.archiveId;
+    localStorage.setItem(key, JSON.stringify(profile));
+    const old = {
+      id: 'old-session-1', at: Date.now(), mode: 'warlord', source: 'story', chapter: 'hongmen', difficulty: 'normal',
+      heroes: ['fankuai', 'xiangyu'], winner: 'red', side: 'red', reason: '战役目标达成',
+      actions: [
+        { type: 'skill', skillId: 'fankuai_wujian', target: { pieceIds: ['red-horse-1', 'black-horse-1'] } },
+        { type: 'move', from: { x: 1, y: 7 }, to: { x: 1, y: 2 } },
+      ],
+    };
+    localStorage.setItem('warlord-chess.library.v1.' + profile.libraryId, JSON.stringify({ best: { hongmen: 1 }, records: [old] }));
+  });
+  await page.reload();
+  await button(page, '历史对局').click();
+  await expect(page.locator('.saved-game')).toHaveCount(1);
+  await expect(page.locator('.saved-game')).toContainText('鸿门赴宴');
+  await button(page, '复盘').click();
+  await button(page, '下一步').click();
+  await expect(page.locator('.replay-caption')).toContainText('舞剑');
+  await button(page, '下一步').click();
+  await expect(page.locator('.replay-caption')).toContainText('战役目标达成');
+  await button(page, '返回历史对局').click();
+  await button(page, '删除棋谱').click();
+  await button(page, '确认删除棋谱').click();
+  await page.reload();
+  await button(page, '历史对局').click();
+  await expect(page.getByText('还没有棋谱')).toBeVisible();
+  await button(page, '关闭历史对局').click();
+  await button(page, '楚汉战役').click();
+  await button(page, '技能演练').click();
+  await expect(page.locator('.story-sheet')).toContainText('已过 1 / 6 战');
 });
 
 test('经典联机终局复盘包含悔棋后的操作，双方和观众均可查看，观众不自动保存', async ({ page: red, browser }) => {
@@ -282,12 +327,15 @@ test('经典联机终局复盘包含悔棋后的操作，双方和观众均可�
   await button(black, '确认认输').click();
   for (const page of [red, black, viewer]) {
     await button(page, '复盘本局').click();
-    await button(page, '跳到终局').click();
-    await expect(page.locator('.review-caption')).toContainText('1 / 1红 兵九进一 · 认输');
+    await button(page, '跳至最后').click();
+    const caption = page.locator('.replay-caption');
+    await expect(caption).toContainText('1 / 1');
+    await expect(caption).toContainText('兵九进一');
+    await expect(caption).toContainText('黑方认输');
     await button(page, '关闭复盘').click();
-    const saved = await page.evaluate(() => Object.keys(localStorage).some(k => k.includes('library.v1') &&
-      JSON.parse(localStorage.getItem(k)!).records.length > 0));
-    expect(saved).toBe(page !== viewer);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('warlord-chess.records.v1') || '{}').games ?? []);
+    expect(saved).toHaveLength(page === viewer ? 0 : 1);
+    if (page !== viewer) expect(saved[0].record.actions).toHaveLength(1);
   }
   await viewer.close();
   await black.close();

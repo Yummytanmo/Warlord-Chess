@@ -137,7 +137,6 @@ test('游客可选绑邮箱，登录可用验证码或密码，失败时保留�
   for (const secret of [password, code, email]) expect(saved).not.toContain(secret);
 });
 
-
 test('本机保存的战役、棋谱与成就跟随档案，不带入其他游客', async ({ page }) => {
   await openHome(page);
   await page.evaluate(() => {
@@ -158,11 +157,15 @@ test('本机保存的战役、棋谱与成就跟随档案，不带入其他游�
   const code = await backup(page);
   const name = await page.getByLabel('公开昵称').inputValue();
   async function checkLibrary(count: number) {
-    await button(page, '我的成就与棋谱').click();
+    await button(page, '我的成就').click();
     await expect(page.locator('.medals li[data-earned=true]')).toHaveCount(2 * count);
-    await button(page, '复盘').click();
-    await expect(page.locator('.record-row')).toHaveCount(count);
-    await page.getByRole('dialog', { name: '棋局复盘' }).getByRole('button', { name: '关闭', exact: true }).click();
+    await button(page, '关闭').click();
+    await button(page, '关闭').click();
+    await button(page, '历史对局').click();
+    await expect(page.locator('.saved-game')).toHaveCount(count);
+    if (count) await expect(page.locator('.saved-game')).toContainText('鸿门赴宴');
+    await button(page, '关闭历史对局').click();
+    await button(page, '玩家档案').click();
   }
   await checkLibrary(1);
   await button(page, '切换游客').click();

@@ -1,7 +1,7 @@
-import { ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
+import { BookOpen, History, Play, ScrollText, ArrowLeftRight, AudioLines, Eye, Flag, Flower2, Gauge, Moon, RotateCcw, Swords, Timer, Trophy, UserRound } from 'lucide-react';
 import { getHeroById } from '../lib/heroes';
 
-const logo = '/art/logo.svg?v=2';
+const logo = '/art/logo.svg?v=3';
 
 const debut = {
   id: '0.1-1',
@@ -38,6 +38,23 @@ type Release = typeof debut & {
 
 // Prepend new releases. In-version changes go in the current changelog.
 export const [release, ...pastReleases]: Release[] = [
+  {
+    id: '0.5-beta-1',
+    version: '0.5 β',
+    date: '2026-12-27',
+    feature: {
+      tag: '测试版',
+      title: '棋局复盘',
+      image: logo,
+      description: '从首页打开「历史对局」，逐步回看走子与技能，找出改变胜负的那一手。',
+    },
+    updates: [
+      { icon: Play, title: '自动存档', text: '同屏、AI、闯关和战役随时可停，回到首页点「继续本机对局」接着下。' },
+      { icon: History, title: '历史对局', text: '当前档案在本机保留最近 5 盘未完棋局与 30 盘终局，包含亲自参与的联机终局。' },
+      { icon: ScrollText, title: '完整棋谱', text: '走子、发动技能和跳过都能回看。可定位到任意一步，翻转棋盘或自动播放。' },
+      { icon: BookOpen, title: '新手入门', text: '跟项羽练双马护兵，或切换到经典象棋练应将。经典对局只在双方同意后和棋。' },
+    ],
+  },
   {
     id: '0.4-beta-1',
     version: '0.4 β',

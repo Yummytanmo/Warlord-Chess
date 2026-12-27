@@ -1,16 +1,19 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GameManager } from '@/lib/gameManager';
 import { actions as legalActions } from '@/lib/ai/actions';
 import { preparedReply, puzzles, puzzleThemes } from '@/lib/storyPuzzles';
 import { chapters, drills, settleChapter, storyPosition, storyTurn } from '@/lib/story';
-import { replayFrames, roundRecord } from '@/lib/replay';
+import { makeRecord, replayRecord } from '@/lib/gameRecord';
+import { legacyGame } from '@/lib/replay';
 import { achievements } from '@/lib/achievements';
 import { readRecord } from '@/lib/ai/record';
 import { chooseAction } from '@/lib/ai/search';
 import { type BoardAction } from '@/lib/ai/settings';
 import { GamePhase, PlayerColor, type GameState } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
-import { useLibrary, archive, recordLimit, unlockedChapter } from '@/store/library';
+import { useLibrary, unlockedChapter } from '@/store/library';
+import { useArchive, saveGame, archiveLimits } from '@/store/archive';
 import { usePlayer } from '@/store/playerStore';
 
 const { RED, BLACK } = PlayerColor;
@@ -47,6 +50,31 @@ const scripts: Record<string, BoardAction[]> = {
   gaixia: [skill('zhangliang_juesheng'), move(4,9,4,8), move(1,7,4,7), move(4,7,4,0)],
 };
 
+describe('测试版旧棋谱迁移', () => {
+  const localId = () => 'a'.repeat(24);
+
+  it('保留已判和的经典终局，使用相同行棋记录的新对局仍可继续', () => {
+    const cycle = [move(0,9,0,8), move(0,0,0,1), move(0,8,0,9), move(0,1,0,0)];
+    const { record } = legacyGame({
+      id: 'classic', at: 1000, mode: 'classic', source: 'local', heroes: ['', ''],
+      actions: [...cycle, ...cycle, ...cycle], reason: '连续三次循环',
+    }, localId)!;
+    expect(replayRecord(record)!.frames.at(-1)).toMatchObject({
+      gamePhase: GamePhase.GAME_OVER, endReason: '连续三次循环',
+    });
+    expect(replayRecord({ ...record, end: undefined })!.frames.at(-1)?.gamePhase).toBe(GamePhase.PLAYING);
+  });
+
+  it('执黑挑战 AI 认输时，按原阵营恢复玩家武将、对手与胜方', () => {
+    const { record, ai } = legacyGame({
+      id: 'ai', at: 1000, mode: 'warlord', source: 'ai', heroes: ['xiangyu', 'liubang'],
+      actions: [move(0,6,0,5)], side: BLACK, difficulty: 'normal', winner: RED, reason: '认输',
+    }, localId)!;
+    expect(ai).toMatchObject({ color: BLACK, heroId: 'liubang', boss: 'xiangyu', difficulty: 'normal' });
+    expect(replayRecord(record)!.frames.at(-1)).toMatchObject({ winner: RED, endReason: '黑方认输' });
+  });
+});
+
 describe('楚汉战役', () => {
   it.each(chapters)('$title 可在期限内取胜，复盘逐帧一致', chapter => {
     const game = new GameManager();
@@ -74,8 +102,8 @@ describe('楚汉战役', () => {
     }
     expect(state.winner).toBe(RED);
     expect(storyTurn(state)).toBe(chapter.turns);
-    const record = roundRecord('test', state, actions, null, false, RED, chapter.id);
-    const restored = replayFrames(JSON.parse(JSON.stringify(record)));
+    const record = makeRecord(state, actions, chapter.id);
+    const restored = replayRecord(JSON.parse(JSON.stringify(record)))!.frames;
     const grids = (list: GameState[]) => list.map(frame => [frame.board.grid, frame.markers, frame.turnState, frame.winner]);
     expect(grids(restored)).toEqual(grids(frames));
   });
@@ -116,9 +144,11 @@ describe('楚汉战役', () => {
   });
 
   const store = useGameStore.getState;
+  const games = () => useArchive.getState().games;
   beforeEach(() => {
     store().initializeGame();
-    useLibrary.setState({ records: [], best: {}, studied: false });
+    useLibrary.setState({ best: {}, studied: false });
+    useArchive.setState({ games: [] });
   });
   it('旧版六关保留旧成就和关号，新增两章顺次解锁，全部演练完成后解锁知行合一', () => {
     expect(new Set(chapters.map(c => c.id)).size).toBe(chapters.length);
@@ -150,20 +180,21 @@ describe('楚汉战役', () => {
     expect(store().play(pass)).toBe(true);
     // If Black blunders instead of interposing the cannon, Red can win early.
     expect(store().playAi(store().gameState!, move(4,1,3,2))).toBe(true);
-    expect(preparedReply(puzzles[0].puzzle, store().replayActions)).toBeUndefined();
+    expect(preparedReply(puzzles[0].puzzle, store().actions)).toBeUndefined();
     expect(store().play(move(0,0,4,0))).toBe(true);
     expect(store().gameState?.winner).toBe(RED);
     expect(useLibrary.getState().best[puzzles[0].id]).toBeTruthy();
     store().request('undo');
     expect(store().gameState?.gamePhase).toBe(GamePhase.PLAYING);
-    expect(useLibrary.getState().records).toHaveLength(0);
+    expect(games()).toHaveLength(1);
+    expect(games()[0].record.end).toBeUndefined();
   });
 
   it('鸿门若先舞剑撤马，黑将可亲自吃车，留士堵住飞将线', () => {
     store().startChapter(0);
     expect(store().play(dance)).toBe(true);
     expect(store().play(move(0,5,0,0))).toBe(true);
-    expect(preparedReply(puzzles[0].puzzle, store().replayActions)).toBeUndefined();
+    expect(preparedReply(puzzles[0].puzzle, store().actions)).toBeUndefined();
     expect(store().playAi(store().gameState!, move(3,4,3,0))).toBe(true);
     expect(store().play(move(0,0,3,0))).toBe(true);
     expect(store().playAi(store().gameState!, move(4,0,3,0))).toBe(true);
@@ -198,12 +229,14 @@ describe('楚汉战役', () => {
     expect(store().gameState?.winner).toBe(BLACK);
     expect(useLibrary.getState().best).toEqual({});
     store().request('undo');
-    expect(useLibrary.getState().records).toHaveLength(0);
-    expect(store().replayActions).toEqual([]);
+    expect(games()).toHaveLength(1);
+    expect(games()[0].record.end).toBeUndefined();
+    expect(store().actions).toEqual([]);
     for (const action of scripts.hongmen) expect(store().play(action)).toBe(true);
     expect(store().gameState?.winner).toBe(RED);
     expect(useLibrary.getState().best).toEqual({ hongmen: 1 });
-    expect(useLibrary.getState().records).toHaveLength(1);
+    expect(games()).toHaveLength(1);
+    expect(games()[0].record.end?.winner).toBe(RED);
     store().request('restart');
     expect(store().gameState?.board.getAllPieces()).toHaveLength(10);
     store().surrender();
@@ -211,29 +244,54 @@ describe('楚汉战役', () => {
     expect(store().chapter?.id).toBe('chencang');
     expect(usePlayer.getState()).toBe(before);
   });
-  it('归档保留最近二十局，同局覆盖，观众不会自动存谱', () => {
+  it('战役存档能在技能使用后恢复原布阵，完成后记录战果，复盘不触发通关', () => {
+    store().startChapter(chapters.indexOf(drills[0]));
+    expect(store().play(dance)).toBe(true);
+    const saved = games()[0];
+    expect(saved.record.end).toBeUndefined();
+    store().initializeGame();
+    expect(store().resumeGame(saved.id)).toBe(true);
+    expect(store().chapter?.id).toBe('hongmen');
+    expect(store().gameState?.board.getAllPieces()).toHaveLength(8);
+    expect(store().entries[0].title).toBe('舞剑');
+    expect(store().play(move(1,7,1,2))).toBe(true);
+    expect(games()).toHaveLength(1);
+    expect(games()[0].id).toBe(saved.id);
+    expect(games()[0].record.end?.endReason).toBe('战役目标达成');
+    useLibrary.setState({ best: {} });
+    const frames = replayRecord(games()[0].record)!.frames;
+    expect(frames.map(frame => frame.board.getAllPieces().length)).toEqual([10, 8, 7]);
+    expect(useLibrary.getState().best).toEqual({});
+  });
+
+  it('归档使用新版上限，同局覆盖，观众能复盘但不自动存谱', () => {
     const game = new GameManager();
     const opening = game.createNewGame('classic');
     const actions = [move(0,6,0,5)];
     const next = game.playAction(opening, actions[0]);
     if (!next.success) throw Error(next.error);
     const end = { ...next.state, winner: RED, gamePhase: GamePhase.GAME_OVER };
+    const round = 'abcd'.repeat(6);
     store().connectToRoom('test', null);
-    store().updateGameState(end, [], actions, 'round');
-    expect(store().replay?.actions).toEqual(actions);
-    expect(replayFrames(store().replay!).at(-1)).toMatchObject({ gamePhase: GamePhase.GAME_OVER, winner: RED, endReason: '认输' });
-    expect(useLibrary.getState().records).toHaveLength(0);
+    store().updateGameState(end, [], actions, round);
+    expect(store().actions).toEqual(actions);
+    const record = makeRecord(end, store().actions);
+    expect(replayRecord(record)!.frames.at(-1)).toMatchObject({
+      gamePhase: GamePhase.GAME_OVER, winner: RED, endReason: '黑方认输',
+    });
+    expect(games()).toHaveLength(0);
     store().connectToRoom('test', RED);
-    store().updateGameState(end, [], actions, 'round');
-    expect(useLibrary.getState().records).toHaveLength(1);
-    store().updateGameState(opening, [], undefined, 'round');
-    expect(useLibrary.getState().records).toHaveLength(0);
+    store().updateGameState(end, [], actions, round);
+    expect(games()).toHaveLength(1);
+    store().updateGameState(opening, [], undefined, round);
+    expect(games()).toHaveLength(0);
     store().disconnectFromRoom();
-    for (let i = 0; i <= recordLimit; i++) archive(roundRecord(String(i), end, actions, null, true, RED));
-    archive(roundRecord('2', end, actions, null, true, BLACK));
-    expect(useLibrary.getState().records).toHaveLength(recordLimit);
-    expect(useLibrary.getState().records[0]).toMatchObject({ id: '2', side: BLACK });
-    expect(useLibrary.getState().records.some(r => r.id === '0')).toBe(false);
+    const id = (i: number) => i.toString(16).padStart(24, '0');
+    for (let i = 0; i <= archiveLimits.finished; i++) saveGame({ id: id(i), record, onlineSide: RED });
+    saveGame({ id: id(2), record: { ...record, end: { endReason: '协议和棋' } }, onlineSide: BLACK });
+    expect(games()).toHaveLength(archiveLimits.finished);
+    expect(games()[0]).toMatchObject({ id: id(2), onlineSide: BLACK });
+    expect(games().some(g => g.id === id(0))).toBe(false);
   });
   it('成就兼容已有战绩，观战和同屏不累计个人吃将', () => {
     const stats = readRecord();

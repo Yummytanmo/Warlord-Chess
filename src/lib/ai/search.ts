@@ -1,7 +1,8 @@
 import { GamePhase, PlayerColor, type GameState } from '../../types/game';
 import { GameManager } from '../gameManager';
 import { kingOf } from '../skillTargets';
-import { actions, lastPawns } from './actions';
+import { actions } from './actions';
+import { lastPawns } from './tactics';
 import { positionKey } from './position';
 import { evaluate } from './evaluation';
 import { levels, type BoardAction, type Difficulty } from './settings';
@@ -67,18 +68,39 @@ function repetition(state: GameState, action: BoardAction) {
   return Math.min(penalty, 120);
 }
 
+// The worker can time out before completing depth one. Compare real outcomes
+// for a pawn's second step and the choices it forces, even on the fallback
+// path. Only rank the starting action; the opponent still makes their choice.
+function previewScore(game: GameManager, node: GameState, bot: PlayerColor, ply = 1): number {
+  const decisive = decisiveScore(game, node, bot, ply);
+  if (decisive !== undefined) return decisive;
+  const choice = node.decisions?.[0]?.kind;
+  const raid = node.turnState?.sourceSkillId === 'xiangyu_beishui';
+  if (ply <= 3 && (raid || choice === 'discard' || choice === 'sacrifice' || choice === 'copy')) {
+    const maximize = node.currentPlayer === bot;
+    let best = maximize ? -Infinity : Infinity;
+    for (const action of actions(game, node, 3)) {
+      const result = game.playAction(node, action);
+      if (!result.success) continue;
+      const score = previewScore(game, result.state, bot, ply + 1);
+      best = maximize ? Math.max(best, score) : Math.min(best, score);
+    }
+    if (Number.isFinite(best)) return best;
+  }
+  if (!choice && node.turnState?.phase === 'end') {
+    const pass = game.playAction(node, { type: 'skip' });
+    if (pass.success) return decisiveScore(game, pass.state, bot, ply + 1) ?? evaluate(game, pass.state, bot);
+  }
+  return evaluate(game, node, bot);
+}
+
 function candidates(game: GameManager, state: GameState) {
   const roots = [];
   for (const action of actions(game, state)) {
     const result = game.playAction(state, action);
     if (!result.success) continue;
     const next = result.state;
-    // 韩信 and 樊哙 can keep the turn after almost any move. Evaluate the
-    // actual handover, not an apparently safe position before the end skill.
-    const pass = next.gamePhase === GamePhase.PLAYING && !next.decisions?.length &&
-      next.turnState?.phase === 'end' ? game.playAction(next, { type: 'skip' }) : undefined;
-    const preview = pass?.success ? pass.state : next;
-    const score = decisiveScore(game, preview, state.currentPlayer, 1) ?? evaluate(game, preview, state.currentPlayer);
+    const score = previewScore(game, next, state.currentPlayer);
     const cost = (next.turnNumber ?? 0) - (state.turnNumber ?? 0);
     const penalty = repetition(state, action);
     roots.push({ action, next, score: Math.abs(score) >= win - 32 ? score : score - penalty, cost, penalty });

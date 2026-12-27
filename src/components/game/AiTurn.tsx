@@ -33,8 +33,8 @@ export function AiTurn({ state, ai }: { state: GameState; ai: AiSettings }) {
       }, Math.max(0, pause - (performance.now() - start)));
     }
 
-    const { chapter, replayActions } = useGameStore.getState();
-    const prepared = chapter?.puzzle && preparedReply(chapter.puzzle, replayActions);
+    const { chapter, actions } = useGameStore.getState();
+    const prepared = chapter?.puzzle && preparedReply(chapter.puzzle, actions);
     if (prepared) {
       finish(prepared);
       return () => window.clearTimeout(timer);

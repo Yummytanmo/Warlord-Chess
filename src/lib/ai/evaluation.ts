@@ -1,7 +1,15 @@
 import { PieceType as P, PlayerColor, type GameState, type Player } from '../../types/game';
 import { GameManager } from '../gameManager';
-import { alignment, kingOf, defaultWenbieCost } from '../skillTargets';
-import { distance, value } from './targets';
+import { alignment, kingOf, livePawns } from '../skillTargets';
+import { canBloom, canSurviveCapture, distance, value } from './tactics';
+
+// In addition to material, three pawns buy one rescue and five buy two.
+// The last pair is vulnerable to a single capture followed by 忠贞.
+function reserve(state: GameState, player: Player, count: number) {
+  const rescue = canSurviveCapture(state, player, count) ? value.horse : 0;
+  const shortage = count <= 1 ? 550 : count === 2 ? 260 : 0;
+  return rescue + Math.min(count, 5) * 110 - shortage;
+}
 
 function strength(game: GameManager, state: GameState, player: Player) {
   const { color, hero } = player;
@@ -79,18 +87,56 @@ function strength(game: GameManager, state: GameState, player: Player) {
     }
   }
   if (hero.id === 'yuji') {
-    score += Math.min(pawns, 3) * 110;
-    if (pawns <= 2) score -= pawns === 1 ? 550 : 195;
+    score += reserve(state, player, pawns);
     for (const flower of state.flowers ?? []) {
-      if (flower.color === color && !state.board.getPiece(flower.position)) score += value[flower.type] * .95;
+      if (flower.color !== color || state.board.getPiece(flower.position)) continue;
+      if (canBloom(state, flower)) score += value[flower.type] * .7;
+    }
+    if (state.restingPieceIds?.length) {
+      for (const p of player.pieces) {
+        if (p.isAlive && state.restingPieceIds.includes(p.id) && game.isPieceThreatened(state, p)) {
+          score -= value[p.type] * .8;
+        }
+      }
     }
   }
   // 护主 and 刎别 may prevent a king capture.
   if (game.isPlayerInCheck(state, color)) {
-    const canSave = hero.id === 'yuji' && pawns > (state.wenbieCost ?? defaultWenbieCost);
-    if (!guard && !canSave) score -= state.currentPlayer === color ? 65 : 8000;
+    if (!canSurviveCapture(state, player)) score -= state.currentPlayer === color ? 65 : 8000;
   }
   return score;
+}
+
+// A crossed pawn can turn a corner or take a screen before taking the
+// target. Only simulate first steps that could reach a valuable piece.
+function pawnRaid(game: GameManager, state: GameState, defender: Player, pawnLoss: number) {
+  const us = game.getCurrentPlayer(state);
+  if (us.hero.id !== 'xiangyu' || state.heroRulesVersion === 1) return 0;
+  let risk = 0;
+  for (const pawn of us.pieces) {
+    if (!pawn.isAlive || pawn.type !== P.PAWN || !state.board.hasRiverCrossed(pawn.position, us.color)) continue;
+    const targets = defender.pieces.filter(p => p.isAlive && p.type !== P.KING &&
+      (value[p.type] >= value.horse || (pawnLoss && p.type === P.PAWN)) && distance(pawn.position, p.position) === 2);
+    if (!targets.length) continue;
+    for (const to of game.getValidMoves(pawn, state)) {
+      if (!targets.some(p => distance(to, p.position) === 1)) continue;
+      const first = game.playMove(state, pawn.position, to);
+      if (!first.success || first.state.turnState?.sourceSkillId !== 'xiangyu_beishui') continue;
+      // A pending sacrifice or discard can change the line. Leave that
+      // choice to the full search instead of assuming the opponent passes.
+      const moved = first.state.board.getPiece(to);
+      if (!moved || first.state.decisions?.length) continue;
+      for (const end of game.getValidMoves(moved, first.state)) {
+        const victim = first.state.board.getPiece(end);
+        if (!victim || victim.type === P.KING) continue;
+        const loss = victim.type === P.PAWN ? pawnLoss : value[victim.type];
+        if (loss < value.horse) continue;
+        const screen = state.board.getPiece(to);
+        risk = Math.max(risk, (loss + (screen ? value[screen.type] : 0) - value.pawn) * .65);
+      }
+    }
+  }
+  return risk;
 }
 
 export function evaluate(game: GameManager, state: GameState, bot: PlayerColor) {
@@ -99,11 +145,19 @@ export function evaluate(game: GameManager, state: GameState, bot: PlayerColor) 
   // A large hanging piece matters even if the last move was elsewhere.
   if (!state.turnState && !state.decisions?.length && !state.inCheck) {
     const defender = game.getOpponentPlayer(state);
-    let exposed = 0;
+    const pawns = defender.hero.id === 'yuji' ? livePawns(defender).length : 0;
+    const pawnLoss = !pawns ? 0 : pawns <= 2 ? 2 * value.chariot
+      : 2 * value.pawn + reserve(state, defender, pawns) - reserve(state, defender, pawns - 2);
+    let exposed = pawnRaid(game, state, defender, pawnLoss);
     for (const p of defender.pieces) {
-      if (!p.isAlive || p.type === P.KING || value[p.type] < value.horse) continue;
+      if (!p.isAlive || p.type === P.KING) continue;
+      const pawn = defender.hero.id === 'yuji' && p.type === P.PAWN;
+      if (!pawn && value[p.type] < value.horse) continue;
       const attacker = game.findAttacker(state, p);
-      if (attacker) exposed = Math.max(exposed, value[p.type] * .14 + Math.max(0, value[p.type] - value[attacker.type]) * .34);
+      if (!attacker) continue;
+      const pair = defender.hero.id === 'yuji' && defender.pieces.some(q => q.isAlive && q !== p && q.type === p.type);
+      const loss = value[p.type] * (pair ? 2 : 1);
+      exposed = Math.max(exposed, pawn ? pawnLoss * .65 : loss * .14 + Math.max(0, loss - value[attacker.type]) * .34);
     }
     score += defender.color === bot ? -exposed : exposed;
   }

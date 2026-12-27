@@ -82,6 +82,13 @@ test('手机闯关能离线取胜，恢复后登榜、接关，刷新和换将�
   await page.reload();
   await button(page, '玩家档案').click();
   await expect(page.getByLabel('公开昵称')).toHaveValue('楚江客');
+  const cleared = page.getByRole('button', { name: /闯关明细，已过 1 关/ });
+  await cleared.click();
+  const times = page.getByRole('table', { name: /出战 · 最佳步数/ });
+  await expect(times.getByRole('row').filter({ hasText: '项羽' })).toContainText('5 步');
+  await expect(times.getByRole('cell', { name: '待挑战' })).toHaveCount(6);
+  await cleared.click();
+  await expect(times).toHaveCount(0);
   await button(page, '关闭').click();
   await openCampaign(page);
   await expect(button(page, '项羽 · 普通 已通关')).toBeEnabled();

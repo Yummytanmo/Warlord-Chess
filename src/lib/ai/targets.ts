@@ -1,11 +1,8 @@
 import { PieceType as P, type GameState, type Piece, type Position, type SkillTarget } from '../../types/game';
 import type { GameManager } from '../gameManager';
 import { kingOf } from '../skillTargets';
+import { canSurviveCapture, distance, lastPawns, value } from './tactics';
 
-export const value: Record<P, number> = {
-  king: 10000, chariot: 900, cannon: 450, horse: 410, elephant: 200, advisor: 200, pawn: 100,
-};
-export const distance = (a: Position, b: Position) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const aligned = (a: Position, b: Position) => a.x === b.x || a.y === b.y;
 
 // Score targets before limiting breadth. In particular, a late 赐爵 can have
@@ -15,6 +12,14 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
   if (id === 'yuji_wenbie' && state.wenbieCost !== 1) targets = targets.filter(t => t.pieceIds![0] < t.pieceIds![1]);
   if (targets.length <= 1) return targets;
   const us = game.getCurrentPlayer(state);
+  const choice = state.decisions?.[0]?.kind;
+  const copy = choice === 'copy';
+  const choosingPieces = choice === 'sacrifice' || choice === 'discard' || copy;
+  if (choosingPieces && targets.length <= width) return targets;
+  if (choice === 'bloom' && width === 1) {
+    const preferred = lastPawns(us).length ? 'pawn' : 'original';
+    return [targets.find(t => t.option === preferred) ?? targets[0]];
+  }
   const them = game.getOpponentPlayer(state);
   const own = kingOf(us)!.position;
   const enemy = kingOf(them)!.position;
@@ -35,7 +40,10 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
   // A double removal can open a rook line, clear a horse leg, or leave
   // exactly one cannon screen. Probe on a private board before pruning.
   const probe = id === 'fankuai_wujian' ? { ...state, board: state.board.clone() } : undefined;
-  function rank({ pieceIds: ids = [], position: at }: SkillTarget) {
+  const critical = probe ? lastPawns(them) : [];
+  const guarded = probe && canSurviveCapture(state, them);
+  function rank(target: SkillTarget) {
+    const { pieceIds: ids = [], position: at } = target;
     const a = pieces.get(ids[0])!;
     const b = pieces.get(ids[1])!;
     if (probe) {
@@ -44,16 +52,33 @@ export function skillOptions(game: GameManager, state: GameState, id: string, ta
       probe.board.setPiece(a.position, null);
       probe.board.setPiece(b.position, null);
       const check = game.isPlayerInCheck(probe, them.color);
-      const evades = state.inCheck && !game.isPlayerInCheck(probe, us.color);
+      const exposed = game.isPlayerInCheck(probe, us.color);
+      const win = (check && !guarded) || critical.some(p => game.isPieceThreatened(probe, p));
       probe.board.setPiece(a.position, left);
       probe.board.setPiece(b.position, right);
-      return (check ? 4000 : 0) + (evades ? 2000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy) + exposure(a) - exposure(b) * .2;
+      // Before moving we can exploit an opened file immediately. At the end
+      // of a turn the opponent gets the first capture on an open file.
+      const attack = win ? (state.turnState?.phase === 'end' ? 1500 : 6000) : check ? 300 : 0;
+      return attack - (exposed ? 3000 : 0) + pressure(b, b.position, own) - pressure(a, a.position, enemy)
+        + exposure(a) - exposure(b) * .2;
     }
     if (id === 'hanxin_yongbing') {
       return pressure(b, a.position, enemy) - pressure(b, b.position, enemy) + exposure(b) + value[b.type] * .03;
     }
     if (id === 'xiaohe_yuexia') return value[b.type] + exposure(a);
-    if (id === 'yuji_wenbie') return exposure(a) + (b ? exposure(b) : 0);
+    if (choosingPieces) {
+      // Test the actual board after the attack disappears / a new screen
+      // appears. A resting copy cannot move to safety on this turn.
+      const result = game.playAction(state, { type: 'skill', skillId: id, target });
+      if (!result.success) return -Infinity;
+      const next = result.state;
+      const side = next.players.find(p => p.color === us.color)!;
+      const risk = side.pieces.reduce((total, p) => {
+        if (!p.isAlive || !(copy ? next.restingPieceIds?.includes(p.id) : p.type === a.type)) return total;
+        return total + (game.isPieceThreatened(next, p) ? value[p.type] : 0);
+      }, 0);
+      return (game.isPlayerInCheck(next, us.color) ? -2000 : 0) - risk + (at ? 4 - Math.abs(at.x - 4) : 0);
+    }
     if (!at) return 0;
     const shield = aligned(own, at) ? (state.inCheck ? 400 : 16) : 0;
     if (id === 'fankuai_cijue') {

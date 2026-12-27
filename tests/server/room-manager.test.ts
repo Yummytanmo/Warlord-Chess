@@ -3,7 +3,7 @@ import { Room, hash, lifetime } from '../../server/roomManager';
 import { MemoryStore } from '../../server/roomStore';
 import { roomService } from '../../server/roomService';
 import { applyAction } from '../../server/actions';
-import { replayFrames, roundRecord } from '@/lib/replay';
+import { makeRecord, replayRecord } from '@/lib/gameRecord';
 import { GamePhase, PlayerColor } from '@/types/game';
 import { matchLifetime, recallMinutes } from '@/types/multiplayer';
 import { joined } from '../helpers/room-helpers';
@@ -23,13 +23,17 @@ it('更新前的舞剑移兵棋谱可以重连、悔棋，重开改用新规则'
   const from = { x: 2, y: 6 }, to = { x: 2, y: 5 };
   data.gameState = JSON.parse(JSON.stringify(match.move(from, to)));
   delete data.gameState.heroRulesVersion;
+  delete data.gameState.roundId;
   data.turns = [{ type: 'skill', skillId, target }, { type: 'move', from, to }];
   const room = new Room(data);
+  const { roundKey } = room.view();
   room.undo();
+  expect(room.view()).toMatchObject({ roundKey, actions: [{ type: 'skill', skillId, target }] });
   expect(room.gameState.board.getPiece({ x: 0, y: 6 })).toBeNull();
   expect(room.gameState.heroRulesVersion).toBe(1);
   expect(room.gameState.players[0].hero.skills.find(s => s.id === skillId)?.description).toBe(oldDescription);
   const restarted = room.game.restartGame(room.gameState.players);
+  expect(restarted.roundId).toBeGreaterThan(room.gameState.roundId!);
   expect(restarted.players[0].hero.skills.find(s => s.id === skillId)?.description).toContain('将帅、兵卒除外');
   expect(room.game.getSkillTargets(restarted, skillId)).not.toContainEqual(target);
 });
@@ -136,7 +140,7 @@ it('invalidates replacement and expired links, and lets the original player retu
   expect(await run(guest)).toMatchObject({ error: 'room_not_found' });
 });
 
-it('仅终局下发可重放的棋盘操作，吃将后悔棋立即撤回，重下后只保留新谱', () => {
+it('整局同步可重放的棋盘操作，吃将后悔棋立即撤回，重下后只保留新谱', () => {
   const { RED, BLACK } = PlayerColor;
   const room = Room.create({ sessionId: 'session-red' }, 0);
   room.join({ sessionId: 'session-black' }, 0);
@@ -148,19 +152,19 @@ it('仅终局下发可重放的棋盘操作，吃将后悔棋立即撤回，重�
     const action = { type: 'move' as const, from: { x, y }, to: { x: a, y: b } };
     expect(applyAction(room, room.gameState.currentPlayer, action).success).toBe(true);
   }
-  for (const move of moves) {
-    expect(room.view().replay).toBeUndefined();
+  for (const [i, move] of moves.entries()) {
+    expect(room.view().actions).toHaveLength(i);
     play(move);
   }
   const view = room.view();
-  expect(view.replay).toHaveLength(5);
-  const record = roundRecord(view.roundKey!, room.gameState, view.replay!, null, true, RED);
+  expect(view.actions).toHaveLength(5);
+  const record = makeRecord(room.gameState, view.actions!);
   expect(JSON.stringify(record)).not.toMatch(/session|session-red|displayName|sessionHash|topic|chat|recall/);
-  expect(replayFrames(record).at(-1)?.board.grid).toEqual(room.gameState.board.grid);
+  expect(replayRecord(record)?.frames.at(-1)?.board.grid).toEqual(room.gameState.board.grid);
   expect(applyAction(room, RED, { type: 'request', kind: 'undo' }).success).toBe(true);
   expect(applyAction(room, BLACK, { type: 'respond', kind: 'undo', accept: true }).success).toBe(true);
-  expect(room.view().replay).toBeUndefined();
+  expect(room.view().actions).toHaveLength(4);
   play([8,6,8,5]);
   expect(applyAction(room, BLACK, { type: 'surrender' }).success).toBe(true);
-  expect(room.view().replay?.at(-1)).toMatchObject({ to: { x: 8, y: 5 } });
+  expect(room.view().actions?.at(-1)).toMatchObject({ to: { x: 8, y: 5 } });
 });

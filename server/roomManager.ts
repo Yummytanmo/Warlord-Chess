@@ -3,9 +3,8 @@ import { GameManager } from '../src/lib/gameManager.js';
 import { clockAt, initialClock, type RunningClock } from '../src/lib/multiplayer/clock.js';
 import { restoreGame } from '../src/lib/multiplayer/snapshot.js';
 import { GamePhase, PlayerColor } from '../src/types/game.js';
-import { matchLifetime, type GameAction, type GameSnapshot, type Identity, type RoomSettings, type RoomView } from '../src/types/multiplayer.js';
+import { matchLifetime, type BoardAction, type GameSnapshot, type Identity, type RoomSettings, type RoomView } from '../src/types/multiplayer.js';
 
-type Turn = Extract<GameAction, { type: 'move' | 'skill' | 'skip' }>;
 type Seat = RoomView['players'][number] & {
   sessionHash: string;
   lastSeen: number;
@@ -26,10 +25,17 @@ export interface RoomData {
   pending?: RoomView['pending'];
   reply?: RoomView['reply'];
   gameState: GameSnapshot;
-  turns: Turn[];
+  turns: BoardAction[];
 }
 
 export const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+
+// Share the same replay identity with both seats and spectators. Only board
+// actions enter turns, so no seat credentials, chat or room commands travel with it.
+export function roundRecord(data: RoomData, roundId = data.gameState.roundId ?? 1) {
+  return { roundKey: hash('capture:' + data.id + ':' + roundId).slice(0, 24), actions: data.turns };
+}
+
 export const lifetime = 30 * 60_000;
 export function expiry(data: RoomData) {
   return Date.now() + (data.gameState.gamePhase === GamePhase.PLAYING ? matchLifetime : lifetime);
@@ -42,20 +48,12 @@ function seat({ sessionId, displayName }: Identity, color: PlayerColor, now: num
   };
 }
 
-// Only share validated board actions after the result. Never include seat or chat data.
-export function roundInfo(data: RoomData, state: GameSnapshot) {
-  return {
-    roundKey: hash('capture:' + data.id + ':' + state.roundId).slice(0, 24),
-    replay: state.gamePhase === GamePhase.GAME_OVER ? data.turns : undefined,
-  };
-}
-
 export class Room {
   readonly game: GameManager;
   gameState;
 
   constructor(readonly data: RoomData) {
-    this.game = new GameManager(data.gameState.roundId);
+    this.game = new GameManager(data.gameState.roundId ?? 1);
     this.gameState = restoreGame(data.gameState);
   }
 
@@ -156,11 +154,12 @@ export class Room {
     this.gameState = state;
   }
 
+  // Keep seat credentials and the broadcast topic outside the public view.
   view(): RoomView {
     const player = this.game.getCurrentPlayer(this.gameState);
     return {
-      ...roundInfo(this.data, this.gameState),
       id: this.data.id, revision: this.data.revision, status: this.status, lobby: this.data.lobby,
+      ...roundRecord(this.data, this.gameState.roundId),
       clock: this.data.clock && clockAt(this.data.clock, this.gameState.currentPlayer, Date.now()),
       allowSpectators: this.data.allowSpectators,
       code: this.status === 'waiting' ? this.data.code : undefined,

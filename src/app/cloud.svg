@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="32" viewBox="0 0 128 32" fill="none">
+  <defs>
+    <linearGradient id="ochre">
+      <stop stop-color="#81501a" stop-opacity="0"/>
+      <stop offset=".46" stop-color="#805027"/>
+      <stop offset="1" stop-color="#bf8542"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 18h69c-6-5-1-13 6-10 4-10 23-9 24 1 10-1 13 9 4 9H87c-6 0-6-8 0-8 5 0 4 4 2 4M30 22h78c6 0 6-7 12-7h8M62 26h33" stroke="url(#ochre)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="m112 7 3-3 3 3-3 3z" fill="#a56c30"/>
+</svg>

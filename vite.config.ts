@@ -19,7 +19,16 @@ export default defineConfig({
   ],
   server: { port: Number(process.env.PORT || 3000), strictPort: true },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { outDir: 'dist/client' },
+  build: {
+    outDir: 'dist/client',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          return id.includes('/node_modules/zod/') ? 'zod' : undefined;
+        },
+      },
+    },
+  },
   test: {
     include: ['tests/**/*.test.{ts,tsx}'],
     environment: 'node',

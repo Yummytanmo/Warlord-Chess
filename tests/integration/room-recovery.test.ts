@@ -3,6 +3,42 @@ import { act, joined, useTestServer } from '../helpers/room-helpers';
 
 const { connect, pair } = useTestServer();
 
+it('联机棋谱只保留本盘生效的走子、技能和跳过，观众和重连的棋手看到相同记录', async () => {
+  const red = connect('red-seat'), black = connect('black-seat', 1), viewer = connect('viewer');
+  const { id: roomId } = joined(await red.send({
+    op: 'create', sessionId: red.sessionId, requestId: crypto.randomUUID(), allowSpectators: true,
+  }));
+  await black.join(roomId);
+  await red.sync();
+  await act(red, black, { type: 'select', heroId: 'liubang' });
+  const { roundKey } = await act(black, red, { type: 'select', heroId: 'yuji' });
+  expect(roundKey).toMatch(/^[a-f0-9]{24}$/);
+  const move = { type: 'move', from: { x: 1, y: 7 }, to: { x: 1, y: 0 } } as const;
+  const discard = { type: 'skill' as const, skillId: 'yuji_zhongzhen', target: { pieceIds: ['black-horse-7'] } };
+  const skip = { type: 'skip' } as const;
+  await act(red, black, move);
+  expect((await black.act(skip)).success).toBe(false);
+  await act(black, red, discard);
+  expect((await red.send({ op: 'chat', roomId, sender: { sessionId: red.sessionId },
+    message: { kind: 'text', text: '棋谱不包含聊天' } })).success).toBe(true);
+  const played = await act(black, red, skip);
+  const watch = async (revision = 0) => joined(await viewer.send({ op: 'spectate', roomId, revision }));
+  const seen = await watch();
+  for (const view of [played, seen, joined(await connect(red.sessionId, 1).join(roomId))]) {
+    expect(view.roundKey).toBe(roundKey);
+    expect(view.actions).toEqual([move, discard, skip]);
+  }
+  await act(red, black, { type: 'request', kind: 'undo' });
+  const undone = await act(black, red, { type: 'respond', kind: 'undo', accept: true });
+  expect(undone.actions).toEqual([move, discard]);
+  expect(await watch(seen.revision)).toMatchObject({ roundKey, actions: undone.actions });
+  await act(black, red, { type: 'request', kind: 'restart' });
+  const next = await act(red, black, { type: 'respond', kind: 'restart', accept: true });
+  expect(next.roundKey).not.toBe(roundKey);
+  expect(next.actions).toEqual([]);
+  expect(await watch()).toMatchObject({ roundKey: next.roundKey, actions: [] });
+});
+
 it('transfers only the disconnected seat once, preserving the board, skills, history and undo log', async () => {
   const { red, black, id: roomId } = await pair();
   await act(red, black, { type: 'select', heroId: 'hanxin' });
@@ -38,6 +74,9 @@ it('transfers only the disconnected seat once, preserving the board, skills, his
   expect(claims[index]).toMatchObject({ yourColor: 'red' });
   const restored = joined(claims[index]);
   expect(restored.gameState).toEqual(played.gameState);
+  expect(restored.actions).toHaveLength(2);
+  expect(restored.actions).toEqual(played.actions);
+  expect(restored.roundKey).toBe(played.roundKey);
   expect(joined(await black.sync())).toEqual(restored);
   expect(await red.sync()).toMatchObject({ error: 'seat_lost' });
   expect(await red.act({ type: 'surrender' })).toMatchObject({ error: 'seat_lost' });

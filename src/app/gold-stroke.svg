@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 100" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold" x1=".1" y1=".1" x2=".15" y2=".98">
+      <stop stop-color="#e3b573"/>
+      <stop offset=".25" stop-color="#f8d694"/>
+      <stop offset=".53" stop-color="#ffe7b4"/>
+      <stop offset="1" stop-color="#dca359"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M8 43L57 24 30 28 98 15 68 16Q232 0 435 8L405 11 474 12 455 18 485 19 475 24 495 26 461 37 481 35 467 45 479 44 440 59 472 52 463 62 482 61 454 68 460 72 418 77 469 77 388 86 394 83Q248 86 103 94L128 90 29 94 54 85 14 88 24 80 6 77 36 69 15 70 34 61 4 65 31 48 9 52 44 36Z"/>
+  <path fill="#ffeabe" opacity=".85" d="M1 36L132 10 45 24ZM68 12Q257 -1 382 6L290 6ZM436 9L490 7 464 11ZM0 74L45 57 15 71ZM389 91L492 76 467 82ZM495 47L451 57 477 47Z"/>
+  <path fill="#fff5cb" opacity=".55" d="M104 15Q231 4 439 13L416 15Q267 9 104 15ZM8 61Q89 34 144 31L45 53ZM451 26L497 17 469 26ZM288 75Q367 64 459 67L393 70Z"/>
+  <path fill="#a46933" opacity=".36" d="M45 83L168 74 91 82ZM417 45L475 34 438 39ZM278 13L395 7 374 11ZM105 94L254 86 174 94Z"/>
+  <g fill="#edc47f">
+    <circle cx="8" cy="47" r="2"/><circle cx="18" cy="26" r="1.4"/><circle cx="60" cy="92" r="2"/>
+    <circle cx="465" cy="90" r="1.5"/><circle cx="483" cy="48" r="1.5"/><circle cx="496" cy="32" r="2"/>
+  </g>
+</svg>

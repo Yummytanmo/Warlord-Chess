@@ -31,7 +31,7 @@ export function ClassicPreview({ seats }: { seats?: { color: PlayerColor; ready?
     <ul>
       <li>标准开局，无武将技能，双方轮流走一步。</li>
       <li>将帅不能照面，不能送将，被将军必须应将。</li>
-      <li>将死或困毙对手即胜。双方无攻子判和。</li>
+      <li>将死或困毙对手即胜。和棋需双方同意。</li>
     </ul>
   </div>;
 }

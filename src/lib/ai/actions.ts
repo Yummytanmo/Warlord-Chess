@@ -1,9 +1,9 @@
-import { GamePhase, PieceType, type GameState, type Player, type Position } from '../../types/game';
+import { GamePhase, PieceType, type GameState, type Position } from '../../types/game';
 import type { GameManager } from '../gameManager';
-import { livePawns, optionalChoice } from '../skillTargets';
+import { optionalChoice, sameSquare } from '../skillTargets';
 import type { BoardAction } from './settings';
-
-import { skillOptions, value } from './targets';
+import { skillOptions } from './targets';
+import { canBloom, canSurviveCapture, lastPawns, value } from './tactics';
 
 // Only used to order moves. Reuse one private board per node to spot checks
 // (including discovered checks) before pruning. playAction still resolves every skill.
@@ -25,13 +25,6 @@ function checkProbe(game: GameManager, state: GameState) {
   };
 }
 
-export function lastPawns(player: Player) {
-  if (player.hero.id !== 'yuji') return [];
-  const pawns = livePawns(player);
-  // With two left, 忠贞 forces the other pawn off the board after a capture.
-  return pawns.length <= 2 ? pawns : [];
-}
-
 // The root and checks get every legal move. Only quiet moves compete for width.
 export function actions(game: GameManager, state: GameState, width = Infinity): BoardAction[] {
   if (state.gamePhase !== GamePhase.PLAYING) return [];
@@ -40,8 +33,20 @@ export function actions(game: GameManager, state: GameState, width = Infinity): 
   const phase = state.turnState?.phase;
   const options: { action: BoardAction; priority: number }[] = [];
   if (!choice && phase !== 'end') {
+    const enemy = game.getOpponentPlayer(state);
+    const vulnerablePawns = lastPawns(enemy);
+    const protectedKing = canSurviveCapture(state, enemy);
     const limited = Number.isFinite(width) && !state.inCheck && !lastPawns(current).length;
     const givesCheck = limited ? checkProbe(game, state) : undefined;
+    const flowers = limited && state.flowers?.filter(f => f.color === enemy.color && canBloom(state, f));
+    const tramples = (from: Position, to: Position) => {
+      // Only probe paths that could reach a flower. The engine handles horse
+      // legs and pieces crossed by cannons, including paths beyond the screen.
+      if (!flowers || !flowers.some(({ position: p }) =>
+        (p.x - from.x) * (p.x - to.x) <= 0 && (p.y - from.y) * (p.y - to.y) <= 0)) return false;
+      const step = game.playMove(state, from, to);
+      return step.success && flowers.some(f => !step.state.flowers?.some(left => sameSquare(f.position, left.position)));
+    };
     const quiet: typeof options = [];
     for (const piece of current.pieces) {
       if (!piece.isAlive) continue;
@@ -49,8 +54,12 @@ export function actions(game: GameManager, state: GameState, width = Infinity): 
       for (const to of game.getValidMoves(piece, state)) {
         const victim = state.board.getPiece(to);
         const action = { type: 'move', from: piece.position, to } as const;
-        if (victim) options.push({ action, priority: 100 + value[victim.type] - value[piece.type] / 100 });
-        else if (givesCheck?.(piece.position, to)) options.push({ action, priority: 1200 });
+        if (victim) {
+          const priority = victim.type === PieceType.KING && protectedKing ? 300
+            : vulnerablePawns.some(p => p.id === victim.id) ? value.king : value[victim.type];
+          options.push({ action, priority: 100 + priority - value[piece.type] / 100 });
+        } else if (givesCheck?.(piece.position, to)) options.push({ action, priority: 1200 });
+        else if (tramples(piece.position, to)) options.push({ action, priority: 100 });
         else if (limited && (
           (current.hero.id === 'xiangyu' && piece.type === PieceType.PAWN && state.board.hasRiverCrossed(piece.position, current.color)) ||
           (piece.type === PieceType.KING && ['zhangliang', 'xiaohe'].includes(current.hero.id)) ||

@@ -20,6 +20,7 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
     return route.fulfill({ json: { key, name: '赤壁客', progress: {}, emailBound: bound, backedUp: false, pieceSkin } });
   });
   await page.goto('/');
+  await button(page, '公告与反馈').click();
   await page.locator('.bulletin .gift-row').click();
   await expect(button(page, '绑定邮箱领棋子')).toBeInViewport({ ratio: 1 });
   await button(page, '预览兵 / 卒').click();
@@ -35,7 +36,6 @@ test('公告预览棋种，游客验证后换装，本机对战生效，切回�
   await button(page, '使用「赤金玄玉」').click();
   await expect(button(page, '正在使用')).toBeDisabled();
   await button(page, '关闭').click();
-  await page.getByRole('checkbox', { name: '不再提醒' }).check();
   await button(page, '知道了').click();
   await page.reload();
   await expect(button(page, '玩家档案')).toBeVisible();
@@ -66,8 +66,11 @@ test('已有账号从注册礼直接登录可使用赠礼，切换游客后重�
   await openHome(page);
   const stamp = page.locator('.preview-stamp');
   if (await stamp.count()) {
+    await expect(stamp).toBeInViewport({ ratio: 1 });
+    await expect(button(page, '注册礼')).toBeInViewport({ ratio: 1 });
     const box = (await stamp.boundingBox())!;
-    expect((await button(page, '注册礼').boundingBox())!.x).toBeGreaterThan(box.x + box.width);
+    const gift = (await button(page, '注册礼').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(gift.x + gift.width);
   }
   await button(page, '注册礼').click();
   await button(page, '已有账号登录').click();

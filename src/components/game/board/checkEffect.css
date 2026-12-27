@@ -27,14 +27,14 @@
   background: linear-gradient(90deg, transparent, var(--check-ink) 19%, #241910 86%, transparent);
   text-shadow: 0 2px 4px #260d01;
   animation: check-call .45s cubic-bezier(.16,.84,.33,1.25) both;
-  font: 700 3.3cqw/1 KaiTi, serif;
+  font: 700 3.3cqw/1 var(--font-heading);
   white-space: nowrap;
 }
 .check-call .portrait { width: 10cqw; height: 10cqw; border-radius: 50%; border: .45cqw solid #f8d597; }
-.check-call b { font: 700 7.8cqw/1.24 Brush, KaiTi, serif; letter-spacing: .12em; }
+.check-call b { font: 700 7.8cqw/1.24 var(--font-brush); letter-spacing: .12em; }
 .action-hint:has(.check-stamp) { background: linear-gradient(90deg, transparent, #f4b56e70, transparent); }
 .action-hint .check-stamp.check-alert {
-  font: 700 clamp(15px, 2.1vw, 22px)/1.2 KaiTi, serif;
+  font: 700 clamp(15px, 2.1vw, 22px)/1.2 var(--font-heading);
   border: 3px double #ffde99;
   color: #fff6d3;
   background: #a52718;

@@ -13,9 +13,7 @@ export async function squares(page: Page, ...coords: [number, number][]) {
 
 export async function openHome(page: Page) {
   await page.goto('/');
-  const notice = page.getByRole('dialog', { name: '游戏公告' });
-  await notice.getByRole('checkbox', { name: '不再提醒' }).check();
-  await notice.getByRole('button', { name: '知道了' }).click();
+  await page.getByRole('button', { name: '联机对弈', exact: true }).waitFor();
 }
 
 export async function takeSeat(page: Page) {

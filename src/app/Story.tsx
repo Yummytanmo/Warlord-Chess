@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, ChevronRight, Flag, Lightbulb, LockKeyhole, Map, Swords, X } from 'lucide-react';
+import { Check, ChevronRight, Flag, Lightbulb, LockKeyhole, Swords, X } from 'lucide-react';
 import { Portrait } from '@/components/game/Portrait';
 import { getHeroById } from '@/lib/heroes';
 import { chapters, drills, routeFor, storyTurn, type Chapter } from '@/lib/story';
@@ -31,17 +31,23 @@ export function Story({ onOpen }: { onOpen(): void }) {
     : (chapter.puzzle?.number ?? '演练') + ' · ' + chapter.title;
   const note = locked ? '先通过 ' + previous.puzzle?.number + ' · ' + previous.title
     : !persistent ? '当前浏览器无法保存进度'
-    : best[chapter.id] ? '最佳棋谱 · 共 ' + best[chapter.id] + ' 步' : '进度保存在本机，不计入闯关榜';
+    : best[chapter.id] ? '最佳棋谱 · 共 ' + best[chapter.id] + ' 步' : '仅存本机，不计入闯关榜';
   return <Dialog.Root open={selected !== null} onOpenChange={open => {
     if (open) onOpen();
     openChapters(open ? chapters.indexOf(chapter) : null);
   }}>
     <Dialog.Trigger className="banner story-banner" aria-label="楚汉战役">
-      <Map /><span>楚汉战役<small>{subtitle}</small></span><ChevronRight />
+      <svg className="mode-mark" viewBox="0 0 52 52" fill="none" aria-hidden>
+        <path d="M7 8h38v36H7z" fill="var(--mark-ink)" stroke="currentColor" strokeWidth="2" />
+        <path d="M4 5h6v42H4zm38 0h6v42h-6z" fill="currentColor" />
+        <path d="m9 33 10-13 6 7 6-10 12 16-12-9-4 6 9 7-12-5-5-6z" fill="currentColor" />
+        <circle cx="19" cy="15" r="3" fill="currentColor" />
+      </svg>
+      <span>楚汉战役<small>{subtitle}</small></span><ChevronRight />
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sheet-shade" />
-      <Dialog.Content className="sheet paper story-sheet">
+      <Dialog.Content className="sheet scene-backdrop folio story-sheet">
         <header>
           <Dialog.Title className="brush">楚汉战役</Dialog.Title>
           <Dialog.Description>{theme ? '残局' : '演练'} · 已过 {count} / {route.length} 战</Dialog.Description>
@@ -124,7 +130,7 @@ export function StoryResult({ chapter }: { chapter: Chapter }) {
   const success = chapter.puzzle
     ? !next ? '十二关全破' : next.puzzle?.theme === chapter.puzzle.theme ? '战役告捷' : '第' + numerals[chapter.puzzle.theme] + '章告捷'
     : next ? '战役告捷' : '六战皆捷';
-  return <section className="story-result" role="status">
+  return <section className="story-result campaign-result" role="status">
     <strong>{won ? success : state.endReason === '回合用尽' ? '回合用尽' : '未能破局'}</strong>
     <p>{won && chapter.puzzle && <b>参考思路 · </b>}{won ? chapter.aftermath : chapter.puzzle ? '可悔棋换一种走法，或复盘看看黑方从哪一步化解了攻势。' : chapter.hint}</p>
     {won && next && <button className="primary" onClick={() => useGameStore.getState().startChapter(chapters.indexOf(next))}>

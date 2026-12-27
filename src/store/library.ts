@@ -4,20 +4,17 @@ import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { achievements } from '@/lib/achievements';
 import { chapters, routeFor } from '@/lib/story';
-import type { Replay } from '@/lib/replay';
-import { PlayerColor } from '@/types/game';
+import { libraryKey } from '@/lib/replay';
 import { usePlayer } from './playerStore';
 
 interface Library {
   best: Record<string, number>;
-  records: Replay[];
   studied: boolean;
   persistent: boolean;
 }
-export const recordLimit = 20;
-const key = (id = usePlayer.getState().libraryId) => 'warlord-chess.library.v1.' + id;
+const key = () => libraryKey(usePlayer.getState().libraryId);
 function load(): Library {
-  const empty: Library = { best: {}, records: [], studied: false, persistent: true };
+  const empty: Library = { best: {}, studied: false, persistent: true };
   try {
     const raw = JSON.parse(localStorage.getItem(key()) || 'null');
     if (!raw) return empty;
@@ -26,13 +23,6 @@ function load(): Library {
       if (Number.isSafeInteger(steps) && steps > 0) empty.best[chapter.id] = steps;
     }
     empty.studied = raw.studied === true;
-    if (Array.isArray(raw.records)) empty.records = raw.records.filter((r: Replay) =>
-      typeof r?.id === 'string' && Number.isFinite(r.at) && Array.isArray(r.heroes) && r.heroes.length === 2 &&
-      r.heroes.every(h => typeof h === 'string') && typeof r.reason === 'string' &&
-      ['online', 'story', 'local', 'campaign', 'ai'].includes(r.source) &&
-      (!r.winner || r.winner === PlayerColor.RED || r.winner === PlayerColor.BLACK) &&
-      Array.isArray(r.actions) && r.actions.length > 0 && r.actions.length <= 1024
-    ).slice(0, recordLimit);
     return empty;
   } catch { return { ...empty, persistent: false }; }
 }
@@ -58,23 +48,9 @@ export function unlockedChapter(index: number) {
   return !previous || !!useLibrary.getState().best[previous.id];
 }
 
-export function archive(record: Replay) {
-  const { best, records } = useLibrary.getState();
-  const id = record.chapter;
-  const changes: Partial<Library> = {};
-  if (id && record.winner === PlayerColor.RED) {
-    const steps = record.actions.filter(a => a.type === 'move').length;
-    if (steps && (!best[id] || best[id] > steps)) changes.best = { ...best, [id]: steps };
-  }
-  if (record.actions.length) {
-    changes.records = [record, ...records.filter(item => item.id !== record.id)].slice(0, recordLimit);
-  }
-  if (changes.records || changes.best) save(changes);
-}
-
-export function removeReplay(id: string) {
-  const { records } = useLibrary.getState();
-  if (records.some(r => r.id === id)) save({ records: records.filter(r => r.id !== id) });
+export function recordChapter(id: string, steps: number) {
+  const { best } = useLibrary.getState();
+  if (steps && (!best[id] || best[id] > steps)) save({ best: { ...best, [id]: steps } });
 }
 
 export function studiedReplay() {
@@ -98,7 +74,7 @@ export function installLibrary() {
     before = next;
     if (!switching && earned.length) toast('解锁成就 · ' + earned.map(b => b.name).join('、'), {
       id: 'chess-achievement', icon: createElement(Medal, { size: 20, color: '#f6cc80' }), duration: 2400,
-      style: { background: '#173e35', color: '#fff3d5', border: '1px solid #d8ac65' },
+      style: { background: '#172847', color: '#fff3d5', border: '1px solid #d8ac65' },
     });
   }
   const off = usePlayer.subscribe((next, prev) => {
@@ -109,8 +85,7 @@ export function installLibrary() {
         const saved = load();
         const best = { ...saved.best };
         for (const [id, steps] of Object.entries(previous.best)) best[id] = Math.min(steps, best[id] ?? Infinity);
-        const records = Array.from(new Map([...previous.records, ...saved.records].map(r => [r.id, r])).values());
-        save({ best, records: records.slice(0, recordLimit), studied: saved.studied || previous.studied });
+        save({ best, studied: saved.studied || previous.studied });
       } else useLibrary.setState(load());
       switching = false;
     } else if (next.battles !== prev.battles || next.progress !== prev.progress) notify();

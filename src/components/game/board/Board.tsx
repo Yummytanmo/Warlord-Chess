@@ -1,9 +1,7 @@
 import { CheckEffect } from './CheckEffect';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Stage } from 'react-konva';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import toast from 'react-hot-toast';
 import { ChessMoveValidator } from '@/lib/moveValidator';
-import type { KonvaEventObject } from 'konva/lib/Node';
 import { isSpectating, useGameStore } from '@/store/gameStore';
 import { GamePhase, PlayerColor, type GameState, type Position } from '@/types/game';
 import { BackgroundLayer } from './BackgroundLayer';
@@ -17,20 +15,32 @@ const arrows: Record<string, [number, number]> = {
 };
 const validator = new ChessMoveValidator();
 
-export default function KonvaBoard({ flipBoard, review }: { flipBoard: boolean; review?: GameState }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(BOARD_WIDTH);
-  const store = useGameStore();
-  const { playerColor, selectPiece, movePiece, pickSquare } = store;
-  const gameState = review ?? store.gameState;
-  const selectedPiece = review ? null : store.selectedPiece;
-  const validMoves = review ? [] : store.validMoves;
-  const picker = review ? null : store.picker;
-  const [loaded, setLoaded] = useState(false);
+// No live-store subscriptions, pointer handlers, audio or skill decisions in a replay.
+export function ReplayBoard({ game, previous, flip }: { game: GameState; previous?: GameState; flip: boolean }) {
+  const pieces = useMemo(() => game.board.getAllPieces(), [game]);
+  const move = previous && previous.moveHistory.length !== game.moveHistory.length ? game.moveHistory.at(-1) : undefined;
+  const changed: Position[] = [];
+  if (previous && !move) {
+    for (const piece of [...pieces, ...previous.board.getAllPieces()]) {
+      const pos = piece.position;
+      if (game.board.getPiece(pos)?.id !== previous.board.getPiece(pos)?.id &&
+          !changed.some(p => p.x === pos.x && p.y === pos.y)) changed.push(pos);
+    }
+  }
+  return <div className="board-frame">
+    <div className="chess-board" role="group" aria-label="复盘棋盘" data-testid="replay-board">
+      <BackgroundLayer />
+      <HighlightLayer last={move} flowers={game.flowers} changed={changed} emptySquares={[]} flipBoard={flip} />
+      <PieceLayer key={Number(flip)} game={game} pieces={pieces} targets={new Set()} flipBoard={flip} replay />
+    </div>
+  </div>;
+}
+
+export function Board({ flipBoard }: { flipBoard: boolean }) {
+  const { gameState, playerColor, selectedPiece, validMoves, selectPiece, movePiece, picker, pickSquare } = useGameStore();
   const [cursor, setCursor] = useState<Position>();
   const spectating = useGameStore(isSpectating);
-  const playable = !review && !spectating && gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
-  const scale = width / BOARD_WIDTH;
+  const playable = !spectating && gameState?.gamePhase === GamePhase.PLAYING && (!playerColor || gameState.currentPlayer === playerColor);
   const board = gameState?.board;
   // Keep DOM order independent of rank and file so a move never reparents an animating stone.
   const pieces = useMemo(() => board?.getAllPieces().sort((a, b) => a.id.localeCompare(b.id)) ?? [], [board]);
@@ -42,13 +52,6 @@ export default function KonvaBoard({ flipBoard, review }: { flipBoard: boolean; 
     if (target) targets.add(target.id);
     else emptySquares.push(pos);
   }
-
-  useEffect(() => {
-    void document.fonts.load('36px Brush').then(() => setLoaded(true), () => setLoaded(true));
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(container.current!);
-    return () => observer.disconnect();
-  }, []);
 
   function choose(position: Position) {
     if (!playable) return;
@@ -85,21 +88,21 @@ export default function KonvaBoard({ flipBoard, review }: { flipBoard: boolean; 
     if (isValidGridPosition(x, y)) setCursor({ x, y });
   }
 
-  function handleStageClick(event: KonvaEventObject<Event>) {
-    const stage = event.target.getStage();
-    if (!stage || event.target !== stage) return;
-    const pointer = stage.getPointerPosition();
-    if (!pointer) return;
-    const { x, y } = pixelToGrid(pointer.x / scale, pointer.y / scale);
+  function handleClick(event: MouseEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const { x, y } = pixelToGrid(
+      (event.clientX - bounds.left) * BOARD_WIDTH / bounds.width,
+      (event.clientY - bounds.top) * BOARD_HEIGHT / bounds.height,
+    );
     choose(getDisplayPos(x, y, flipBoard));
   }
 
   const decision = gameState?.decisions?.[0];
   const focused = cursor && board?.getPiece(getDisplayPos(cursor.x, cursor.y, flipBoard));
   return (
-    <div ref={container} className="chess-board w-full" data-testid="chess-board"
-      tabIndex={playable ? 0 : -1} role="group" aria-label={review ? '复盘棋盘' : spectating ? '观战棋盘' : '棋盘，方向键移动，回车选子或落子，Esc 取消'}
-      aria-disabled={!playable} onKeyDown={review || spectating ? undefined : navigate} onPointerDown={() => setCursor(undefined)}
+    <div className="chess-board" data-testid="chess-board" onClick={playable ? handleClick : undefined}
+      tabIndex={playable ? 0 : -1} role="group" aria-label={spectating ? '观战棋盘' : '棋盘，方向键移动，回车选子或落子，Esc 取消'}
+      aria-disabled={!playable} onKeyDown={spectating ? undefined : navigate} onPointerDown={() => setCursor(undefined)}
       onFocus={event => {
         if (event.currentTarget.matches(':focus-visible')) setCursor({ x: 4, y: 6 });
       }} onBlur={() => setCursor(undefined)}>
@@ -109,18 +112,15 @@ export default function KonvaBoard({ flipBoard, review }: { flipBoard: boolean; 
         {focused && gameState?.players.some(p => p.chengyePieceId === focused.id) && '，成也'}
         {focused && gameState?.restingPieceIds?.includes(focused.id) && '，花魂新子，本回合不能行动'}
       </>}</span>
-      {loaded && gameState && <>
-        <Stage width={width} height={BOARD_HEIGHT * scale} scaleX={scale} scaleY={scale}
-          onPointerClick={handleStageClick}>
-          <BackgroundLayer />
-          <HighlightLayer last={picker ? undefined : gameState.moveHistory.at(-1)} cursor={cursor}
-            flowers={gameState.flowers} flowerTarget={decision?.kind === 'bloom' ? decision.flower.position : undefined}
-            selectedPosition={active?.position} emptySquares={emptySquares} flipBoard={flipBoard} />
-        </Stage>
+      {gameState && <>
+        <BackgroundLayer />
+        <HighlightLayer last={picker ? undefined : gameState.moveHistory.at(-1)} cursor={cursor}
+          flowers={gameState.flowers} flowerTarget={decision?.kind === 'bloom' ? decision.flower.position : undefined}
+          selectedPosition={active?.position} emptySquares={emptySquares} flipBoard={flipBoard} />
         <PieceLayer key={gameState.roundId} game={gameState} pieces={pieces} targets={targets}
           selectedPieceId={active?.id} flipBoard={flipBoard} />
-        {!review && <SkillEffects game={gameState} flip={flipBoard} />}
-        {!review && <CheckEffect game={gameState} flip={flipBoard} />}
+        <SkillEffects game={gameState} flip={flipBoard} />
+        <CheckEffect game={gameState} flip={flipBoard} />
       </>}
     </div>
   );

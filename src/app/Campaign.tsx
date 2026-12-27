@@ -1,7 +1,7 @@
-import { Check, LockKeyhole } from 'lucide-react';
+import { Check, LockKeyhole, Swords } from 'lucide-react';
 import { playVoice } from '@/audio/player';
 import { Portrait } from '@/components/game/Portrait';
-import { heroStages, unlocked, type Stage } from '@/lib/ai/campaign';
+import { difficulties, heroStages, unlocked, type Stage } from '@/lib/ai/campaign';
 import { bosses, levels } from '@/lib/ai/settings';
 import { getHeroById } from '@/lib/heroes';
 import { usePlayer } from '@/store/playerStore';
@@ -14,9 +14,13 @@ export function Campaign({ stage, select }: { stage: Stage; select(stage: Stage)
   return (
     <section className="campaign-map" aria-label="闯关路线">
       <h3>{getHeroById(stage.heroId)!.name} · {count} / {route.length} 关
-        <small>每位擂主从普通起步</small>
+        <small>击败擂主，解锁下一难度</small>
         <PlayerPanel bindOnly />
       </h3>
+      <div className="campaign-columns" aria-hidden>
+        <span>擂主</span>
+        {difficulties.map(id => <span key={id}>{levels[id].name}</span>)}
+      </div>
       <div className="campaign-paths">
         {bosses.map(boss => {
           const hero = getHeroById(boss.id)!;
@@ -30,9 +34,8 @@ export function Campaign({ stage, select }: { stage: Stage; select(stage: Stage)
                 aria-label={hero.name + ' · ' + difficulty + (locked ? ' 未解锁' : steps ? ' 已通关' : '')}
                 data-cleared={!!steps}
                 onClick={() => { select(s); playVoice(s.boss); }}>
-                <strong>{difficulty}</strong>
-                <small>{locked ? <LockKeyhole size={14} aria-label="未解锁" /> : steps ?
-                  <><Check size={13} />{steps} 步</> : '可挑战'}</small>
+                {locked ? <LockKeyhole size={15} /> : steps ?
+                  <small><Check size={14} />{steps} 步</small> : <Swords size={20} />}
               </button>;
             })}
           </div>;

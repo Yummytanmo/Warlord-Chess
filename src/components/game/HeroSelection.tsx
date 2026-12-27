@@ -1,37 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, ChevronRight, Pencil, Play, ScrollText, Users, Volume2, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Pencil, Play, RotateCcw, ScrollText, Swords, Volume2, X } from 'lucide-react';
+import { ModeMark } from './ModeMark';
 import { useSpeaking } from '@/audio/dialogue';
 import { playVoice, useSound } from '@/audio/player';
 import { lines } from '@/audio/voiceLines';
 import { useGameStore } from '@/store/gameStore';
-import { campaignUndoLimit } from '@/lib/ai/campaign';
 import type { GameMode } from '@/types/game';
 import { ClassicPreview, ModePicker } from './ModePicker';
 import { getAllHeroes, type HeroClass } from '@/lib/heroes';
-import { SkillType } from '@/types/game';
 import { HeroCard } from './HeroCard';
-import { HeroDetails } from './Portrait';
-import { SkillKind } from './SkillKind';
-
-function Sheet({ title, description, children, footer }: {
-  title: string; description: string; children: ReactNode; footer?: ReactNode;
-}) {
-  return (
-    <Dialog.Portal>
-      <Dialog.Overlay className="sheet-shade" />
-      <Dialog.Content className="sheet paper">
-        <header>
-          <Dialog.Title className="brush">{title}</Dialog.Title>
-          <Dialog.Description>{description}</Dialog.Description>
-          <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
-        </header>
-        <div className="sheet-body">{children}</div>
-        {footer && <footer>{footer}</footer>}
-      </Dialog.Content>
-    </Dialog.Portal>
-  );
-}
+import { HeroArtwork, HeroDetails, Portrait } from './Portrait';
+import { Tutorial } from './tutorial/Tutorial';
+import './duel.css';
+import './draft.css';
+import './almanac.css';
 
 export function HeroSelection() {
   const { isHeroSelectionOpen, setHeroSelectionOpen, selectHero, startClassicGame } = useGameStore();
@@ -42,6 +25,7 @@ export function HeroSelection() {
   const [red, black] = lineup;
   const [preview, setPreview] = useState<HeroClass>();
   const heroes = getAllHeroes();
+  const featured = preview ?? heroes[0];
 
   function reset() {
     setLineup([]);
@@ -63,42 +47,94 @@ export function HeroSelection() {
     setLineup(next);
     setEditing(next[1 - editing] ? null : 1 - editing);
   }
+  function swap() {
+    setLineup([black, red]);
+    setEditing(null);
+  }
+  function browse(event: KeyboardEvent<HTMLDivElement>) {
+    if (classic || event.altKey || event.ctrlKey || event.metaKey) return;
+    const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (!direction) return;
+    const cards = event.currentTarget.querySelectorAll<HTMLButtonElement>('.hero-grid button');
+    let index = heroes.indexOf(featured);
+    do index = (index + direction + heroes.length) % heroes.length;
+    while (cards[index].disabled);
+    event.preventDefault();
+    cards[index].focus();
+    setPreview(heroes[index]);
+  }
 
   return (
     <Dialog.Root open={isHeroSelectionOpen} onOpenChange={open => { reset(); setHeroSelectionOpen(open); }}>
       <Dialog.Trigger asChild>
         <button className="banner" aria-label="同屏对弈" aria-describedby="local-mode">
-          <Users /><span>同屏对弈<small id="local-mode">双人同屏 · 武将或经典</small></span><ChevronRight />
+          <ModeMark mode="local" /><span>同屏对弈<small id="local-mode">双人同屏 · 武将或经典</small></span><ChevronRight />
         </button>
       </Dialog.Trigger>
-      <Sheet title={classic ? '同屏对弈' : '选择武将'} description={classic ? '两人共用一台设备' : editing === null ? '双方就绪，红方先行' : editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
-        footer={<>
-          {!classic && <button className="plain" disabled={!red && !black} onClick={reset}>重新选择</button>}
-          <button className="primary" disabled={!classic && (!red || !black)} onClick={start}>开始游戏</button>
-        </>}>
-        <ModePicker mode={mode} onChange={setMode} />
-        {classic ? <ClassicPreview /> : <>
-          <div className="lineup" role="group" aria-label="点选一方更换武将">
-            {['红方', '黑方'].map((label, i) => (
-              <button key={label} aria-pressed={editing === i} onClick={() => {
-                setEditing(i);
-                setPreview(lineup[i]);
-              }}>
-                <b>{label} · {lineup[i]?.name ?? '未选择'}</b>
-                {lineup[i] && <Pencil size={14} />}
-              </button>
-            ))}
-          </div>
-          <div className="hero-grid">
-            {heroes.map(hero => (
-              <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={setPreview}
-                disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
-                isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
-            ))}
-          </div>
-          <HeroDetails hero={preview || heroes[0]} />
-        </>}
-      </Sheet>
+      <Dialog.Portal>
+        <Dialog.Overlay className="draft-shade" />
+        <Dialog.Content className="draft scene-backdrop" onKeyDown={browse}>
+          <header className="duel-head">
+            <div className="duel-title">
+              <Dialog.Close className="duel-back" aria-label="关闭"><ChevronLeft /></Dialog.Close>
+              <Dialog.Title className="brush">{classic ? '同屏对弈' : '选择武将'}</Dialog.Title>
+            </div>
+            <ModePicker mode={mode} onChange={setMode} />
+            {!classic && <button className="duel-more" disabled={!red && !black} onClick={reset}>
+              <RotateCcw size={16} />重新选择
+            </button>}
+          </header>
+          {classic ? <ClassicPreview /> : (
+            <div className="draft-stage">
+              <div className="draft-portrait" aria-hidden>
+                <Portrait key={featured.id} hero={featured} />
+              </div>
+              <div className="draft-seats" role="group" aria-label="点选一方更换武将">
+                {['红方', '黑方'].map((label, i) => {
+                  const hero = lineup[i];
+                  return <button key={label} aria-label={label + ' · ' + (hero?.name ?? '未选择')}
+                    aria-pressed={editing === i} onClick={() => {
+                      setEditing(i);
+                      setPreview(hero || heroes.find(h => h !== lineup[1 - i]));
+                    }}>
+                    <span className="draft-standard" aria-hidden>{i ? '将' : '帅'}</span>
+                    <span className="draft-seat-name">
+                      <small>{label} · {!hero ? '未选择' : i ? '后手' : '先手'}</small>
+                      <b className="brush">{hero ? <>{hero.name}<Pencil size={13} /></> : editing === i ? '选将中' : '待选'}</b>
+                    </span>
+                  </button>;
+                })}
+                {red && black ? <button className="draft-swap" aria-label="交换先后手" onClick={swap}>
+                  <ArrowLeftRight size={16} /><span>交换先后手</span>
+                </button>
+                  : <span className="draft-versus" aria-hidden><Swords /></span>}
+              </div>
+              <div className="draft-intel" key={featured.id}>
+                <HeroDetails hero={featured} />
+              </div>
+            </div>
+          )}
+          <footer>
+            <div className="draft-prompt">
+              <Dialog.Description aria-live="polite">
+                {classic ? '两人共用一台设备' : editing === null ? '双方就绪，红方先行' :
+                  editing === 0 ? '请 红方 选择武将' : '请 黑方 选择武将'}
+              </Dialog.Description>
+              {!classic && <small>{editing === null ? '点选阵营更换武将' : '←  →  浏览武将'}</small>}
+            </div>
+            {!classic && <div className="hero-grid">
+              {heroes.map(hero => (
+                <HeroCard key={hero.id} hero={hero} onSelect={pick} onPreview={editing === null ? undefined : setPreview}
+                  disabled={editing !== null && lineup[1 - editing]?.id === hero.id}
+                  isSelected={hero === red || hero === black} side={red === hero ? '红' : '黑'} />
+              ))}
+            </div>}
+            <button className="primary duel-start" disabled={!classic && (!red || !black)} onClick={start}>
+              开始游戏<ChevronRight aria-hidden />
+            </button>
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
     </Dialog.Root>
   );
 }
@@ -134,53 +170,34 @@ export function Guide({ children, classic }: { children?: ReactNode; classic?: b
       {children}
       {!classic && <Dialog.Root>
         <Dialog.Trigger><ScrollText />武将图鉴</Dialog.Trigger>
-        <Sheet title="武将图鉴" description="选择武将，查看技能与发动条件">
-          <div className="hero-grid">
-            {heroes.map(h => <HeroCard key={h.id} hero={h} onSelect={setHero} isSelected={h === hero} />)}
-          </div>
-          <HeroDetails hero={hero} />
-          <VoiceSamples hero={hero} />
-        </Sheet>
-      </Dialog.Root>}
-      <Dialog.Root>
-        <Dialog.Trigger><BookOpen />玩法说明</Dialog.Trigger>
-        <Sheet title="玩法说明" description="一人执红，一人执黑，红方先行">
-          <div className="rules">
-            <h3>如何开局</h3>
-            <p>同屏和联机均可选择经典象棋或武将对战。联机时，房主选模式、席位和用时，再发链接邀请好友。开局前可申请换边，黑方棋盘自动翻转。</p>
-            <h3>经典象棋</h3>
-            <p>无需选将。同屏直接开始，联机双方准备后开局。禁止将帅照面或送将，被将军必须应将。无合法走法时，被将军是将死，未被将军是困毙，均判负。</p>
-            <p>双方只剩将帅、士、象，或连续 60 回合未吃子，判和。相同走法连续循环三次，单方长将判负，其余判和。</p>
-            <h3>武将闯关</h3>
-            <p>从「AI 对战」进入闯关模式。每位武将单独挑战六位擂主，击败普通后解锁困难，再挑战霸王。闯关执红，每局可悔棋 {campaignUndoLimit} 次。闯关榜先比通关数，再比双方合计的最少步数。自由对战不计榜。</p>
-            <h3>楚汉战役</h3>
-            <p>「残局挑战」分四章，每章三关。关号 2-1 表示第二章第一关。按顺序过关，点章节可以预览。执红先行，在 3 至 5 个己方回合内取胜，追加行动不另计回合。沿用武将规则，允许飞将。韩信开局兵符已耗尽，仍可用「益善」获得兵符。卡住时可分两次查看提示。「技能演练」另有六关，两条路线分别解锁，均可悔棋，不计入闯关榜。</p>
-            <h3>成就与复盘</h3>
-            <p>从首页下方或「玩家档案」查看成就和棋谱。终局可点「复盘本局」，按操作回放走子、技能和跳过。联机观众也能回看本局，不自动存谱。</p>
-            <p>战役进度、个人战绩和最近 20 局有操作的棋谱保存在当前浏览器，清除网站数据后会丢失。换设备可用同一档案找回已同步的闯关成绩。</p>
-            <h3>联机计时</h3>
-            <p>开局红方先走。10+5 表示每方 10 分钟，每次换手给走棋方加 5 秒。技能待选时由选择方计时，回合结束只给行棋方加一次秒。悔棋扣回加秒，不退思考时间。断线和等待回应时照常计时，超时判负。</p>
-            <h3>武将对战 · 走棋与胜负</h3>
-            <p>点选己方棋子，再点绿点落子或点绿圈吃子。重选同一枚棋子或按 Esc 取消。将帅被吃且未获救，或无合法行动时落败。满 200 手和棋。</p>
-            <h3>武将对战 · 将帅照面</h3>
-            <p>不强制应将，允许将帅照面。将帅同列且中间无子时，可直接吃掉对方将帅，称为「飞将」。被「亲征」锁住也可飞将。韩信开局只留中兵。双方都选韩信时，红方首手不能吃将。</p>
-            <h3>行动与移动</h3>
-            <p>行动可走空位或吃敌子，移动只能走空位。走到空位两者都算。技能直接移除不算吃子，不会给韩信增加兵符。复原指回到初始位置，恢复为普通棋子。</p>
-            <h3>虞姬的花</h3>
-            <p>己子被吃后，先结算「忠贞」，再点选己方任一同名棋子的原位种花。该处须无子、无花。花不挡路，也不当炮架。敌子经过或落在花上，花就消失，炮隔子吃子也算。换花需要空位。忠贞只能在新子一步可移到的空位复制。</p>
-            <h3>发动技能</h3>
-            <p>回合分为开始、行动、结束三个阶段。点「发动」后按提示选目标。可选的追加步可以跳过，结束阶段可发动技能或点「结束回合」。</p>
-            <div className="kind-guide">
-              {Object.values(SkillType).map(type => <SkillKind key={type} type={type} />)}
-              <span>悬停或点按标签查看说明</span>
+        <Dialog.Portal>
+          <Dialog.Overlay className="sheet-shade" />
+          <Dialog.Content className="sheet scene-backdrop folio almanac">
+            <header>
+              <Dialog.Title className="brush">武将图鉴</Dialog.Title>
+              <Dialog.Description className="sr-only">选择武将，查看技能、发动条件并试听语音</Dialog.Description>
+              <Dialog.Close aria-label="关闭"><X size={22} /></Dialog.Close>
+            </header>
+            <div className="sheet-body" key={hero.id}>
+              <HeroArtwork hero={hero} />
+              <HeroDetails hero={hero} />
+              <VoiceSamples hero={hero} />
             </div>
-            <h3>悔棋与重开</h3>
-            <p>AI 对战中，悔棋会回到自己上个回合开始时，连同擂主的应手和技能结算一起撤回。同屏和联机对弈撤回最近一次操作。联机时悔棋、提和、重开和重选武将需对方同意。</p>
-            <h3>断线续局</h3>
-            <p>联机断线后，可从原浏览器首页继续未结束的对局。换设备时，请对手点「邀请对手回来」，把续局链接私发给你。双方离线后房间最多保留 24 小时，计时局仍会超时。</p>
-          </div>
-        </Sheet>
-      </Dialog.Root>
+            <div className="hero-grid" role="group" aria-label="切换武将" onKeyDown={event => {
+              const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+              if (!step) return;
+              const cards = Array.from(event.currentTarget.querySelectorAll('button'));
+              const next = (cards.indexOf(event.target as HTMLButtonElement) + step + cards.length) % cards.length;
+              cards[next].focus();
+              setHero(heroes[next]);
+              event.preventDefault();
+            }}>
+              {heroes.map(h => <HeroCard key={h.id} hero={h} onSelect={setHero} isSelected={h === hero} />)}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>}
+      <Tutorial shortcut={!!children} />
     </nav>
   );
 }

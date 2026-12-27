@@ -85,7 +85,7 @@ it('经典房间服务端拒绝照面和技能，重连、悔棋重放、重开�
   expect(view.players.some(p => p.ready)).toBe(false);
 });
 
-it('联机自动判和后停止计时，悔棋还原最后一手，双方能继续下棋', async () => {
+it('联机循环三次仍计时，可悔棋继续下棋，双方同意提和后才停钟', async () => {
   const { room, act, read, watch } = await classicRoom();
   let view = joined(await act('red', room.revision, { type: 'ready' }));
   view = joined(await act('black', view.revision, { type: 'ready' }));
@@ -95,13 +95,21 @@ it('联机自动判和后停止计时，悔棋还原最后一手，双方能继�
         { type: 'move', from: { x, y }, to: { x: tx, y: ty } }));
     }
   }
-  expect(view.status).toBe('ended');
-  expect((await watch()).gameState.endReason).toBe('连续三次循环');
-  expect((await read()).clock?.deadline).toBeUndefined();
+  expect(view.status).toBe('active');
+  expect((await watch()).gameState).toMatchObject({ gamePhase: GamePhase.PLAYING, actionCount: 12 });
+  expect((await read()).clock?.deadline).toBeGreaterThan(Date.now());
   view = joined(await act('black', view.revision, { type: 'request', kind: 'undo' }));
   view = joined(await act('red', view.revision, { type: 'respond', kind: 'undo', accept: true }));
   expect(view.gameState).toMatchObject({ currentPlayer: 'black', mode: 'classic', actionCount: 11 });
   expect((await read()).clock?.deadline).toBeGreaterThan(Date.now());
   view = joined(await act('black', view.revision, { type: 'move', from: { x: 0, y: 3 }, to: { x: 0, y: 4 } }));
   expect(view.status).toBe('active');
+  view = joined(await act('red', view.revision, { type: 'request', kind: 'draw' }));
+  expect(view.gameState.gamePhase).toBe(GamePhase.PLAYING);
+  expect((await read()).clock?.deadline).toBeGreaterThan(Date.now());
+  view = joined(await act('black', view.revision, { type: 'respond', kind: 'draw', accept: true }));
+  expect(view.status).toBe('ended');
+  expect(view.gameState.gamePhase).toBe(GamePhase.GAME_OVER);
+  expect(view.gameState.winner).toBeUndefined();
+  expect((await read()).clock?.deadline).toBeUndefined();
 });

@@ -1,0 +1,391 @@
+.draft, .draft-shade { position: fixed; inset: 0; z-index: 12; }
+.draft-shade { background: var(--scene-ink); }
+.draft {
+  --gutter: max(var(--scene-edge), env(safe-area-inset-left), env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  isolation: isolate;
+}
+.draft-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  overflow: clip;
+  padding-inline: var(--gutter);
+}
+.draft-portrait {
+  position: absolute;
+  top: 0;
+  left: calc(50% - min(8vw, 8.5rem));
+  height: 100%;
+  width: min(52vw, 87dvh);
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 9% 86%, transparent);
+}
+.draft-portrait .portrait {
+  width: 100%;
+  mask-image: radial-gradient(ellipse closest-side at 50% 48%, black 55%, #000a 78%, transparent);
+}
+.draft-seats, .draft-intel { position: relative; }
+.draft-seats {
+  display: grid;
+  grid-template-rows: auto clamp(3.125rem, 8dvh, 5.5rem) auto;
+  width: clamp(12.625rem, 19vw, 21.25rem);
+}
+.draft-seats > button[aria-pressed] {
+  --team: var(--seal);
+  --team-text: var(--red-side);
+  display: flex;
+  position: relative;
+  align-items: center;
+  text-align: left;
+  min-height: clamp(4.625rem, 12dvh, 8.125rem);
+
+}
+.draft-seats > button:nth-child(2) { --team: #426abb; --team-text: var(--black-side); grid-row: 3; }
+.draft-seats > button:is([aria-pressed=true],[aria-pressed]:hover) {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--team) 30%, transparent), transparent 70%);
+}
+.draft-seats > button[aria-pressed=true] .draft-standard { color: var(--scene-gold); text-shadow: 0 0 16px var(--team-text); }
+.draft-standard {
+  display: grid;
+  place-items: center;
+  width: 32%;
+  position: relative;
+  aspect-ratio: 1;
+  color: var(--team-text);
+  font: 400 clamp(1.3125rem, 2.5vw, 2.375rem)/1 var(--font-brush);
+}
+.draft-seat-name { z-index: 1; margin-left: 6%; text-shadow: 0 1px 3px #040a0b; }
+.draft-seat-name small { color: var(--team-text); font-size: clamp(.75rem, 1vw, 1rem); }
+.draft-seat-name .brush { display: flex; align-items: center; gap: 6px; font-size: clamp(1.5rem, 2.35vw, 2.3125rem); }
+.draft-seat-name svg { color: var(--scene-gold); }
+.draft-standard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: url('../../app/ink-circle.svg') center / 100% 100% no-repeat;
+  background: currentColor;
+}
+.draft-versus, .draft-swap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--scene-gold);
+  font-size: .875rem;
+  text-shadow: 0 2px 3px #041116;
+}
+.draft-swap:hover { color: var(--scene-text); }
+.draft-intel {
+  width: min(31vw, 33rem);
+  height: 100%;
+  padding-top: clamp(0px, 50dvh - 24rem, 5dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scene-line) transparent;
+  text-shadow: 0 1px 4px #07151d;
+}
+.draft .hero-details {
+  border: none;
+  background: none;
+  margin: 0;
+  padding: clamp(.75rem, 2.2dvh, 2rem) .5rem;
+}
+.draft .hero-details h3 {
+  display: block;
+  color: var(--scene-gold);
+  letter-spacing: .22em;
+  font-size: clamp(.875rem, 1.2vw, 1.25rem);
+  margin-bottom: 0;
+}
+.draft .hero-details h3 strong {
+  color: var(--scene-text);
+  display: block;
+  font-size: clamp(3.75rem, min(7vw, 10dvh), 7.5rem);
+  letter-spacing: .06em;
+  line-height: 1.05;
+  margin-bottom: 8px;
+}
+.draft .skill-list { display: grid; min-height: 0; gap: 0; }
+.draft .skill-list > div {
+  position: relative;
+  border: 0;
+  margin: clamp(.75rem, 1.85dvh, 1.625rem) 0 0;
+  padding: clamp(.75rem, 1.85dvh, 1.625rem) 0 0;
+}
+.draft .skill-list b { color: var(--scene-gold); font-size: clamp(1.0625rem, 1.35vw, 1.5rem); letter-spacing: .06em; }
+.draft .skill-list p { color: #e2e6f3; font-size: clamp(.875rem, 1.2vw, 1.1rem); line-height: 1.7; }
+.draft footer {
+  display: grid;
+  grid-template-columns: 1fr min(54vw, 87dvh) 1fr;
+  align-items: center;
+  gap: min(2vw, 2rem);
+  padding: clamp(.875rem, 2.6dvh, 2.375rem) var(--gutter) max(3.2dvh, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #0e162b78);
+}
+.draft-prompt {
+  font-size: clamp(.9375rem, 1.3vw, 1.375rem);
+  letter-spacing: .07em;
+  color: var(--scene-gold);
+}
+.draft-prompt small {
+  display: block;
+  margin-top: 4px;
+  color: var(--scene-sub);
+  font-size: .8125rem;
+  letter-spacing: .04em;
+}
+@media (hover: none) { .draft-prompt small { display: none; } }
+.draft .hero-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(4px, .8vw, 1rem); }
+.draft .hero-card {
+  background: none;
+  overflow: visible;
+  color: var(--scene-sub);
+  box-shadow: none;
+  border-radius: 50%;
+}
+.draft .hero-card .portrait {
+  width: 85%;
+  margin: auto;
+  border-radius: 50%;
+  transition: transform .2s;
+}
+.draft .hero-card:enabled:hover .portrait { transform: scale(1.05); }
+.draft .hero-card[aria-pressed=true] { --edge: var(--red-side); box-shadow: none; }
+.draft .hero-card[data-side="黑"] { --edge: var(--black-side); }
+.draft .hero-card[aria-pressed=true] .portrait { box-shadow: 0 0 0 2px var(--edge), 0 0 18px -3px var(--edge); }
+.draft .chosen {
+  border-radius: 50%;
+  border: 0;
+  box-shadow: none;
+  right: 3%;
+  top: -1px;
+  background: var(--edge);
+  color: var(--scene-ink);
+}
+.draft .hero-name {
+  font-size: clamp(1rem, 1.5vw, 1.625rem);
+  color: inherit;
+  box-shadow: none;
+  padding: .33em 0 0;
+}
+.draft .hero-card[aria-pressed=true] .hero-name { color: var(--edge); }
+.draft .classic-preview {
+  width: min(96%, 43.75rem);
+  max-height: 100%;
+  place-self: center;
+  overflow: auto;
+  padding: 0 .75rem;
+}
+.draft .classic-duel {
+  background: radial-gradient(ellipse, #e8dcc410, transparent 70%);
+  border-color: var(--scene-line);
+  padding-block: 4dvh;
+}
+.draft .classic-duel > div { gap: 2dvh; }
+.draft .classic-duel .red b { color: var(--red-side); }
+.draft .classic-duel > div > div { width: clamp(4.125rem, min(28vw, 19dvh), 12.5rem); }
+.draft .classic-preview ul { margin: 3dvh 0 3dvh 1.25rem; gap: .75rem; font-size: clamp(.875rem, 1.3vw, 1.1875rem); }
+.draft .classic-preview li::marker { color: var(--scene-gold); }
+.draft .classic-preview + footer { grid-template-columns: auto min(42vw, 17.5rem); justify-content: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .draft-portrait .portrait { animation: unveil-hero .24s ease-out; }
+  @keyframes unveil-hero {
+    from { opacity: .45; transform: translateY(9px) scale(1.01); }
+  }
+}
+@media (max-width: 1050px), (max-height: 735px) {
+  .draft .hero-details h3 strong { font-size: clamp(44px, 8dvh, 60px); }
+  .draft .skill-list > div { padding-top: 11px; margin-top: 11px; }
+  .draft .skill-list p { font-size: 14px; line-height: 1.6; }
+}
+@media (max-width: 890px), (max-height: 600px) {
+  .draft { --gutter: max(2.8vw, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .draft-seats { width: clamp(150px, 21vw, 184px); }
+  .draft-seats > button[aria-pressed] { min-height: 66px; }
+  .draft-standard { width: 29%; }
+  .draft-intel { width: 35vw; }
+  .draft .hero-grid { width: 100%; max-width: none; }
+  .draft .duel-start { font-size: 19px; }
+  .draft footer { grid-template-columns: 1fr min(52vw, 90dvh) 1fr; }
+  .draft-prompt { font-size: 14px; letter-spacing: 0; }
+  .draft-prompt small { display: none; }
+}
+@media (max-aspect-ratio: 11/10) {
+  .draft-stage { display: grid; grid-template-rows: 50% 1fr; grid-template-columns: 100%; }
+  .draft-portrait {
+    width: min(80vw, 50dvh);
+    height: 100%;
+    position: relative;
+    grid-area: 1 / 1;
+    left: 68%;
+    mask-image: linear-gradient(black 80%, transparent);
+  }
+  .draft-seats { grid-area: 1 / 1; width: clamp(130px, 38vw, 230px); grid-template-rows: auto clamp(34px, 5dvh, 56px) auto; }
+  .draft-seats > button[aria-pressed] { min-height: clamp(54px, 9dvh, 82px); }
+  .draft-standard { width: 29%; }
+  .draft-seat-name .brush { font-size: clamp(20px, 5.8vw, 30px); }
+  .draft-intel { align-self: start; width: 100%; padding: 0 3px; }
+  .draft .hero-details { padding: 0 8px 10px; }
+  .draft .hero-details h3 { display: flex; gap: 14px; align-items: center; letter-spacing: .06em; }
+  .draft .hero-details h3 strong { font-size: clamp(32px, 5dvh, 54px); margin: 0; }
+  .draft .hero-details h3::after { content: none; }
+  .draft .skill-list > div {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    grid-template-rows: min-content auto;
+    align-items: start;
+    justify-items: center;
+    gap: 0 9px;
+    margin-top: 7px;
+    padding-top: 8px;
+  }
+  .draft .skill-list b { font-size: 16px; }
+  .draft .skill-list .kind { margin: 0; }
+  .draft .skill-list p { margin: 0; grid-area: 1 / 2 / 3 / 3; place-self: center start; }
+  .draft footer {
+    grid-template-columns: 1fr 1fr;
+    gap: max(10px, 1.5dvh) 6px;
+    padding-block: 14px max(10px, env(safe-area-inset-bottom));
+  }
+  .draft .hero-grid { grid-area: 1 / 1 / 2 / -1; }
+  .draft-prompt { justify-self: center; }
+  .draft-prompt small { display: none; }
+  .draft .hero-name { font-size: clamp(13px, 3.6vw, 22px); }
+  .draft .chosen { top: 1px; right: 1px; width: 15px; font-size: 12px; }
+  .draft .duel-start { font-size: clamp(19px, 5vw, 25px); }
+}
+/* On phones keep both seats, the roster and start within the same thumb reach. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .draft-stage {
+    grid-template-rows: minmax(20dvh, 1fr) minmax(0, auto) auto;
+  }
+  .draft-portrait {
+    container-type: size;
+    width: 110%;
+    left: 55%;
+    mask-image: linear-gradient(transparent, black 9% 74%, transparent);
+  }
+  .draft-portrait .portrait {
+    position: absolute;
+    width: min(103%, 121cqh);
+    left: 60%;
+    top: 43%;
+    translate: -50% -43%;
+    mask-image: radial-gradient(ellipse 51% 58% at 50% 46%, black 51%, #000a 78%, transparent);
+  }
+  .draft-intel, .draft .hero-details { display: contents; }
+  .draft .hero-details h3 {
+    position: relative;
+    grid-area: 1 / 1;
+    justify-self: start;
+    writing-mode: vertical-rl;
+    flex-direction: column;
+    gap: 6px;
+    margin-left: 3vw;
+    letter-spacing: .12em;
+    font-size: clamp(12px, 1.65dvh, 15px);
+    line-height: 1.3;
+    text-shadow: 0 2px 5px #031014, 0 0 14px #031014;
+  }
+  .draft .hero-details h3 strong { font-size: min(16vw, 8.5dvh); rotate: -4deg; }
+  .draft .skill-list {
+    grid-row: 2;
+    align-self: stretch;
+    align-content: start;
+    margin: 0 1.5vw 1.2dvh;
+    padding: 3px 4px 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scene-line) transparent;
+    text-shadow: 0 1px 4px #07151d;
+  }
+  .draft .skill-list > div {
+    padding-block: clamp(6px, 1.1dvh, 12px);
+    margin: 0;
+    align-items: center;
+  }
+  .draft .skill-list b { font: 400 21px/1.2 var(--font-brush); letter-spacing: 0; }
+  .draft .skill-list .kind { position: relative; margin: 3px 0 0; min-height: 21px; }
+  .draft .kind::before { content: ''; position: absolute; inset: -16px -5px -6px; }
+  .draft .skill-list p { font-size: clamp(13px, 3.6vw, 16px); line-height: clamp(1.4em, 3dvh, 1.55em); }
+  .draft-seats {
+    grid-area: 3 / 1;
+    grid-template-columns: 1fr 48px 1fr;
+    grid-template-rows: clamp(52px, 7.3dvh, 70px);
+    width: 100%;
+  }
+  .draft-seats > button[aria-pressed] { min-height: 0; justify-content: center; gap: .75em; }
+  .draft-seats > button:nth-child(2) { grid-area: 1 / 3; flex-direction: row-reverse; }
+  .draft-seats .draft-standard {
+    display: grid;
+    color: var(--team-text);
+    font-size: clamp(25px, 7.4vw, 38px);
+    rotate: -7deg;
+  }
+  .draft-seats .draft-seat-name { margin: 0; }
+  .draft-seat-name { line-height: 1.35; }
+  .draft-seat-name small { display: block; font-size: 12px; }
+  .draft-seat-name .brush { font-size: clamp(20px, 5.8vw, 27px); }
+  .draft-versus, .draft-swap { grid-area: 1 / 2; }
+  .draft-swap { flex-direction: column; font-size: 12px; gap: 2px; }
+  .draft-swap span { display: none; }
+  .draft-swap::after { content: '换边'; }
+  .draft-swap svg { width: 20px; height: 20px; }
+  .draft footer {
+    border: none;
+    padding-block: clamp(10px, 1.8dvh, 18px) max(1.5dvh, env(safe-area-inset-bottom));
+    background: none;
+    row-gap: clamp(8px, 1.6dvh, 18px);
+  }
+  .draft .hero-grid { gap: 0; margin-inline: -3px; width: auto; }
+  .draft .hero-name {
+    letter-spacing: 0;
+    text-indent: 0;
+    padding: 5px 0 0;
+    font-size: clamp(15px, 4.2vw, 20px);
+    line-height: 20px;
+  }
+  .draft .hero-card .portrait { width: 82%; }
+  .draft .chosen { width: 1.25em; }
+  .draft .duel-start { font-size: clamp(21px, 6vw, 27px); min-height: clamp(45px, 6.2dvh, 56px); }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 11/10) {
+  .draft .hero-details { padding: 8px 6px 14px; }
+  .draft .hero-details h3 { display: flex; flex-wrap: wrap; gap: 4px; letter-spacing: .04em; font-size: 13px; }
+  .draft .hero-details h3 strong { font-size: 34px; margin-bottom: 0; }
+  .draft .skill-list b { font-size: 14px; }
+  .draft .skill-list .kind { margin-left: 5px; }
+  .draft .skill-list > div { padding-top: 6px; margin-top: 6px; display: block; }
+  .draft .skill-list p { margin-top: 2px; font-size: 12px; line-height: 1.5; }
+  .draft-seats { width: max(120px, 22vw); grid-template-rows: auto 36px auto; }
+  .draft-seats > button[aria-pressed] { min-height: 52px; }
+  .draft-seat-name .brush { font-size: 20px; }
+  .draft-swap { font-size: 12px; }
+  .draft footer { padding-block: 10px max(8px, env(safe-area-inset-bottom)); }
+  .draft-prompt { font-size: 12px; }
+  .draft-prompt small { display: none; }
+  .draft .hero-name { font-size: 14px; letter-spacing: 0; text-indent: 0; }
+  .draft .chosen { top: 1px; right: 1px; width: 15px; font-size: 12px; }
+  .draft .duel-start { font-size: 17px; padding-inline: 8px; }
+}
+@media (max-width: 720px) and (min-aspect-ratio: 11/10) {
+  .draft .hero-grid { min-width: 0; }
+  .draft .hero-name { position: static; font-size: 12px; line-height: 16px; padding: 2px 0; }
+  .draft .hero-details h3::after { content: none; }
+  .draft-portrait { width: min(46vw, 90dvh); left: 40%; }
+  .draft .skill-list > div { display: block; }
+  .draft-intel { width: 37vw; }
+  .draft .hero-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
