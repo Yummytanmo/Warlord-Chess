@@ -6,6 +6,28 @@ const laptop = { width: 1440, height: 900 };
 const desktop = { width: 2560, height: 1440 };
 const ultrawide = { width: 3440, height: 1440 };
 
+test('首页四个模式默认平级，高亮跟随鼠标和键盘', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHome(page);
+  const modes = page.getByRole('navigation', { name: '开始对局' }).getByRole('button');
+  const highlighted = () => modes.evaluateAll(items => items
+    .filter(item => getComputedStyle(item, '::before').opacity === '1')
+    .map(item => item.getAttribute('aria-label')));
+  await expect(modes).toHaveCount(4);
+  expect(await highlighted()).toEqual([]);
+  for (const name of ['同屏对弈', 'AI 对战', '楚汉战役', '联机对弈']) {
+    await page.getByRole('button', { name, exact: true }).hover();
+    expect(await highlighted()).toEqual([name]);
+  }
+  await page.mouse.move(0, 0);
+  expect(await highlighted()).toEqual([]);
+  await modes.first().focus();
+  await page.keyboard.press('ArrowLeft');
+  expect(await highlighted()).toEqual(['联机对弈']);
+  await modes.first().hover();
+  expect(await highlighted()).toEqual(['同屏对弈']);
+});
+
 test('桌面界面大小即时应用、刷新后保留，手机使用自己的布局', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openHome(page);

@@ -178,8 +178,8 @@
 .banner::before {
   inset: 0;
   opacity: 0;
-  background: radial-gradient(ellipse at 50% 64%, #f7c47526, transparent 64%);
-  transition: opacity .22s;
+  background: radial-gradient(ellipse at 50% 55%, #f7c47538, transparent 67%);
+  transition: opacity .16s;
 }
 .banner span { position: relative; text-align: left; white-space: nowrap; }
 .banner small {
@@ -195,10 +195,13 @@
   transition: transform .22s;
 }
 .banner svg:last-child { display: none; }
-.modes:not(:has(:hover, :focus-visible)) .ai-banner::before,
-.banner:is(:hover, :focus-visible)::before { opacity: 1; }
-.banner:is(:hover, :focus-visible) .mode-mark { transform: scale(1.1) translateY(-3px); }
-.banner:is(:hover, :focus-visible) { color: #fff; }
+.banner:is(:focus-visible, :active)::before { opacity: 1; }
+@media (hover: hover) {
+  .banner:hover::before { opacity: 1; }
+  .modes:has(.banner:hover) .banner:focus-visible:not(:hover)::before { opacity: 0; }
+  .banner:hover .mode-mark { transform: scale(1.1) translateY(-3px); }
+  .banner:hover { color: #ffe2a4; }
+}
 .banner:active { transform: translateY(1px); }
 .cover :focus-visible { outline-color: var(--scene-gold); outline-offset: -3px; }
 .home-nav {
@@ -311,19 +314,6 @@
     width: min(11.4vw, 5.7dvh, 62px);
     filter: drop-shadow(0 1px 3px #070f22);
   }
-  .modes .ai-banner {
-    font-size: clamp(20px, 5.4vw, 30px);
-    color: #ffdf9c;
-  }
-  .modes .ai-banner::before {
-    inset: auto;
-    opacity: 1;
-    aspect-ratio: 1;
-    width: min(32vw, 16dvh);
-    bottom: .75em;
-    background: radial-gradient(circle, #e2a5484d, transparent 65%);
-  }
-  .modes .ai-banner .mode-mark { width: min(15vw, 7.9dvh, 78px); color: #ffe2a4; }
   .modes .banner:active { transform: scale(.96); }
   .home-nav { margin-bottom: max(6px, env(safe-area-inset-bottom)); }
   .home-nav .join-code { min-height: clamp(44px, 6.7dvh, 64px); letter-spacing: .06em; }

@@ -20,15 +20,21 @@ async function startGame(page: Page) {
   await expect(page.getByTestId('chess-board').locator('canvas').first()).toBeVisible();
 }
 
-test('手机首页三种模式和底栏同屏可见，输入房间码和继续对局不挤出屏幕', async ({ page }) => {
+test('手机首页四种模式平级且和底栏同屏可见，输入房间码和继续对局不挤出屏幕', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openHome(page);
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
     await page.setViewportSize({ width, height });
     await expectOneScreen(page);
-    for (const name of ['同屏对弈', 'AI 对战', '联机对弈', '历史对局', '玩法说明']) {
+    for (const name of ['同屏对弈', 'AI 对战', '楚汉战役', '联机对弈', '历史对局', '玩法说明']) {
       await expect(button(page, name)).toBeInViewport({ ratio: 1 });
     }
+    const styles = await page.locator('.modes .banner').evaluateAll(items => items.map(item => {
+      const { fontSize, color } = getComputedStyle(item);
+      return { fontSize, color, icon: getComputedStyle(item.querySelector('.mode-mark')!).width,
+        glow: getComputedStyle(item, '::before').opacity };
+    }));
+    expect(styles).toEqual(Array(4).fill({ ...styles[0], glow: '0' }));
   }
 
   await button(page, '输入房间码加入').tap();

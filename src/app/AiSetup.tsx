@@ -106,7 +106,7 @@ export function AiSetup({ onOpen }: { onOpen(): void }) {
       else if (last) useGameStore.getState().initializeGame();
       setOpen(next);
     }}>
-      <Dialog.Trigger className="banner ai-banner" aria-label="AI 对战">
+      <Dialog.Trigger className="banner" aria-label="AI 对战">
         <ModeMark mode="ai" /><span>AI 对战<small>自由对战 · 武将闯关</small></span><ChevronRight />
       </Dialog.Trigger>
       <Dialog.Portal>
