@@ -20,6 +20,8 @@ export interface PlayerProfile {
   name?: string;
   progress: Progress;
   emailBound: boolean;
+  wechatBound?: boolean;
+  avatar?: string | null;
   pieceSkin?: PieceSkin;
   backedUp: boolean;
 }

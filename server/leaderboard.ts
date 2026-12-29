@@ -8,19 +8,45 @@ import { GamePhase, PlayerColor } from '../src/types/game.js';
 import { normalizeCode, playerKey, recoveryAlphabet, recoveryLength, validCode, minPasswordLength, maxPasswordLength, pieceSkins, type PieceSkin, type PlayerProfile } from '../src/lib/player.js';
 import { digest, sendEmailCode, withVerifiedEmail } from './emailAuth.js';
 
+import { verifyWechat } from './wechatAuth.js';
+
 const key = z.string().regex(playerKey);
 const name = z.string().max(64).transform(cleanName).pipe(z.string().min(1));
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const code = z.string().trim().regex(/^\d{6,10}$/);
 const newPassword = z.string().min(minPasswordLength).max(maxPasswordLength).refine(p => !!p.trim());
 const proof = z.union([z.strictObject({ code }), z.strictObject({ password: z.string().min(1).max(maxPasswordLength) })]);
+// Accept only small inline thumbnails. Never read a user-supplied URL.
+function thumbnail(value: string) {
+  const prefix = 'data:image/jpeg;base64,';
+  if (!value.startsWith(prefix) || value.length > 65536) return false;
+  const bytes = Buffer.from(value.slice(prefix.length), 'base64');
+  if (bytes.toString('base64') !== value.slice(prefix.length) || bytes.length < 32 ||
+      bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return false;
+  let square = false;
+  for (let i = 2; i + 9 < bytes.length;) {
+    if (bytes[i] !== 0xff) return false;
+    const tag = bytes[i+1], size = bytes.readUInt16BE(i+2);
+    if (size < 2 || i + size + 2 >= bytes.length) return false;
+    if (tag === 0xda) return square;
+    if (tag === 0xc0 || tag === 0xc2) {
+      if (size < 8 || square || bytes.readUInt16BE(i+5) !== 144 || bytes.readUInt16BE(i+7) !== 144) return false;
+      square = true;
+    }
+    i += size + 2;
+  }
+  return false;
+}
+
 const input = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('profile'), key }),
+  z.strictObject({ op: z.literal('avatar'), key, avatar: z.string().max(65536).refine(thumbnail).nullable() }),
   z.strictObject({ op: z.literal('equip'), key, skin: z.enum(pieceSkins) }),
   z.strictObject({ op: z.literal('backup'), key, name }),
   z.strictObject({ op: z.literal('recover'), key, code: z.string().max(80).transform(normalizeCode).refine(validCode) }),
   z.strictObject({ op: z.literal('emailCode'), key, email, purpose: z.enum(['bind', 'login', 'password']) }),
   z.strictObject({ op: z.literal('bindEmail'), key, name, email, code, newPassword: newPassword.optional() }),
+  z.strictObject({ op: z.literal('wechatLogin'), key, name, code: z.string().trim().min(1).max(256), link: z.boolean() }),
   z.strictObject({ op: z.literal('emailLogin'), key, email, proof }),
   z.strictObject({ op: z.literal('setPassword'), key, email, code, newPassword }),
   z.strictObject({ op: z.literal('logout'), key }),
@@ -30,10 +56,12 @@ const input = z.discriminatedUnion('op', [
 ]);
 
 export type Grant = { kind: 'recovery' | 'login'; hash: string } |
+  { kind: 'wechat'; hash: string; guest: string; name: string; link: boolean } |
   { kind: 'bind'; hash: string; guest: string; name: string };
 
 export interface BoardStore {
   profile(id: string): Promise<PlayerProfile>;
+  setAvatar(id: string, avatar: string | null): Promise<void>;
   equip(id: string, skin: PieceSkin): Promise<boolean>;
   equippedSkin(hash: string, device: boolean): Promise<PieceSkin | undefined>;
   emailOwner(hash: string): Promise<string | undefined>;
@@ -77,9 +105,11 @@ async function signIn(store: BoardStore, grant: Grant) {
   if (!player) return { error: {
     recovery: '恢复码无效或已被替换',
     bind: '邮箱或档案已经绑定。使用已有账号请点「邮箱登录」。',
+    wechat: '微信或当前档案已有其他绑定，无法合并。请切换至原档案。',
     login: '这个邮箱尚未绑定本服档案，请先绑定邮箱。',
   }[grant.kind] };
-  return { key, ...await personalProfile(store, player) };
+  return { key, ...await personalProfile(store, player),
+    ...(grant.kind === 'wechat' ? { linkedCurrent: grant.guest === player } : {}) };
 }
 
 type BoardResult = PlayerProfile | (PlayerProfile & { key: string; issue?: string }) | Ranking |
@@ -104,7 +134,22 @@ export async function leaderboard(store: BoardStore, body: unknown): Promise<Boa
   }
   const id = command.key.startsWith('d1_') ? await store.device(hash) : hash;
   if (!id) return { error: '此设备已退出，请重新登录或恢复档案' };
-  if (command.op === 'profile') return personalProfile(store, id);
+  if (command.op === 'wechatLogin') {
+    if (command.link && !command.key.startsWith('d1_')) return { error: '请先登录原档案，再绑定微信。' };
+    const auth = await verifyWechat(command.code);
+    if (auth.error !== undefined) return { error: auth.error };
+    return signIn(store, { kind: 'wechat', hash: auth.hash, guest: id, name: command.name, link: command.link });
+  }
+  if (command.op === 'profile') {
+    const profile = await personalProfile(store, id);
+    if (!command.key.startsWith('d1_')) profile.avatar = null;
+    return profile;
+  }
+  if (command.op === 'avatar') {
+    if (!command.key.startsWith('d1_')) return { error: '登录后才能同步头像' };
+    await store.setAvatar(id, command.avatar);
+    return { ok: true };
+  }
   if (command.op === 'equip') {
     return await store.equip(id, command.skin) ? { ok: true } : { error: '请先绑定邮箱或登录已注册的档案。' };
   }
@@ -149,9 +194,10 @@ interface Best { steps: number; at: number }
 
 // Same contract for local development without Postgres.
 export class MemoryBoard implements BoardStore {
-  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; email?: string; pieceSkin?: PieceSkin }>();
+  private players = new Map<string, { name: string; clears: Map<string, Best>; recovery?: string; email?: string; wechat?: string; avatar?: string | null; pieceSkin?: PieceSkin }>();
   private devices = new Map<string, string>();
   private codes = new Map<string, string>();
+  private wechats = new Map<string, string>();
   private emails = new Map<string, string>();
   private sequence = 0;
 
@@ -159,12 +205,17 @@ export class MemoryBoard implements BoardStore {
     const player = this.players.get(id);
     const progress: Progress = {};
     player?.clears.forEach((v, k) => { progress[k] = v.steps; });
-    return { name: player?.name, progress, emailBound: !!player?.email, backedUp: !!player?.recovery, pieceSkin: player?.pieceSkin };
+    return { name: player?.name, avatar: player?.avatar ?? null, progress, emailBound: !!player?.email, ...(player?.wechat ? { wechatBound: true } : {}), backedUp: !!player?.recovery, pieceSkin: player?.pieceSkin };
+  }
+
+  async setAvatar(id: string, avatar: string | null) {
+    const player = this.players.get(id);
+    if (player) player.avatar = avatar;
   }
 
   async equip(id: string, skin: PieceSkin) {
     const player = this.players.get(id);
-    if (!player?.email) return false;
+    if (!player?.email && !player?.wechat) return false;
     player.pieceSkin = skin;
     return true;
   }
@@ -172,7 +223,7 @@ export class MemoryBoard implements BoardStore {
   async equippedSkin(hash: string, device: boolean) {
     const id = device ? this.devices.get(hash) : hash;
     const player = id ? this.players.get(id) : undefined;
-    return player?.email ? player.pieceSkin : undefined;
+    return player?.email || player?.wechat ? player.pieceSkin : undefined;
   }
 
   async backup(id: string, name: string, hash: string) {
@@ -183,7 +234,17 @@ export class MemoryBoard implements BoardStore {
   }
 
   async signIn(grant: Grant, device: string) {
-    let id = (grant.kind === 'recovery' ? this.codes : this.emails).get(grant.hash);
+    let id = (grant.kind === 'wechat' ? this.wechats : grant.kind === 'recovery' ? this.codes : this.emails).get(grant.hash);
+    if (grant.kind === 'wechat') {
+      if (id && grant.link && id !== grant.guest) return;
+      if (!id) {
+        const existing = this.players.get(grant.guest);
+        if (existing?.wechat || (existing?.email && !grant.link)) return;
+        id = grant.guest;
+        this.players.set(id, { name: grant.name, clears: new Map(), ...existing, wechat: grant.hash });
+        this.wechats.set(grant.hash, id);
+      }
+    }
     if (grant.kind === 'bind') {
       const existing = this.players.get(grant.guest);
       if ((id && id !== grant.guest) || (existing?.email && existing.email !== grant.hash)) return;

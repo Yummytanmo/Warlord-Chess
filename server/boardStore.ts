@@ -27,6 +27,9 @@ export class PostgresBoard implements BoardStore {
         id text primary key, name text not null
       )`;
       await sql`alter table ${this.players} add column if not exists email_identity text`;
+      await sql`alter table ${this.players} add column if not exists avatar text`;
+      await sql`alter table ${this.players} add column if not exists wechat_identity text`;
+      await sql`create unique index if not exists player_wechat on ${this.players} (wechat_identity)`;
       await sql`alter table ${this.players} add column if not exists piece_skin text`;
       await sql`create unique index if not exists player_email on ${this.players} (email_identity)`;
       await sql`create table if not exists ${this.clears} (
@@ -51,17 +54,22 @@ export class PostgresBoard implements BoardStore {
 
   async profile(id: string) {
     await this.init();
-    const [player] = await this.sql`select name, piece_skin, email_identity is not null as bound,
+    const [player] = await this.sql`select name, avatar, piece_skin, email_identity is not null as bound, wechat_identity is not null as wechat,
       exists (select 1 from ${this.access} where player = ${id} and kind = 'recovery') as backup
       from ${this.players} where id = ${id}`;
-    return { name: player?.name, emailBound: !!player?.bound, backedUp: !!player?.backup,
+    return { name: player?.name, avatar: player?.avatar ?? null, emailBound: !!player?.bound, ...(player?.wechat ? { wechatBound: true } : {}), backedUp: !!player?.backup,
       pieceSkin: player?.piece_skin ?? undefined, progress: player ? await this.progress(id) : {} };
+  }
+
+  async setAvatar(id: string, avatar: string | null) {
+    await this.init();
+    await this.sql`update ${this.players} set avatar = ${avatar} where id = ${id}`;
   }
 
   async equip(id: string, skin: PieceSkin) {
     await this.init();
     const rows = await this.sql`update ${this.players} set piece_skin = ${skin}
-      where id = ${id} and email_identity is not null returning id`;
+      where id = ${id} and (email_identity is not null or wechat_identity is not null) returning id`;
     return rows.length === 1;
   }
 
@@ -69,7 +77,7 @@ export class PostgresBoard implements BoardStore {
     await this.init();
     const sql = this.sql;
     const id = device ? sql`(select player from ${this.access} where kind = 'device' and digest = ${hash})` : hash;
-    const [row] = await sql`select piece_skin from ${this.players} where id = ${id} and email_identity is not null`;
+    const [row] = await sql`select piece_skin from ${this.players} where id = ${id} and (email_identity is not null or wechat_identity is not null)`;
     return row?.piece_skin ?? undefined;
   }
 
@@ -96,6 +104,19 @@ export class PostgresBoard implements BoardStore {
         const [row] = await sql`select player from ${this.access}
           where kind = 'recovery' and digest = ${grant.hash} for update`;
         id = row?.player;
+      } else if (grant.kind === 'wechat') {
+        // Serialize simultaneous first logins, and never reassign an identity.
+        await sql`select pg_advisory_xact_lock(hashtext(${grant.hash}))`;
+        const [owner] = await sql`select id from ${this.players} where wechat_identity = ${grant.hash}`;
+        id = owner?.id;
+        if (id && grant.link && id !== grant.guest) return;
+        if (!id) {
+          const [saved] = await sql`insert into ${this.players} as p (id, name, wechat_identity)
+            values (${grant.guest}, ${grant.name}, ${grant.hash})
+            on conflict (id) do update set wechat_identity = excluded.wechat_identity
+            where p.wechat_identity is null and (p.email_identity is null or ${grant.link}) returning id`;
+          id = saved?.id;
+        }
       } else {
         if (grant.kind === 'bind') await sql`select pg_advisory_xact_lock(hashtext(${grant.hash}))`;
         const [row] = await sql`select id from ${this.players} where email_identity = ${grant.hash}`;

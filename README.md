@@ -138,6 +138,9 @@ npm run dev
 | --- | --- |
 | `POSTGRES_URL` | 仅在服务端设置。首次使用时按需创建 `rooms`、`players`、`clears` 和 `player_access` 表。 |
 | `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY` | 配对启用实时通知和邮箱验证。面向玩家发验证码还需[配置 SMTP 和邮件模板](docs/email-login.md)。缺省时仍可轮询、使用游客档案和恢复码。 |
+| `WX_APP_ID` 和 `WX_APP_SECRET` | 仅在服务端配置同一微信小游戏的 AppID 和 AppSecret，重新部署后启用[微信登录](https://developers.weixin.qq.com/minigame/dev/guide/open-ability/login.html)。请勿在前端或日志中公开密钥。 |
+
+已有邮箱档案的玩家请先在小游戏内登录原账号，再选择「绑定微信」。服务器在原有 `players` 表增加可空的 `wechat_identity` 和 `avatar` 列，分别保存微信身份摘要和用户主动保存的头像缩略图。
 
 自建服务器可用 `npm run build && npm start`，或运行 `docker compose up -d --build` 启动应用和 Nginx。未配置数据库时，单进程内存中的房间和榜单会在服务重启后丢失。HTTPS 配置见[证书与代理说明](SSL_SETUP.md)。
 
